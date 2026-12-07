@@ -5,7 +5,7 @@ Status: describes the code as of 8 December 2026. Owner: backend.
 ## 1. What the system does
 
 The public website of Dune Prime Holiday Homes (Dubai) in five languages, an inquiry form, visitor
-accounts, and a team panel where inquiries are handled.
+accounts, prepaid stay vouchers, and a team panel where inquiries and vouchers are handled.
 
 ## 2. Parts
 
@@ -16,6 +16,7 @@ team ───────────────────▶ admin   (apps/
                           both import packages/core
 website ──▶ email provider (confirmation and account emails)
 website ──▶ Cloudflare Turnstile (spam check)
+website ◀─▶ Stripe (card payments for stay vouchers)
 ```
 
 | Part            | Technology                | Responsibility                                     |
@@ -103,14 +104,43 @@ Only an address Google has verified is accepted. A confirmed account with the sa
 if Google runs the mailbox (Gmail or Workspace); an unconfirmed one never is; team accounts are refused. A Google account can add a password through
 "forgot password".
 
+## 4b. Stay vouchers
+
+A product is a number of nights at an AED price, with a validity in months and its own texts and
+terms (English required, other languages fall back to it). A paid order is the voucher.
+
+| Route                                | Does                                                    |
+| ------------------------------------ | ------------------------------------------------------- |
+| `GET /api/vouchers/products/`        | Published products; empty without Stripe                |
+| `POST /api/vouchers/checkout/`       | Member agrees to the terms: order, then Stripe Checkout |
+| `POST /api/vouchers/confirm/`        | On return from payment, asks Stripe about the order     |
+| `GET /api/vouchers/mine/`            | The member's paid vouchers and date requests            |
+| `POST /api/vouchers/stays/`          | Requests a check-in date and a number of nights         |
+| `POST /api/vouchers/stays/withdraw/` | Withdraws a request not yet decided                     |
+| `POST /api/stripe/webhook/`          | Signed events: payment, refund, dispute                 |
+
+- A voucher is issued only on Stripe's word (webhook, or the confirm call that reads the checkout),
+  once, and only if amount and currency match the order. The buyer then gets an email.
+- The order copies the product, so later edits change nothing already sold. A purchase of a product
+  edited since the buyer saw it is refused.
+- Validity runs from the payment date in Dubai: every night must start on or before the last day.
+- Nights are deducted when the team confirms a request or records a stay. Waiting requests also
+  count against what a guest can still ask for. Cancelling a confirmed stay returns its nights.
+- A full refund or an open dispute blocks use. A partial refund does not reduce the nights: the team
+  records them as used. Refunds are made in Stripe's dashboard.
+- Neither the team nor the guest is emailed about requests or decisions (as D-010): the team checks
+  the panel and contacts the guest.
+
 ## 5. Team panel
 
-| Screen     | Does                                                                          |
-| ---------- | ----------------------------------------------------------------------------- |
-| `/login`   | Email and password sign-in                                                    |
-| `/`        | Inquiries, newest first, 50 per page, filter by status; edit status and owner |
-| `/users`   | Add teammates, reset their passwords, disable and enable them                 |
-| `/account` | Change your own password                                                      |
+| Screen      | Does                                                                          |
+| ----------- | ----------------------------------------------------------------------------- |
+| `/login`    | Email and password sign-in                                                    |
+| `/`         | Inquiries, newest first, 50 per page, filter by status; edit status and owner |
+| `/products` | Create and edit voucher products, put them on sale                            |
+| `/vouchers` | Sold vouchers; confirm or decline date requests, record stays                 |
+| `/users`    | Add teammates, reset their passwords, disable and enable them                 |
+| `/account`  | Change your own password                                                      |
 
 Every operation goes through `apps/admin/src/server/panel.ts`, which checks the session and the
 input itself. The panel's text is Korean.
@@ -127,6 +157,9 @@ signed up on the website.
 | `sessions`          | `token_hash`, `user_id`, `expires_at`                                                                                                                               |
 | `email_tokens`      | `token_hash`, `user_id`, `purpose`, `expires_at`                                                                                                                    |
 | `google_identities` | `subject`, `user_id`                                                                                                                                                |
+| `voucher_products`  | `id`, `nights`, `price` (fils), `valid_months`, `texts`, `published`, `created_at`, `updated_at`                                                                    |
+| `voucher_orders`    | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `valid_until`, `refunded`, `disputed_at`                         |
+| `voucher_stays`     | `id`, `order_id`, `check_in`, `nights`, `status`, `note`, `created_at`, `decided_at`                                                                                |
 | `schema_migrations` | `version`, `applied_at`                                                                                                                                             |
 
 Both apps apply pending migrations on first use, under a database lock. Add a new entry in

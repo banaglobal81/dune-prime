@@ -1,4 +1,5 @@
 import type { InquiryRecord, SupportedLocale } from "./inquiry";
+import { textFor, type Voucher } from "./voucher";
 import type { EmailMessage } from "../ports";
 
 /**
@@ -249,4 +250,90 @@ export function accountEmail(
   const { subject, lines } = copy[kind];
   const text = [copy.greeting, "", lines[0], "", link, "", lines[1], "", copy.signature];
   return { to: [to], subject, text: text.join("\n"), replyTo };
+}
+
+/* Voucher purchase. */
+
+const PURCHASE: Record<
+  SupportedLocale,
+  {
+    subject: string;
+    intro: string;
+    nights: string;
+    amount: string;
+    until: string;
+    terms: string;
+    next: string;
+  }
+> = {
+  en: {
+    subject: "Your stay voucher · Dune Prime",
+    intro: "Thank you. We have received your payment, and your voucher is ready.",
+    nights: "Nights",
+    amount: "Paid",
+    until: "Nights up to",
+    terms: "Terms you agreed to",
+    next: "Request your dates in My account. A request is not a booking until our team confirms it.",
+  },
+  ko: {
+    subject: "숙박권 구매가 완료되었습니다 · Dune Prime",
+    intro: "감사합니다. 결제가 확인되어 숙박권이 발급되었습니다.",
+    nights: "박수",
+    amount: "결제 금액",
+    until: "숙박 가능 기한",
+    terms: "동의하신 이용 조건",
+    next: "‘내 계정’에서 원하는 날짜를 요청해 주세요. 팀이 확정하기 전까지는 예약이 아닙니다.",
+  },
+  th: {
+    subject: "บัตรกำนัลที่พักของคุณ · Dune Prime",
+    intro: "ขอบคุณ เราได้รับการชำระเงินแล้ว บัตรกำนัลของคุณพร้อมใช้งาน",
+    nights: "จำนวนคืน",
+    amount: "ยอดที่ชำระ",
+    until: "เข้าพักได้ถึงคืนวันที่",
+    terms: "ข้อกำหนดที่คุณยอมรับ",
+    next: "ขอวันเข้าพักได้ที่ “บัญชีของฉัน” คำขอยังไม่ถือเป็นการจองจนกว่าทีมงานจะยืนยัน",
+  },
+  zh: {
+    subject: "您的住宿券 · Dune Prime",
+    intro: "感谢您。我们已收到付款，您的住宿券已生效。",
+    nights: "晚数",
+    amount: "支付金额",
+    until: "最晚可入住日期",
+    terms: "您已同意的条款",
+    next: "请在“我的账户”中提交入住日期。经我们团队确认后，预订方才成立。",
+  },
+  ja: {
+    subject: "宿泊券のご購入ありがとうございます · Dune Prime",
+    intro: "お支払いを確認しました。宿泊券をご利用いただけます。",
+    nights: "泊数",
+    amount: "お支払い金額",
+    until: "ご利用期限（宿泊日）",
+    terms: "同意いただいた利用条件",
+    next: "「マイアカウント」からご希望の日程をお送りください。担当者が確定するまで予約は成立しません。",
+  },
+};
+
+export function purchaseEmail(voucher: Voucher, link: string, replyTo?: string): EmailMessage {
+  const copy = PURCHASE[voucher.locale];
+  const { name, terms } = textFor(voucher.texts, voucher.locale);
+  const text = [
+    ACCOUNT[voucher.locale].greeting,
+    "",
+    copy.intro,
+    "",
+    name,
+    `${copy.nights}: ${voucher.nights}`,
+    `${copy.amount}: AED ${(voucher.price / 100).toFixed(2)}`,
+    `${copy.until}: ${voucher.validUntil}`,
+    "",
+    copy.next,
+    "",
+    link,
+    "",
+    `${copy.terms}:`,
+    terms,
+    "",
+    ACCOUNT[voucher.locale].signature,
+  ];
+  return { to: [voucher.buyer.email], subject: copy.subject, text: text.join("\n"), replyTo };
 }

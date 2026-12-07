@@ -123,6 +123,26 @@ label {
   font-size: 13px;
 }
 
+textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+label.check input {
+  min-height: 0;
+}
+
 input,
 select,
 button {

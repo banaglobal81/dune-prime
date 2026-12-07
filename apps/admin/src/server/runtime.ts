@@ -2,6 +2,7 @@ import "server-only";
 
 import { ConsoleLogger } from "@dune-prime/core/adapters/logger";
 import { loadConfig } from "@dune-prime/core/config";
+import { VoucherService } from "@dune-prime/core/services/VoucherService";
 import { createStorage } from "@dune-prime/core/storage";
 
 import { AdminPanel } from "./panel";
@@ -9,7 +10,9 @@ import { AdminPanel } from "./panel";
 async function start() {
   const config = loadConfig();
   const logger = new ConsoleLogger(config.env === "production");
-  const { repository, auth } = createStorage(config, logger);
+  const { repository, auth, vouchers } = createStorage(config, logger);
+  // No payment gateway here: money only moves on the website and in Stripe's dashboard.
+  const voucherService = new VoucherService(vouchers, logger);
   try {
     await repository.init?.();
     await auth.bootstrapAdmin(config.firstAdmin);
@@ -17,7 +20,7 @@ async function start() {
     await repository.close?.().catch(() => undefined);
     throw error;
   }
-  return { panel: new AdminPanel(auth, repository), storage: repository.name };
+  return { panel: new AdminPanel(auth, repository, voucherService), storage: repository.name };
 }
 
 // Kept on globalThis so every route shares one connection pool and one set of rate limits.

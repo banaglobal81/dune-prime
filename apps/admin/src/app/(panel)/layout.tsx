@@ -13,6 +13,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
         <strong>{strings.appName}</strong>
         <nav>
           <Link href="/">{strings.nav.inquiries}</Link>
+          <Link href="/products">{strings.nav.products}</Link>
+          <Link href="/vouchers">{strings.nav.vouchers}</Link>
           <Link href="/users">{strings.nav.users}</Link>
           <Link href="/account">{strings.nav.account}</Link>
         </nav>

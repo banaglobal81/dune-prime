@@ -5,6 +5,7 @@ import { siteConfig } from "@/config/site";
 import { localizedPath } from "@/lib/i18n/routes";
 import { type LanguageCode } from "@/lib/languages";
 import type { Catalog } from "@/lib/i18n/server";
+import { vouchersOnSale } from "@/lib/vouchers-on-sale";
 import { ContactValue } from "./ContactLinks";
 import { CookieSettingsButton } from "./CookieConsent";
 import styles from "./SiteFooter.module.css";
@@ -36,6 +37,11 @@ export function SiteFooter({ locale, dict }: { locale: LanguageCode; dict: Catal
             <li>
               <Link href={home("units")}>{dict.nav.homes}</Link>
             </li>
+            {vouchersOnSale() ? (
+              <li>
+                <Link href={localizedPath(locale, "vouchers")}>{dict.nav.vouchers}</Link>
+              </li>
+            ) : null}
           </ul>
         </nav>
 

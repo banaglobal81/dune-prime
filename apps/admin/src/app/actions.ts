@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 
+import { SUPPORTED_LOCALES } from "@dune-prime/core/domain/inquiry";
+
 import { strings } from "@/lib/strings";
 import type { FormState } from "@/lib/types";
 import type { PanelError, Result } from "@/server/panel";
@@ -113,5 +115,56 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
       newPassword: field(form, "next"),
     });
     return outcome(result, { bad_credentials: strings.account.wrongCurrent });
+  });
+}
+
+export async function saveProduct(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const text = (locale: string) => ({
+      name: field(form, `${locale}.name`),
+      description: field(form, `${locale}.description`),
+      terms: field(form, `${locale}.terms`),
+    });
+    const result = await panel.saveProduct(
+      await sessionToken(),
+      {
+        nights: field(form, "nights"),
+        price: field(form, "price"),
+        validMonths: field(form, "validMonths"),
+        published: form.get("published") === "on",
+        texts: Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [locale, text(locale)])),
+      },
+      field(form, "id") || undefined,
+    );
+    revalidatePath("/products");
+    return outcome(result, { invalid: strings.products.invalid });
+  });
+}
+
+export async function addStay(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.addStay(await sessionToken(), {
+      orderId: field(form, "orderId"),
+      checkIn: field(form, "checkIn"),
+      nights: field(form, "nights"),
+      note: field(form, "note"),
+    });
+    revalidatePath("/vouchers");
+    return outcome(result, { not_available: strings.vouchers.notAvailable });
+  });
+}
+
+export async function decideStay(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.decideStay(
+      await sessionToken(),
+      field(form, "id"),
+      field(form, "decision"),
+    );
+    revalidatePath("/vouchers");
+    return outcome(result, { not_available: strings.vouchers.notAvailable });
   });
 }

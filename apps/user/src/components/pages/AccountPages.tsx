@@ -7,8 +7,10 @@ import { GoogleButton } from "@/components/account/GoogleButton";
 import { GoogleSignUp } from "@/components/account/GoogleSignUp";
 import { PageShell } from "@/components/layout/PageShell";
 import { Section } from "@/components/ui/Section";
+import { MyVouchers } from "@/components/vouchers/MyVouchers";
 import { getStrings } from "@/lib/i18n/server";
 import type { LanguageCode } from "@/lib/languages";
+import { vouchersOnSale } from "@/lib/vouchers-on-sale";
 
 type AccountRoute = "login" | "signup" | "account" | "forgot" | "reset" | "verify" | "google";
 
@@ -20,7 +22,10 @@ export function AccountPage({ locale, route }: { locale: LanguageCode; route: Ac
   const google = Boolean(process.env.GOOGLE_CLIENT_ID) && (route === "login" || route === "signup");
   const content: ReactNode =
     route === "account" ? (
-      <AccountDetails locale={locale} copy={copy} />
+      <>
+        <AccountDetails locale={locale} copy={copy} />
+        <MyVouchers locale={locale} copy={dict.vouchers} onSale={vouchersOnSale()} />
+      </>
     ) : route === "google" ? (
       <GoogleSignUp locale={locale} copy={copy} />
     ) : (

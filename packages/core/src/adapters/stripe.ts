@@ -1,0 +1,104 @@
+import Stripe from "stripe";
+
+import { BadSignatureError, type PaymentEvent, type PaymentGateway } from "../ports";
+
+type Paid = Extract<PaymentEvent, { type: "paid" }>;
+
+const idOf = (value: string | { id: string } | null | undefined) =>
+  typeof value === "string" ? value : value?.id;
+
+/** The payment of a paid checkout of ours, otherwise null. */
+function paid(session: Stripe.Checkout.Session): Paid | null {
+  const orderId = session.metadata?.order_id;
+  const paymentIntentId = idOf(session.payment_intent);
+  if (session.payment_status !== "paid" || !orderId || !paymentIntentId) return null;
+  return {
+    type: "paid",
+    orderId,
+    paymentIntentId,
+    amount: session.amount_total ?? 0,
+    currency: session.currency ?? "",
+  };
+}
+
+/**
+ * Stripe Checkout (https://docs.stripe.com/api/checkout/sessions): the card is typed on
+ * Stripe's page, never on ours.
+ */
+export class StripeGateway implements PaymentGateway {
+  private readonly stripe: Stripe;
+
+  constructor(private readonly keys: { secretKey: string; webhookSecret: string }) {
+    this.stripe = new Stripe(keys.secretKey);
+  }
+
+  async createCheckout(input: Parameters<PaymentGateway["createCheckout"]>[0]) {
+    const metadata = { order_id: input.orderId };
+    const session = await this.stripe.checkout.sessions.create(
+      {
+        mode: "payment",
+        allowed_payment_method_types: ["card"],
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: input.currency,
+              unit_amount: input.amount,
+              product_data: { name: input.name },
+            },
+          },
+        ],
+        customer_email: input.email,
+        client_reference_id: input.orderId,
+        metadata,
+        // Copied to the charge, so a refund can be matched to its order.
+        payment_intent_data: { metadata },
+        locale: input.locale,
+        success_url: input.successUrl,
+        cancel_url: input.cancelUrl,
+      },
+      { idempotencyKey: input.orderId },
+    );
+    if (!session.url) throw new Error("Stripe returned no payment page");
+    return { id: session.id, url: session.url };
+  }
+
+  async findPayment(checkoutId: string): Promise<Paid | null> {
+    return paid(await this.stripe.checkout.sessions.retrieve(checkoutId));
+  }
+
+  readEvent(body: string, signature: string): PaymentEvent | null {
+    let event: Stripe.Event;
+    try {
+      event = this.stripe.webhooks.constructEvent(body, signature, this.keys.webhookSecret);
+    } catch {
+      throw new BadSignatureError("Webhook signature check failed");
+    }
+    switch (event.type) {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded":
+        return paid(event.data.object);
+      case "charge.refunded": {
+        const charge = event.data.object;
+        const paymentIntentId = idOf(charge.payment_intent);
+        if (!paymentIntentId) return null;
+        return {
+          type: "refunded",
+          orderId: charge.metadata?.order_id,
+          paymentIntentId,
+          total: charge.amount_refunded,
+        };
+      }
+      case "charge.dispute.created":
+      case "charge.dispute.closed": {
+        const dispute = event.data.object;
+        const paymentIntentId = idOf(dispute.payment_intent);
+        if (!paymentIntentId) return null;
+        const open = dispute.status !== "won" && dispute.status !== "warning_closed";
+        return { type: "disputed", paymentIntentId, open };
+      }
+      default:
+        return null;
+    }
+  }
+}

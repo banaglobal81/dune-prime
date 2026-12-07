@@ -57,6 +57,10 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().trim().optional(),
   GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
 
+  // Card payments for stay vouchers (website only): both or neither.
+  STRIPE_SECRET_KEY: z.string().trim().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
+
   // Abuse protection
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(10),
@@ -79,6 +83,7 @@ export interface AppConfig {
   owners: Partial<Record<InquirerType | "default", Owner>>;
   turnstileSecret?: string;
   google?: { clientId: string; clientSecret: string };
+  stripe?: { secretKey: string; webhookSecret: string };
   rateLimit: { max: number; windowMs: number };
 }
 
@@ -100,6 +105,12 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
     throw new Error(
       "Invalid environment configuration: set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET",
+    );
+  }
+
+  if (Boolean(env.STRIPE_SECRET_KEY) !== Boolean(env.STRIPE_WEBHOOK_SECRET)) {
+    throw new Error(
+      "Invalid environment configuration: set both STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET",
     );
   }
 
@@ -129,6 +140,10 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     google:
       env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
         ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
+        : undefined,
+    stripe:
+      env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET
+        ? { secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET }
         : undefined,
     rateLimit: { max: env.RATE_LIMIT_MAX, windowMs: env.RATE_LIMIT_WINDOW_MINUTES * 60_000 },
   };

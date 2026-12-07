@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { PostgresUserRepository } from "../src/adapters/postgres-users";
 import { PostgresInquiryRepository } from "../src/adapters/postgres";
+import { PostgresVoucherRepository } from "../src/adapters/postgres-vouchers";
 import { AuthService } from "../src/services/AuthService";
 import type { InquiryRecord } from "../src/domain/inquiry";
 import { silentLogger } from "../src/testing/fakes";
@@ -39,7 +40,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     admin = new pg.Client({ connectionString: url });
     await admin.connect();
     await admin.query(
-      "DROP TABLE IF EXISTS google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
+      "DROP TABLE IF EXISTS voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
     );
     repository = new PostgresInquiryRepository(url!, silentLogger);
   });
@@ -53,7 +54,13 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     await Promise.all([repository.init(), repository.init()]);
     await repository.init();
     const { rows } = await admin.query("SELECT version FROM schema_migrations ORDER BY version");
-    expect(rows).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }]);
+    expect(rows).toEqual([
+      { version: 1 },
+      { version: 2 },
+      { version: 3 },
+      { version: 4 },
+      { version: 5 },
+    ]);
   });
 
   it("stores an inquiry and reads it back unchanged", async () => {
@@ -150,12 +157,88 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
 
   it("creates and finds a Google account once", async () => {
     const auth = new AuthService(new PostgresUserRepository(repository.pool), silentLogger);
-    const claims = { subject: "g-1", email: "g@example.com", emailVerified: true, authoritative: true, name: "G" };
+    const claims = {
+      subject: "g-1",
+      email: "g@example.com",
+      emailVerified: true,
+      authoritative: true,
+      name: "G",
+    };
     expect(await auth.signInWithGoogle(claims)).toBe("pending");
     expect(await auth.registerWithGoogle(claims)).toHaveProperty("session");
     expect(await auth.signInWithGoogle(claims)).toHaveProperty("session");
     // A second Google identity is not attached to the same account.
     expect(await auth.signInWithGoogle({ ...claims, subject: "g-2" })).toBe("refused");
+  });
+
+  it("keeps vouchers and never oversells their nights", async () => {
+    const vouchers = new PostgresVoucherRepository(repository.pool);
+    const userId = randomUUID();
+    await new PostgresUserRepository(repository.pool).create({
+      id: userId,
+      email: "guest@example.com",
+      name: "Guest",
+      role: "member",
+      createdAt: "2026-12-08T00:00:00.000Z",
+    });
+    const at = "2026-12-08T00:00:00.000Z";
+    const texts = { en: { name: "10 nights", description: "", terms: "Terms" } };
+    const base = { texts, nights: 10, price: 500_000, validMonths: 12 };
+    const product = { ...base, id: randomUUID(), published: true, createdAt: at, updatedAt: at };
+    await vouchers.saveProduct(product);
+    await vouchers.saveProduct({ ...product, published: false });
+    expect(await vouchers.listProducts()).toEqual([{ ...product, published: false }]);
+
+    const id = randomUUID();
+    await vouchers.createOrder({
+      ...base,
+      id,
+      userId,
+      productId: product.id,
+      locale: "ko",
+      createdAt: at,
+      refunded: 0,
+    });
+    await vouchers.setCheckout(id, "cs_1");
+    const stay = (nights: number, status: "requested" | "confirmed") => ({
+      id: randomUUID(),
+      orderId: id,
+      checkIn: "2027-01-31",
+      nights,
+      status,
+      note: "",
+      createdAt: at,
+    });
+    expect(await vouchers.addStay(stay(1, "confirmed"), ["confirmed"])).toBe(false); // unpaid
+    expect(await vouchers.markPaid(id, "pi_1", new Date(at), "2027-12-08")).toBe(true);
+    expect(await vouchers.markPaid(id, "pi_1", new Date(at), "2027-12-08")).toBe(false);
+
+    const both = await Promise.all(
+      [stay(6, "confirmed"), stay(6, "confirmed")].map((s) => vouchers.addStay(s, ["confirmed"])),
+    );
+    expect(both.sort()).toEqual([false, true]);
+
+    const waiting = stay(4, "requested");
+    expect(await vouchers.addStay(waiting, ["requested", "confirmed"])).toBe(true);
+    expect((await vouchers.listPaid({ openRequests: true, limit: 10, offset: 0 })).total).toBe(1);
+    expect(await vouchers.changeStay(waiting.id, ["requested"], "confirmed", new Date(at))).toBe(
+      true,
+    );
+    expect((await vouchers.listPaid({ openRequests: true, limit: 10, offset: 0 })).total).toBe(0);
+
+    const [mine] = await vouchers.listByUser(userId);
+    expect(mine).toMatchObject({
+      validUntil: "2027-12-08",
+      checkoutId: "cs_1",
+      buyer: { email: "guest@example.com" },
+    });
+    expect(mine!.stays.map((s) => s.checkIn)).toEqual(["2027-01-31", "2027-01-31"]);
+
+    expect(await vouchers.recordRefund({ paymentIntentId: "pi_1" }, 500_000)).toBe(true);
+    await vouchers.recordRefund({ orderId: id, paymentIntentId: "pi_1" }, 100);
+    expect((await vouchers.findVoucher(id))?.refunded).toBe(500_000);
+    expect(await vouchers.recordRefund({ paymentIntentId: "pi_none" }, 1)).toBe(false);
+    expect(await vouchers.setDispute("pi_1", new Date(at))).toBe(true);
   });
 
   it("rejects a status outside the pipeline", async () => {

@@ -66,3 +66,15 @@ is public: record no secrets, internal addresses, account names of the panel, or
 - [ ] Run `npm audit` before a release and decide about each finding.
 - [ ] Refresh the Cloudflare address list in `security/cloudflare.ts` from
       <https://www.cloudflare.com/ips/> from time to time.
+
+## Stay vouchers and payments
+
+| Control                                                          | Where                              |
+| ---------------------------------------------------------------- | ---------------------------------- |
+| Card details are typed only on Stripe's page                     | `adapters/stripe.ts`               |
+| Webhook accepted only with a valid Stripe signature              | `adapters/stripe.ts`               |
+| Price and nights come from the database, never from the browser  | `services/VoucherService.ts`       |
+| Issued once, only when amount and currency match                 | `services/VoucherService.ts`       |
+| A member reaches only their own vouchers                         | `services/VoucherService.ts`       |
+| Nights cannot be oversold by simultaneous requests (row lock)    | `adapters/postgres-vouchers.ts`    |
+| Signed-in member, exact JSON type, size and rate limits on POSTs | `apps/user/src/server/vouchers.ts` |

@@ -1,5 +1,6 @@
 import { INQUIRER_TYPES, INQUIRY_STATUSES, SUPPORTED_LOCALES } from "../domain/inquiry";
 import { ROLES } from "../domain/user";
+import { STAY_STATUSES } from "../domain/voucher";
 
 const quoted = (values: readonly string[]) => values.map((value) => `'${value}'`).join(", ");
 
@@ -61,4 +62,47 @@ export const MIGRATIONS: readonly string[] = [
      subject text PRIMARY KEY,
      user_id uuid NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE
    );`,
+  // Stay vouchers. Orders keep a copy of what was bought and outlive product edits; an account
+  // with an order cannot be deleted by accident.
+  `CREATE TABLE voucher_products (
+     id           uuid        PRIMARY KEY,
+     nights       integer     NOT NULL CHECK (nights > 0),
+     price        integer     NOT NULL CHECK (price > 0),
+     valid_months integer     NOT NULL CHECK (valid_months > 0),
+     texts        jsonb       NOT NULL,
+     published    boolean     NOT NULL,
+     created_at   timestamptz NOT NULL,
+     updated_at   timestamptz NOT NULL
+   );
+   CREATE TABLE voucher_orders (
+     id                uuid        PRIMARY KEY,
+     user_id           uuid        NOT NULL REFERENCES users (id),
+     product_id        uuid        NOT NULL REFERENCES voucher_products (id),
+     texts             jsonb       NOT NULL,
+     nights            integer     NOT NULL CHECK (nights > 0),
+     price             integer     NOT NULL CHECK (price > 0),
+     valid_months      integer     NOT NULL,
+     locale            text        NOT NULL CHECK (locale IN (${quoted(SUPPORTED_LOCALES)})),
+     created_at        timestamptz NOT NULL,
+     checkout_id       text,
+     payment_intent_id text,
+     paid_at           timestamptz,
+     valid_until       date,
+     refunded          integer     NOT NULL DEFAULT 0,
+     disputed_at       timestamptz
+   );
+   CREATE INDEX voucher_orders_user_id ON voucher_orders (user_id);
+   CREATE INDEX voucher_orders_paid_at ON voucher_orders (paid_at DESC) WHERE paid_at IS NOT NULL;
+   CREATE INDEX voucher_orders_payment ON voucher_orders (payment_intent_id);
+   CREATE TABLE voucher_stays (
+     id         uuid        PRIMARY KEY,
+     order_id   uuid        NOT NULL REFERENCES voucher_orders (id),
+     check_in   date        NOT NULL,
+     nights     integer     NOT NULL CHECK (nights > 0),
+     status     text        NOT NULL CHECK (status IN (${quoted(STAY_STATUSES)})),
+     note       text        NOT NULL DEFAULT '',
+     created_at timestamptz NOT NULL,
+     decided_at timestamptz
+   );
+   CREATE INDEX voucher_stays_order_id ON voucher_stays (order_id);`,
 ];

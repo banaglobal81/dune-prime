@@ -69,6 +69,14 @@ Header link → `/signup/` and `/login/`, with email confirmation and password r
 and an SMTP test server (without a mail provider, emails are only logged, without their text). See
 [system design](../../docs/system-design.md), section 4a.
 
+## Stay vouchers
+
+`/vouchers/` lists the products made in the admin panel; "My account" holds a member's vouchers and
+date requests. Payment is Stripe Checkout. The menu link appears when the build has
+`STRIPE_SECRET_KEY`. Locally, use test keys and forward events with
+`stripe listen --forward-to localhost:3000/api/stripe/webhook/`. Flow and rules:
+[system design](../../docs/system-design.md), section 4b.
+
 ## Switches and placeholders
 
 Section switches in `src/config/site.ts` → `features`:

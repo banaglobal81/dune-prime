@@ -74,3 +74,9 @@ Built following vel-seed (its D-129).
 ## D-015: Images on a CDN (2026-12-08, owner)
 
 Images are stored in the R2 bucket `dune-prime` and served from `cdn.dunepr.com`.
+
+## D-016: Stay vouchers (2026-12-08, owner)
+
+The website sells prepaid nights, paid by card through Stripe. One use of a voucher is one night.
+Guests request dates and the team confirms them in the panel; there is no booking calendar and no
+sync with Airbnb or Trip.com. Prices are in AED. Validity and refund terms are entered per product.

@@ -45,10 +45,25 @@ production:
 - Images: the R2 bucket `dune-prime` with the custom domain `cdn.dunepr.com`. Set
   `NEXT_PUBLIC_CDN_URL=https://cdn.dunepr.com` on `website` only after an image loads from that
   domain; until then the site serves its own images.
+- Stripe, on `website` only: `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (section 2a).
 - `DATABASE_URL` is the reference `${{Postgres.DATABASE_URL}}`.
 - `NEXT_PUBLIC_*` are fixed at build time: redeploy after changing one.
 - Do not set `NODE_ENV`: build tools would not be installed.
 - Never print variable values; show names only.
+
+## 2a. Stripe
+
+1. In the Stripe dashboard add a webhook endpoint `https://dunepr.com/api/stripe/webhook/`. The
+   trailing slash matters: without it the site answers 308 and Stripe counts a failure.
+2. Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`.
+3. Set the secret key and that endpoint's signing secret on `website` and redeploy. `/health/` then
+   shows `payments: stripe`. Test and live mode have different keys, endpoints and secrets.
+4. Check that Cloudflare does not challenge Stripe's requests (deliveries show 200 in Stripe).
+
+- A paid order with no voucher: resend the event from Stripe's endpoint page.
+- A refund that Stripe later reports as failed stays recorded as refunded; correct
+  `voucher_orders.refunded` by hand (a production write, owner's approval).
 
 ## 3. Deploy
 
@@ -95,3 +110,6 @@ DELETE FROM users WHERE email = 'visitor@example.com' AND role = 'member';
 ```
 
 Their sessions are deleted with it.
+
+An account with a voucher order cannot be deleted this way. Unpaid orders (`paid_at IS NULL`) may be
+removed first; paid ones are accounting records, so ask the owner.

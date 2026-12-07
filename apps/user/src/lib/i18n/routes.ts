@@ -13,6 +13,7 @@ export const ROUTES = {
   story: "/story/",
   portfolio: "/portfolio/",
   privacy: "/privacy/",
+  vouchers: "/vouchers/",
   login: "/login/",
   signup: "/signup/",
   account: "/account/",

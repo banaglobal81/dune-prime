@@ -1,7 +1,7 @@
 # Dune Prime — Admin
 
 Team panel for the inquiries: sign in with email and password, see inquiries, change status and
-owner, manage teammates. A Next.js server app that uses the database through
+owner, create stay-voucher products, confirm guests' date requests, manage teammates. A Next.js server app that uses the database through
 [`packages/core`](../../packages/core/README.md).
 
 ```bash

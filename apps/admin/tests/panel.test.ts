@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryUserRepository } from "@dune-prime/core/adapters/memory-users";
+import { MemoryVoucherRepository } from "@dune-prime/core/adapters/memory-vouchers";
 import { inquirySubmissionSchema, type InquiryRecord } from "@dune-prime/core/domain/inquiry";
 import { AuthService } from "@dune-prime/core/services/AuthService";
+import { VoucherService } from "@dune-prime/core/services/VoucherService";
 import { FakeRepository, silentLogger, websitePayload } from "@dune-prime/core/testing/fakes";
 
 import { AdminPanel } from "../src/server/panel";
@@ -27,7 +29,8 @@ beforeEach(async () => {
     status: "New",
     owner: { name: "Unassigned" },
   } as InquiryRecord);
-  panel = new AdminPanel(auth, repository);
+  const vouchers = new MemoryVoucherRepository(async (id) => users.findById(id));
+  panel = new AdminPanel(auth, repository, new VoucherService(vouchers, silentLogger));
 });
 
 async function signIn(email = ADMIN.email, password = ADMIN.password): Promise<string> {
@@ -141,5 +144,43 @@ describe("admin panel", () => {
       const self = await panel.updateUser(token, mine, { disabled: true });
       expect(self).toMatchObject({ error: "own_account" });
     }
+  });
+});
+
+describe("voucher products", () => {
+  const product = {
+    nights: "10",
+    price: "4500.50",
+    validMonths: "12",
+    published: true,
+    texts: {
+      en: { name: "10 nights", description: "", terms: "No refunds after first use." },
+      ko: { name: "10박", description: "", terms: "" },
+    },
+  };
+
+  it("creates and edits a product, keeping the price in fils", async () => {
+    const token = await signIn();
+    expect(await panel.saveProduct(token, product)).toEqual({ ok: true });
+    const first = await panel.listProducts(token);
+    if (!first.ok) throw new Error(first.error);
+    expect(first.products).toMatchObject([{ nights: 10, price: 450050, published: true }]);
+
+    const id = first.products[0]!.id;
+    await panel.saveProduct(token, { ...product, published: false }, id);
+    const second = await panel.listProducts(token);
+    expect(second).toMatchObject({ products: [{ id, published: false }] });
+  });
+
+  it("refuses a product without terms, a bad price, and anyone not signed in", async () => {
+    const token = await signIn();
+    const noTerms = { ...product, texts: { en: { name: "x", description: "", terms: " " } } };
+    for (const bad of [noTerms, { ...product, price: "1" }, { ...product, price: "4,500" }]) {
+      expect(await panel.saveProduct(token, bad)).toEqual({ ok: false, error: "invalid" });
+    }
+    const denied = { ok: false, error: "unauthorized" };
+    expect(await panel.saveProduct(undefined, product)).toEqual(denied);
+    expect(await panel.listVouchers("nonsense", {})).toEqual(denied);
+    expect(await panel.decideStay(undefined, ID, "confirmed")).toEqual(denied);
   });
 });

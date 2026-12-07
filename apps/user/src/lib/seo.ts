@@ -5,6 +5,7 @@ import { siteConfig } from "@/config/site";
 import { localizedPath, UNLISTED_ROUTES, type RouteKey } from "@/lib/i18n/routes";
 import { DEFAULT_LANGUAGE, languageByCode, LANGUAGES, type LanguageCode } from "@/lib/languages";
 import type { Catalog } from "@/lib/i18n/server";
+import { vouchersOnSale } from "@/lib/vouchers-on-sale";
 
 const OG_IMAGE: Partial<Record<RouteKey, string>> = {
   home: "/og/home.jpg",
@@ -59,7 +60,10 @@ export function buildPageMetadata(locale: LanguageCode, route: RouteKey, dict: C
     // The home title is complete on its own; other pages use the layout template.
     title: isHome ? { absolute: page.title } : page.title,
     description: page.description,
-    robots: UNLISTED_ROUTES.includes(route) ? { index: false } : undefined,
+    robots:
+      UNLISTED_ROUTES.includes(route) || (route === "vouchers" && !vouchersOnSale())
+        ? { index: false }
+        : undefined,
     alternates: { canonical: url, languages: languageAlternates(route) },
     // Page-level openGraph replaces the layout's object (no deep merge), so repeat the shared fields.
     openGraph: {

@@ -12,10 +12,17 @@ import {
   type PublicUser,
   type User,
 } from "@dune-prime/core/domain/user";
+import {
+  productSchema,
+  teamStaySchema,
+  type Product,
+  type Voucher,
+} from "@dune-prime/core/domain/voucher";
 import type { InquiryRepository } from "@dune-prime/core/ports";
 import { RateLimiter } from "@dune-prime/core/security/rateLimit";
 import type { AuthService } from "@dune-prime/core/services/AuthService";
 import { BusyError } from "@dune-prime/core/services/password";
+import type { VoucherService } from "@dune-prime/core/services/VoucherService";
 
 export const PAGE_SIZE = 50;
 const LOGIN_WINDOW_MS = 15 * 60_000;
@@ -28,6 +35,7 @@ export type PanelError =
   | "not_found"
   | "email_taken"
   | "own_account"
+  | "not_available"
   | "busy";
 
 type Failure = { ok: false; error: PanelError };
@@ -36,6 +44,11 @@ export type Result<T = object> = ({ ok: true } & T) | Failure;
 const fail = (error: PanelError): Failure => ({ ok: false, error });
 const done = { ok: true } as const;
 const isId = (id: string) => z.uuid().safeParse(id).success;
+const listVouchersSchema = z.object({
+  openRequests: z.boolean().default(false),
+  page: z.number().int().min(1).max(10_000).default(1),
+});
+const decisionSchema = z.enum(["confirmed", "declined", "cancelled"]);
 
 /** A flood of password hashing is answered, not thrown. */
 async function whenFree<T>(work: () => Promise<T>): Promise<T | Failure> {
@@ -65,6 +78,7 @@ export class AdminPanel {
   constructor(
     private readonly auth: AuthService,
     private readonly inquiries: InquiryRepository,
+    private readonly vouchers: VoucherService,
   ) {}
 
   async login(input: unknown, ip = "unknown"): Promise<Result<{ token: string; expiresAt: Date }>> {
@@ -170,5 +184,50 @@ export class AdminPanel {
       const found = isId(target) && (await this.auth.updateAdmin(target, parsed.data, actor.id));
       return found ? done : fail("not_found");
     });
+  }
+
+  async listProducts(token: string | undefined): Promise<Result<{ products: Product[] }>> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    return { ...done, products: await this.vouchers.products() };
+  }
+
+  /** Creates a voucher product, or with `id` changes it. */
+  async saveProduct(token: string | undefined, input: unknown, id?: string): Promise<Result> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const parsed = productSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    if (id !== undefined && !isId(id)) return fail("not_found");
+    return (await this.vouchers.saveProduct(parsed.data, id)) ? done : fail("not_found");
+  }
+
+  async listVouchers(
+    token: string | undefined,
+    query: unknown,
+  ): Promise<Result<{ vouchers: Voucher[]; total: number; page: number }>> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const parsed = listVouchersSchema.safeParse(query);
+    if (!parsed.success) return fail("invalid");
+    const { openRequests, page } = parsed.data;
+    const result = await this.vouchers.list({
+      openRequests,
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+    });
+    return { ...done, ...result, page };
+  }
+
+  async addStay(token: string | undefined, input: unknown): Promise<Result> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const parsed = teamStaySchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    return (await this.vouchers.addStay(parsed.data)) ? done : fail("not_available");
+  }
+
+  async decideStay(token: string | undefined, id: string, decision: unknown): Promise<Result> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const parsed = decisionSchema.safeParse(decision);
+    if (!parsed.success) return fail("invalid");
+    const changed = isId(id) && (await this.vouchers.decideStay(id, parsed.data));
+    return changed ? done : fail("not_available");
   }
 }

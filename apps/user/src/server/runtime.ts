@@ -9,6 +9,7 @@ import { siteConfig } from "@/config/site";
 import { createAuthHandlers } from "./auth";
 import { createGoogleHandlers } from "./google";
 import { createInquiryHandler } from "./inquiries";
+import { createVoucherHandlers } from "./vouchers";
 
 async function start() {
   const config = loadConfig();
@@ -48,6 +49,15 @@ async function start() {
         secureCookies,
       }),
     },
+    vouchers: createVoucherHandlers({
+      auth: container.auth,
+      vouchers: container.vouchers,
+      mailer: container.mailer,
+      replyTo: config.mail.replyTo,
+      siteUrl: siteConfig.url,
+      logger: container.logger,
+      secureCookies,
+    }),
     integrations: integrationNames(container),
   };
 }

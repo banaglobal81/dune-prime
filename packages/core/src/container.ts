@@ -1,11 +1,13 @@
 import { ConsoleLogger } from "./adapters/logger";
 import { LogMailer, ResendMailer, SmtpMailer } from "./adapters/mail";
+import { StripeGateway } from "./adapters/stripe";
 import { AllowAllGuard, TurnstileGuard } from "./adapters/turnstile";
 import type { AppConfig } from "./config";
 import { createStorage } from "./storage";
 import type { InquiryRepository, Logger, Mailer, SpamGuard } from "./ports";
 import type { AuthService } from "./services/AuthService";
 import { InquiryService } from "./services/InquiryService";
+import { VoucherService } from "./services/VoucherService";
 
 export interface Container {
   config: AppConfig;
@@ -15,13 +17,19 @@ export interface Container {
   spamGuard: SpamGuard;
   inquiries: InquiryService;
   auth: AuthService;
+  vouchers: VoucherService;
+  /** "stripe", or "none" when vouchers cannot be bought. */
+  payments: string;
 }
 
 /** Wires adapters from configuration: real integrations when configured, logging otherwise. */
 export function buildContainer(config: AppConfig): Container {
   const logger = new ConsoleLogger(config.env === "production");
 
-  const { repository, auth } = createStorage(config, logger);
+  const storage = createStorage(config, logger);
+  const { repository, auth } = storage;
+  const gateway = config.stripe && new StripeGateway(config.stripe);
+  const vouchers = new VoucherService(storage.vouchers, logger, gateway);
 
   const mailer: Mailer = config.mail.resendApiKey
     ? new ResendMailer(config.mail.resendApiKey, config.mail.from)
@@ -50,7 +58,18 @@ export function buildContainer(config: AppConfig): Container {
     if (missing.length) logger.warn("Running without some integrations", { missing });
   }
 
-  return { config, logger, repository, mailer, spamGuard, inquiries, auth };
+  const payments = gateway ? "stripe" : "none";
+  return {
+    config,
+    logger,
+    repository,
+    mailer,
+    spamGuard,
+    inquiries,
+    auth,
+    vouchers,
+    payments,
+  };
 }
 
 export function integrationNames(c: Container): Record<string, string> {
@@ -58,5 +77,6 @@ export function integrationNames(c: Container): Record<string, string> {
     storage: c.repository.name,
     email: c.mailer.name,
     spam: c.spamGuard.name,
+    payments: c.payments,
   };
 }

@@ -32,6 +32,10 @@ export const en = {
       description:
         "How Dune Prime Holiday Homes collects, uses and protects the personal data you share through this website.",
     },
+    vouchers: {
+      title: "Stay vouchers",
+      description: "Buy nights in our Dubai holiday homes in advance and choose your dates later.",
+    },
     login: {
       title: "Log in",
       description: "Log in to your Dune Prime account.",
@@ -68,6 +72,7 @@ export const en = {
   },
 
   nav: {
+    vouchers: "Stay vouchers",
     login: "Log in",
     account: "My account",
     home: "Home",
@@ -425,6 +430,65 @@ export const en = {
     },
   },
 
+  vouchers: {
+    title: "Stay vouchers.",
+    lead: "Buy a number of nights in advance. You choose your dates later, and our team confirms them according to availability.",
+    steps: [
+      "Log in and pay by card on Stripe’s secure payment page.",
+      "Request your dates in My account.",
+      "Our team checks availability. A request is not a booking until we confirm it.",
+    ],
+    nights: "Nights: {count}",
+    validity: "Validity from purchase, in months: {months}",
+    terms: "Terms",
+    agree: "I have read and agree to these terms.",
+    buy: "Pay by card",
+    buying: "Opening payment…",
+    login: "Log in to buy",
+    loading: "Loading…",
+    empty: "No vouchers are on sale right now.",
+    errors: {
+      agree: "Please agree to the terms first.",
+      changed: "This voucher has changed. Please reload the page and check it again.",
+      rateLimited: "Too many attempts. Please try again later.",
+      failed: "Something went wrong. Please try again.",
+    },
+    mine: {
+      title: "My vouchers",
+      none: "You have no vouchers yet.",
+      browse: "See stay vouchers",
+      bought: "Thank you. Your voucher is ready.",
+      processing:
+        "We are checking your payment. This can take a minute; reload the page to see your voucher.",
+      states: {
+        active: "Active",
+        used: "All nights used",
+        expired: "Expired",
+        refunded: "Refunded",
+        disputed: "On hold: payment disputed",
+      },
+      remaining: "Nights left: {remaining} of {total}",
+      validUntil: "Last night you can book: {date}",
+      request: "Request dates",
+      checkIn: "Check-in date",
+      nights: "Number of nights",
+      note: "Note (guests, preferred home)",
+      send: "Send request",
+      sending: "Sending…",
+      sent: "Request sent. Our team will contact you.",
+      invalid:
+        "These dates cannot be requested. Check the nights left and the last night you can book.",
+      withdraw: "Withdraw",
+      stay: "Check-in {date}, nights: {count}",
+      stayStates: {
+        requested: "Waiting for confirmation",
+        confirmed: "Confirmed",
+        declined: "Not available",
+        cancelled: "Cancelled",
+      },
+    },
+  },
+
   story: {
     hero: {
       title: "Wake up above the city.",
@@ -541,6 +605,7 @@ export const en = {
         after: [
           "To keep our forms free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
           "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up, log-in and password-reset attempts. If you continue with Google, Google gives us your name, email address and an account identifier; we do not receive your Google password.",
+          "If you buy a stay voucher, we record what you bought, the amount, the time you agreed to its terms, and the dates and notes you send us. You pay on Stripe’s page: we give Stripe your email address, Stripe receives your card details, and we do not receive your card number.",
         ],
       },
       {
@@ -551,16 +616,18 @@ export const en = {
           "to send you an automatic confirmation that we received your message;",
           "to keep the website and the form secure;",
           "with your consent, to understand how the site is used and improve it;",
-          "to create and run your account, if you sign up, including emails to confirm your address and reset your password.",
+          "to create and run your account, if you sign up, including emails to confirm your address and reset your password;",
+          "to take payment for stay vouchers, issue them and arrange your stays.",
         ],
         after: [
           "We rely on the consent you give in the inquiry and sign-up forms and in the cookie banner, on our legitimate interest in keeping the site secure, and on legal obligations where they apply. We do not sell your data or use it for advertising.",
+          "When you buy a voucher, we also rely on our contract with you.",
         ],
       },
       {
         heading: "Who we share it with",
         body: [
-          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept,), Hostinger (our mailbox), Resend (sending automatic emails), Railway (the server that receives the forms and the database that stores inquiries and accounts) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it. If you choose to sign in with Google, Google handles that sign-in under its own privacy policy.",
+          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept,), Hostinger (our mailbox), Resend (sending automatic emails), Stripe (card payments), Railway (the server that receives the forms and the database that stores inquiries and accounts) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it. If you choose to sign in with Google, Google handles that sign-in under its own privacy policy.",
           "Some of these providers process data outside the United Arab Emirates, for example in the United States or the European Union. We use providers that apply recognised safeguards to such transfers.",
         ],
       },
@@ -569,6 +636,7 @@ export const en = {
         body: [
           "We keep inquiries while we are in contact with you and for up to 24 months after our last contact, then delete them, unless a longer period is required by law or you become a partner, in which case our agreement applies.",
           "We keep an account until you ask us to delete it; write to hello@dunepr.com.",
+          "We keep voucher purchases and stays for as long as accounting and tax law requires, even if you ask us to delete your account.",
         ],
       },
       {

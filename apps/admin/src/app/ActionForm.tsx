@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 
 import type { FormState } from "@/lib/types";
 
@@ -8,15 +15,33 @@ import type { FormState } from "@/lib/types";
 export function ActionForm({
   action,
   className,
+  keepInput,
   children,
 }: {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   className?: string;
+  /** For long forms: what was typed survives a failure; the form resets only on success. */
+  keepInput?: boolean;
   children: ReactNode;
 }) {
   const [state, submit, pending] = useActionState(action, {});
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (keepInput && state.done) form.current?.reset();
+  }, [keepInput, state]);
+  // A form `action` is reset by React after every submit; submitting by hand is not.
+  const send = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => submit(data));
+  };
   return (
-    <form action={submit} className={className}>
+    <form
+      ref={form}
+      action={keepInput ? undefined : submit}
+      onSubmit={keepInput ? send : undefined}
+      className={className}
+    >
       <fieldset disabled={pending}>{children}</fieldset>
       {state.error ? (
         <p role="alert" className="error">

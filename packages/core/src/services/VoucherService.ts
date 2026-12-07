@@ -1,0 +1,209 @@
+import { randomUUID } from "node:crypto";
+
+import { z } from "zod";
+
+import type { SupportedLocale } from "../domain/inquiry";
+import type { User } from "../domain/user";
+import {
+  addDays,
+  addMonths,
+  CURRENCY,
+  dubaiDate,
+  textFor,
+  voucherState,
+  type Order,
+  type Product,
+  type ProductInput,
+  type Stay,
+  type Voucher,
+} from "../domain/voucher";
+import type {
+  Logger,
+  PaymentEvent,
+  PaymentGateway,
+  VoucherQuery,
+  VoucherRepository,
+} from "../ports";
+
+type Paid = Extract<PaymentEvent, { type: "paid" }>;
+
+interface StayInput {
+  orderId: string;
+  checkIn: string;
+  nights: number;
+  note: string;
+}
+
+/**
+ * Stay vouchers. A voucher exists once the payment provider says the money arrived; a browser
+ * returning from the payment page proves nothing by itself.
+ */
+export class VoucherService {
+  constructor(
+    private readonly repository: VoucherRepository,
+    private readonly logger: Logger,
+    private readonly gateway?: PaymentGateway,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  /** False while no payment provider is configured. */
+  get selling(): boolean {
+    return Boolean(this.gateway);
+  }
+
+  async products(): Promise<Product[]> {
+    return this.repository.listProducts();
+  }
+
+  /** Creates a product, or with `id` replaces it. False if there is no such product. */
+  async saveProduct(input: ProductInput, id?: string): Promise<boolean> {
+    const existing = id ? await this.repository.findProduct(id) : null;
+    if (id && !existing) return false;
+    const at = this.now().toISOString();
+    await this.repository.saveProduct({
+      ...input,
+      id: existing?.id ?? randomUUID(),
+      createdAt: existing?.createdAt ?? at,
+      updatedAt: at,
+    });
+    return true;
+  }
+
+  /**
+   * Records what is being bought and opens the payment page. "changed" when the product was
+   * edited or withdrawn after the buyer saw it.
+   */
+  async checkout(
+    buyer: User,
+    request: { productId: string; version: string; locale: SupportedLocale },
+    urls: (orderId: string) => { successUrl: string; cancelUrl: string },
+  ): Promise<{ url: string } | "changed" | "closed"> {
+    if (!this.gateway) return "closed";
+    const product = await this.repository.findProduct(request.productId);
+    if (!product?.published || product.updatedAt !== request.version) return "changed";
+    const order: Order = {
+      id: randomUUID(),
+      userId: buyer.id,
+      productId: product.id,
+      texts: product.texts,
+      nights: product.nights,
+      price: product.price,
+      validMonths: product.validMonths,
+      locale: request.locale,
+      createdAt: this.now().toISOString(),
+      refunded: 0,
+    };
+    await this.repository.createOrder(order);
+    const checkout = await this.gateway.createCheckout({
+      orderId: order.id,
+      name: textFor(order.texts, order.locale).name,
+      amount: order.price,
+      currency: CURRENCY,
+      email: buyer.email,
+      locale: order.locale,
+      ...urls(order.id),
+    });
+    await this.repository.setCheckout(order.id, checkout.id);
+    return { url: checkout.url };
+  }
+
+  /**
+   * A signed message from the payment provider. Returns the voucher when this call is the one
+   * that issued it. Throws for a bad signature.
+   */
+  async receive(body: string, signature: string): Promise<Voucher | null> {
+    const event = this.gateway?.readEvent(body, signature);
+    if (!event) return null;
+    if (event.type === "paid") return this.issue(event);
+    const known =
+      event.type === "refunded"
+        ? await this.repository.recordRefund(event, event.total)
+        : await this.repository.setDispute(event.paymentIntentId, event.open ? this.now() : null);
+    if (!known) this.logger.warn("Payment event for an unknown order", { type: event.type });
+    return null;
+  }
+
+  /**
+   * Asks the provider about the buyer's own order, for when they are back before its message.
+   * Returns the voucher when this call issued it.
+   */
+  async confirm(userId: string, orderId: string): Promise<Voucher | null> {
+    const order = await this.repository.findVoucher(orderId);
+    if (!this.gateway || order?.userId !== userId || order.paidAt || !order.checkoutId) return null;
+    const payment = await this.gateway.findPayment(order.checkoutId);
+    return payment?.orderId === order.id ? this.issue(payment) : null;
+  }
+
+  private async issue(payment: Paid): Promise<Voucher | null> {
+    // The id comes from payment metadata, which something else on the account could also set.
+    const order = z.uuid().safeParse(payment.orderId).success
+      ? await this.repository.findVoucher(payment.orderId)
+      : null;
+    if (!order) {
+      this.logger.warn("Payment for an unknown order", { orderId: payment.orderId });
+      return null;
+    }
+    if (payment.amount !== order.price || payment.currency !== CURRENCY) {
+      this.logger.error("Payment does not match its order; no voucher issued", {
+        orderId: order.id,
+        paid: `${payment.amount} ${payment.currency}`,
+      });
+      return null;
+    }
+    const at = this.now();
+    const validUntil = addMonths(dubaiDate(at), order.validMonths);
+    const first = await this.repository.markPaid(order.id, payment.paymentIntentId, at, validUntil);
+    return first ? this.repository.findVoucher(order.id) : null;
+  }
+
+  async myVouchers(userId: string): Promise<Voucher[]> {
+    return this.repository.listByUser(userId);
+  }
+
+  /** A guest asks for dates. The nights must be left and start within the validity. */
+  async requestStay(userId: string, input: StayInput): Promise<boolean> {
+    const voucher = await this.repository.findVoucher(input.orderId);
+    const today = dubaiDate(this.now());
+    if (voucher?.userId !== userId || voucherState(voucher, today) !== "active") return false;
+    const lastNight = addDays(input.checkIn, input.nights - 1);
+    // The check-in is compared too: the end of a date far in the future does not sort as text.
+    const until = voucher.validUntil!;
+    if (input.checkIn < today || input.checkIn > until || lastNight > until) return false;
+    return this.repository.addStay(this.stay(input, "requested"), ["requested", "confirmed"]);
+  }
+
+  /** A guest withdraws a request that the team has not decided yet. */
+  async withdrawStay(userId: string, orderId: string, stayId: string): Promise<boolean> {
+    const voucher = await this.repository.findVoucher(orderId);
+    if (voucher?.userId !== userId || !voucher.stays.some((s) => s.id === stayId)) return false;
+    return this.repository.changeStay(stayId, ["requested"], "cancelled", this.now());
+  }
+
+  /* The team. */
+
+  async list(query: VoucherQuery) {
+    return this.repository.listPaid(query);
+  }
+
+  /** The team records a stay arranged outside the site. */
+  async addStay(input: StayInput): Promise<boolean> {
+    return this.repository.addStay(this.stay(input, "confirmed"), ["confirmed"]);
+  }
+
+  /** Confirm or decline a request, or cancel a confirmed stay (its nights come back). */
+  async decideStay(stayId: string, to: "confirmed" | "declined" | "cancelled"): Promise<boolean> {
+    const from = to === "cancelled" ? (["confirmed"] as const) : (["requested"] as const);
+    return this.repository.changeStay(stayId, from, to, this.now());
+  }
+
+  private stay(input: StayInput, status: "requested" | "confirmed"): Stay {
+    const at = this.now().toISOString();
+    return {
+      id: randomUUID(),
+      ...input,
+      status,
+      createdAt: at,
+      decidedAt: status === "confirmed" ? at : undefined,
+    };
+  }
+}

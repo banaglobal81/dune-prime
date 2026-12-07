@@ -6,7 +6,7 @@ the Next.js apps compile it (`transpilePackages`).
 | Path           | Contents                                                                      |
 | -------------- | ----------------------------------------------------------------------------- |
 | `domain/`      | Inquiry and account schemas and types, email texts                            |
-| `services/`    | `InquiryService` (pipeline), `AuthService`                                    |
+| `services/`    | `InquiryService`, `AuthService`, `VoucherService`                             |
 | `adapters/`    | PostgreSQL, Resend/SMTP, Turnstile, plus logging fallbacks                    |
 | `ports.ts`     | Interfaces the services depend on (swap an adapter without touching services) |
 | `security/`    | Visitor address and rate limit                                                |
@@ -33,7 +33,8 @@ are set (see `apps/user/.env.example`), the server logs instead of sending.
 
 ## Database
 
-PostgreSQL: `inquiries`, `users`, `sessions`, `email_tokens`, `google_identities`. The tables are created and updated on first use
+PostgreSQL: `inquiries`, `users`, `sessions`, `email_tokens`, `google_identities`,
+`voucher_products`, `voucher_orders`, `voucher_stays`. The tables are created and updated on first use
 (`src/adapters/schema.ts`; add a new entry for every change, never edit a released one).
 
 The team moves **status** along `New → Contacted → Meeting → NDA → Materials → Agreement` and

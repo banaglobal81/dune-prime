@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { localizedPath, type RouteKey } from "@/lib/i18n/routes";
 import { type LanguageCode } from "@/lib/languages";
 import type { Catalog } from "@/lib/i18n/server";
+import { vouchersOnSale } from "@/lib/vouchers-on-sale";
 import { AccountLink, type AccountLinks } from "./AccountLink";
 import { HeaderFrame } from "./HeaderFrame";
 import { LanguageMenu } from "./LanguageMenu";
@@ -29,6 +30,15 @@ function navItems(locale: LanguageCode, route: RouteKey, dict: Catalog): NavItem
   return [
     { href: home("how"), label: dict.nav.operating },
     { href: home("units"), label: dict.nav.homes },
+    ...(vouchersOnSale()
+      ? [
+          {
+            href: localizedPath(locale, "vouchers"),
+            label: dict.nav.vouchers,
+            current: route === "vouchers",
+          },
+        ]
+      : []),
     { href: home("faq"), label: dict.nav.faq },
     { href: localizedPath(locale, "story"), label: dict.nav.story, current: route === "story" },
   ];

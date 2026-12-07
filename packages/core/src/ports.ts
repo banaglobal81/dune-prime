@@ -1,5 +1,6 @@
-import type { InquiryRecord, InquiryStatus } from "./domain/inquiry";
+import type { InquiryRecord, InquiryStatus, SupportedLocale } from "./domain/inquiry";
 import type { Role, TokenPurpose, User } from "./domain/user";
+import type { Order, Product, Stay, StayStatus, Voucher } from "./domain/voucher";
 
 /**
  * Interfaces the application depends on. Each has a real adapter (PostgreSQL,
@@ -78,6 +79,87 @@ export interface UserRepository {
   findByGoogle(subject: string): Promise<User | null>;
   /** False if this identity, or another one for this account, is already linked. */
   linkGoogle(userId: string, subject: string): Promise<boolean>;
+}
+
+export interface VoucherQuery {
+  /** Only vouchers with a date request waiting for the team. */
+  openRequests?: boolean;
+  limit: number;
+  offset: number;
+}
+
+export interface VoucherRepository {
+  /** In the order they were created. */
+  listProducts(): Promise<Product[]>;
+  findProduct(id: string): Promise<Product | null>;
+  /** Creates the product, or replaces the one with this id (its creation time stays). */
+  saveProduct(product: Product): Promise<void>;
+  createOrder(order: Order): Promise<void>;
+  setCheckout(orderId: string, checkoutId: string): Promise<void>;
+  findVoucher(orderId: string): Promise<Voucher | null>;
+  /** True only the first time, however often the payment is reported. */
+  markPaid(
+    orderId: string,
+    paymentIntentId: string,
+    paidAt: Date,
+    validUntil: string,
+  ): Promise<boolean>;
+  /**
+   * `total` is everything refunded so far; a smaller, late report changes nothing. Found by
+   * the order id or the payment. False when neither is known.
+   */
+  recordRefund(ref: { orderId?: string; paymentIntentId: string }, total: number): Promise<boolean>;
+  /** Null lifts the hold. False when the payment is not known. */
+  setDispute(paymentIntentId: string, at: Date | null): Promise<boolean>;
+  /** A visitor's paid vouchers, newest first. */
+  listByUser(userId: string): Promise<Voucher[]>;
+  /** Every paid voucher, newest first, for the panel. */
+  listPaid(query: VoucherQuery): Promise<{ vouchers: Voucher[]; total: number }>;
+  /*
+   * The next two check and write in one step, so simultaneous calls cannot use more nights
+   * than were bought. Both refuse a voucher that is unpaid, refunded or disputed.
+   */
+  /** `counted`: which stays, besides the new one, must fit in the nights bought. */
+  addStay(stay: Stay, counted: readonly StayStatus[]): Promise<boolean>;
+  /** Moves a stay on from one of `from`. Confirming also needs the nights to still fit. */
+  changeStay(
+    stayId: string,
+    from: readonly StayStatus[],
+    to: StayStatus,
+    at: Date,
+  ): Promise<boolean>;
+}
+
+export type PaymentEvent =
+  | {
+      type: "paid";
+      orderId: string;
+      paymentIntentId: string;
+      amount: number;
+      currency: string;
+    }
+  | { type: "refunded"; orderId?: string; paymentIntentId: string; total: number }
+  | { type: "disputed"; paymentIntentId: string; open: boolean };
+
+/** A webhook message that the payment provider did not sign. */
+export class BadSignatureError extends Error {}
+
+export interface PaymentGateway {
+  /** A hosted payment page for one order. */
+  createCheckout(input: {
+    orderId: string;
+    name: string;
+    amount: number;
+    currency: string;
+    email: string;
+    locale: SupportedLocale;
+    successUrl: string;
+    cancelUrl: string;
+  }): Promise<{ id: string; url: string }>;
+  /** The payment of a checkout, or null while it has not been paid. */
+  findPayment(checkoutId: string): Promise<Extract<PaymentEvent, { type: "paid" }> | null>;
+  /** Throws `BadSignatureError` unless the provider signed it. Null for events that do not matter here. */
+  readEvent(body: string, signature: string): PaymentEvent | null;
 }
 
 /** What Google says about a visitor, after its signature was checked. */
