@@ -10,20 +10,9 @@ import { PASSWORD_MIN_LENGTH } from "./domain/user";
  * See .env.example for every variable.
  */
 
-const list = z
-  .string()
-  .default("")
-  .transform((value) =>
-    value
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean),
-  );
-
 const ownerSchema = z.object({
   name: z.string().min(1),
   email: z.email().optional(),
-  whatsapp: z.string().optional(),
 });
 
 const ownersSchema = z
@@ -58,17 +47,8 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
 
-  // Team alerts
-  TEAM_ALERT_EMAILS: list,
-  TEAM_ALERT_WHATSAPP: list,
+  // Who each inquiry type is assigned to, shown in the admin panel
   INQUIRY_OWNERS: ownersSchema,
-
-  // WhatsApp Cloud API (Meta). Business-initiated messages need an approved template.
-  WHATSAPP_TOKEN: z.string().optional(),
-  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
-  WHATSAPP_TEMPLATE: z.string().default("new_inquiry"),
-  WHATSAPP_TEMPLATE_LANG: z.string().default("en"),
-  WHATSAPP_API_VERSION: z.string().default("v21.0"),
 
   // Cloudflare Turnstile
   TURNSTILE_SECRET_KEY: z.string().optional(),
@@ -80,9 +60,6 @@ const envSchema = z.object({
   // First admin account, created at start-up while no admin exists.
   ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email()).optional(),
   ADMIN_PASSWORD: z.string().min(PASSWORD_MIN_LENGTH).optional(),
-
-  // Follow-up reminder job
-  REMINDER_AFTER_HOURS: z.coerce.number().positive().default(24),
 });
 
 export interface AppConfig {
@@ -95,18 +72,9 @@ export interface AppConfig {
     resendApiKey?: string;
     smtp?: { host: string; port: number; secure: boolean; user?: string; pass?: string };
   };
-  team: { emails: string[]; whatsapp: string[] };
   owners: Partial<Record<InquirerType | "default", Owner>>;
-  whatsapp?: {
-    token: string;
-    phoneNumberId: string;
-    template: string;
-    language: string;
-    apiVersion: string;
-  };
   turnstileSecret?: string;
   rateLimit: { max: number; windowMs: number };
-  reminderAfterHours: number;
 }
 
 export function loadConfig(source: Record<string, string | undefined> = process.env): AppConfig {
@@ -123,17 +91,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   if (env.NODE_ENV === "production" && !env.DATABASE_URL) {
     throw new Error("Invalid environment configuration: DATABASE_URL is required in production");
   }
-
-  const whatsapp =
-    env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID
-      ? {
-          token: env.WHATSAPP_TOKEN,
-          phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID,
-          template: env.WHATSAPP_TEMPLATE,
-          language: env.WHATSAPP_TEMPLATE_LANG,
-          apiVersion: env.WHATSAPP_API_VERSION,
-        }
-      : undefined;
 
   return {
     env: env.NODE_ENV,
@@ -156,11 +113,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
           }
         : undefined,
     },
-    team: { emails: env.TEAM_ALERT_EMAILS, whatsapp: env.TEAM_ALERT_WHATSAPP },
     owners: env.INQUIRY_OWNERS,
-    whatsapp,
     turnstileSecret: env.TURNSTILE_SECRET_KEY,
     rateLimit: { max: env.RATE_LIMIT_MAX, windowMs: env.RATE_LIMIT_WINDOW_MINUTES * 60_000 },
-    reminderAfterHours: env.REMINDER_AFTER_HOURS,
   };
 }

@@ -5,11 +5,13 @@ Live at https://dunepr.com.
 
 ## Where things are
 
-- `README.md`: commands and Railway deployment settings.
+- `README.md`: commands and the list of documents.
 - `apps/user`: public website in five languages and the inquiry route (`apps/user/README.md`).
 - `apps/admin`: team panel with email sign-in (`apps/admin/README.md`).
-- `packages/core`: domain, database, sign-in and notifications (its README).
-- `docs/`: specs, research notes and decisions. Created with the first document.
+- `packages/core`: domain, database, sign-in and email (its README).
+- `docs/`: `system-design.md`, `decision-log.md`, `local-dev.md`, `hosting-runbook.md` (Railway
+  settings, deploy), `security-checklist.md`, `test-plan.md`, `go-live-readiness.md`. New specs and
+  research go here too.
 
 ## Agents (`.claude/agents/`)
 
@@ -19,7 +21,7 @@ Live at https://dunepr.com.
 | `research`   | Facts with sources: market, competitors, services, technology         |
 | `planning`   | Feature and page specs, content plans, acceptance criteria            |
 | `frontend`   | Pages and screens in `apps/user` and `apps/admin`                     |
-| `backend`    | `packages/core` and the apps' `src/server`, including reminders       |
+| `backend`    | `packages/core` and the apps' `src/server`                            |
 | `translator` | Korean, Thai, Chinese and Japanese copy, following English            |
 | `qa`         | Review of every deliverable (documents, copy, code) before it is done |
 | `devops`     | Commit and push on request, Railway deployments, live checks          |
@@ -67,4 +69,7 @@ relevant guide in `node_modules/next/dist/docs/`.
   images stay labelled as illustrative.
 - A change to site copy applies to every language catalog.
 - Flag investor wording, projections, consent and privacy text for the owner's review.
+- Record settled decisions in `docs/decision-log.md`, and update the affected document with the
+  code change.
+- The GitHub repository is public: write no secrets or panel account details in it.
 - Keep this file short: detail goes to `docs/`, a README or an agent file.

@@ -1,0 +1,71 @@
+# Hosting runbook
+
+Owner: devops. Railway project `dune-prime`, environment `production` (the only one).
+A push to `main` deploys production. Accounts and CLI use: [CLAUDE.md](../CLAUDE.md).
+
+## 1. Services
+
+| Setting        | `website`                    | `admin`                       |
+| -------------- | ---------------------------- | ----------------------------- |
+| Root directory | repository root              | repository root               |
+| Build command  | `npm run build -w apps/user` | `npm run build -w apps/admin` |
+| Start command  | `npm start -w apps/user`     | `npm start -w apps/admin`     |
+| Health check   | `/health/`                   | `/health`                     |
+| Watch paths    | `/apps/user/**`              | `/apps/admin/**`              |
+| Region         | Singapore, one instance      | Singapore, one instance       |
+
+Both also watch `/packages/**`, `/package.json` and `/package-lock.json`. The third service is the
+`Postgres` database, reachable by the apps over the private network.
+
+Domains: `dunepr.com` on `website` (DNS on Cloudflare, proxied). `admin` uses its Railway domain,
+shown in the dashboard.
+
+## 2. Variables
+
+Names and meanings are in `apps/user/.env.example` and `apps/admin/.env.example`. Set in
+production:
+
+| Service   | Variables                                                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `website` | `DATABASE_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `MAIL_FROM`, `MAIL_REPLY_TO`, `SMTP_*`, `INQUIRY_OWNERS` |
+| `admin`   | `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                                                                                            |
+
+- `DATABASE_URL` is the reference `${{Postgres.DATABASE_URL}}`.
+- `NEXT_PUBLIC_*` are fixed at build time: redeploy after changing one.
+- Do not set `NODE_ENV`: build tools would not be installed.
+- Never print variable values; show names only.
+
+## 3. Deploy
+
+1. Run the checks in [local-dev.md](local-dev.md#4-checks).
+2. Commit and push to `main` (only when the owner asks).
+3. Wait until the affected services show `SUCCESS` for the pushed commit.
+4. Verify:
+   - `https://dunepr.com/` and `/ko/`, `/th/`, `/zh/`, `/ja/` return 200.
+   - `https://dunepr.com/health/` shows `storage: postgres`, `email: smtp`, `spam: turnstile`.
+   - The admin `/health` shows `storage: postgres`, and sign-in and sign-out work.
+
+Do not submit test inquiries to production without telling the owner: they are stored and send a
+confirmation email.
+
+A failed deployment leaves the previous one running. The reason of a failed start is in the
+service log (`Server start-up failed: …`).
+
+## 4. Changing settings
+
+In the dashboard. From the CLI, pass a JSON patch keyed by service id:
+`railway environment edit -m "message" --json < patch.json` (the `-s` flags do nothing in
+non-interactive use). A settings change redeploys, so apply it together with the code that needs it.
+
+## 5. Rollback
+
+Redeploy an earlier deployment from the dashboard. Commits before `8694802` use another folder
+layout and a separate API service, so they cannot be rolled back to without restoring both.
+Migrations are not reversed.
+
+## 6. Recovery
+
+- **A teammate lost their password:** another admin sets a new one under "팀원".
+- **No admin can sign in:** remove the admin rows from `users` (a production write, owner's
+  approval), set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on `admin`, and redeploy it.
+- **Database restore:** use the backups of the `Postgres` service in the Railway dashboard.

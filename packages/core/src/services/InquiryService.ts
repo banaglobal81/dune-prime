@@ -10,7 +10,6 @@ import {
 } from "../domain/inquiry";
 import { errorMessage } from "../adapters/logger";
 import type { InquiryRepository, Logger, Mailer, SpamGuard } from "../ports";
-import type { TeamNotifier } from "./TeamNotifier";
 
 export type SubmitResult =
   | { ok: true; id: string }
@@ -20,7 +19,6 @@ export type SubmitResult =
 interface InquiryServiceDeps {
   repository: InquiryRepository;
   mailer: Mailer;
-  notifier: TeamNotifier;
   spamGuard: SpamGuard;
   owners: Partial<Record<InquirerType | "default", Owner>>;
   replyTo?: string;
@@ -31,14 +29,15 @@ interface InquiryServiceDeps {
 }
 
 /**
- * Handles one inquiry: spam check → store (must succeed) → auto-reply and team
- * alerts (best-effort, never lose the inquiry because an email failed).
+ * Handles one inquiry: spam check → store (must succeed) → confirmation email to the visitor
+ * (best-effort, never lose the inquiry because an email failed). The team is not emailed:
+ * new inquiries are read in the admin panel.
  */
 export class InquiryService {
   constructor(private readonly deps: InquiryServiceDeps) {}
 
   async submit(submission: InquirySubmission, clientIp?: string): Promise<SubmitResult> {
-    const { repository, mailer, notifier, spamGuard, logger } = this.deps;
+    const { repository, mailer, spamGuard, logger } = this.deps;
 
     const human = await spamGuard
       .verify(submission.turnstileToken, clientIp)
@@ -58,17 +57,10 @@ export class InquiryService {
     }
     logger.info("Inquiry received", { id: record.id, type: record.type, owner: record.owner.name });
 
-    const followUps = await Promise.allSettled([
-      mailer.send(autoReplyEmail(record, this.deps.replyTo)),
-      notifier.notifyNew(record),
-    ]);
-    for (const result of followUps) {
-      if (result.status === "rejected") {
-        logger.error("Inquiry follow-up failed", {
-          id: record.id,
-          error: errorMessage(result.reason),
-        });
-      }
+    try {
+      await mailer.send(autoReplyEmail(record, this.deps.replyTo));
+    } catch (error) {
+      logger.error("Confirmation email failed", { id: record.id, error: errorMessage(error) });
     }
 
     return { ok: true, id: record.id };

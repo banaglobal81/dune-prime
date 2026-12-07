@@ -1,0 +1,46 @@
+# Security checklist
+
+Owner: backend, reviewed by qa. Check the relevant rows when a change touches them. This repository
+is public: record no secrets, internal addresses, account names of the panel, or open security weaknesses.
+
+## Secrets and data
+
+- [ ] No `.env` files, keys, tokens or visitor data in commits or logs.
+- [ ] Secrets exist only in Railway variables or local `.env.local`.
+- [ ] Server code and secrets stay out of client bundles (`NEXT_PUBLIC_*` is public).
+
+## Sign-in and panel
+
+| Control                                                  | Where                                                               |
+| -------------------------------------------------------- | ------------------------------------------------------------------- |
+| Passwords hashed with scrypt; 10 characters minimum      | `services/password.ts`, `domain/user.ts`                            |
+| Same answer for unknown email and wrong password         | `services/AuthService.ts`                                           |
+| Only a hash of each session token stored; 12-hour expiry | `services/AuthService.ts`                                           |
+| Cookie is HTTP-only, secure, same-site, host-only        | `apps/admin/src/app/actions.ts`, `apps/admin/src/server/session.ts` |
+| Every panel operation checks the session and the input   | `apps/admin/src/server/panel.ts`                                    |
+| Attempts limited per account, address and both           | `apps/admin/src/server/panel.ts`                                    |
+| Password reset or disabling ends that user's sessions    | `services/AuthService.ts`                                           |
+| Nobody can disable themselves                            | `apps/admin/src/server/panel.ts`                                    |
+| No framing, no indexing, no referrer                     | `apps/admin/next.config.ts`                                         |
+
+(Paths without an app prefix are under `packages/core/src/`.)
+
+## Inquiry route
+
+| Control                                                    | Where                               |
+| ---------------------------------------------------------- | ----------------------------------- |
+| Rate limit, exact JSON content type, 32 KB limit           | `apps/user/src/server/inquiries.ts` |
+| Every field validated and length-capped                    | `domain/inquiry.ts`                 |
+| Turnstile verified on the server; a failed check rejects   | `services/InquiryService.ts`        |
+| Visitor address taken only from headers the proxy controls | `security/client-ip.ts`             |
+
+## Database
+
+- [ ] Every value is a query parameter.
+- [ ] Schema changes are new migrations.
+
+## Maintenance
+
+- [ ] Run `npm audit` before a release and decide about each finding.
+- [ ] Refresh the Cloudflare address list in `security/cloudflare.ts` from
+      <https://www.cloudflare.com/ips/> from time to time.

@@ -20,7 +20,7 @@ npm test
 ```
 
 Install dependencies at the repository root. Deployment settings are in the
-[root README](../../README.md#deployment-railway). Paths below are relative to `apps/user`.
+[hosting runbook](../../docs/hosting-runbook.md). Paths below are relative to `apps/user`.
 
 ## Where things live
 
@@ -39,7 +39,7 @@ Install dependencies at the repository root. Deployment settings are in the
 ## Inquiry form
 
 The form POSTs JSON to `/api/inquiries/`, which validates it, stores it in PostgreSQL, sends the
-visitor an auto-reply and alerts the team. See [`packages/core`](../../packages/core/README.md).
+visitor a confirmation email; the team reads inquiries in the admin panel. See [`packages/core`](../../packages/core/README.md).
 
 Contract: `src/services/inquiry/types.ts` (`InquiryPayload`). The server stores these fields:
 
@@ -74,14 +74,7 @@ Section switches in `src/config/site.ts` → `features`:
 | `banner`    | Notice bar above the header                | off                                                      |
 | `chat`      | "Chat with us" tab in the inquiry section  | off (mount point: `src/components/inquiry/ChatSlot.tsx`) |
 
-Before launch:
-
-- [ ] Real email and WhatsApp in `siteConfig.contact`, then `isDemo: false` (demo values are shown but not linked)
-- [ ] Database, email and both Turnstile keys configured (`.env.example`)
-- [ ] Real photos for Unit 603, the villa and the team (AI images are labelled "Illustrative image")
-- [ ] Legal review of investor wording, projections and consent text
-- [ ] GA4 + cookie consent (`src/services/analytics.ts` is ready; events: `generate_lead`, `whatsapp_click`)
-- [ ] Privacy policy and terms pages
+What is still open before launch: [go-live readiness](../../docs/go-live-readiness.md).
 
 ## Languages
 

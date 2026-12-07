@@ -2,11 +2,11 @@
 
 Monorepo (npm workspaces): one lockfile, one `npm install` at the root.
 
-| Folder                                     | Contents                                      | Railway service   |
-| ------------------------------------------ | --------------------------------------------- | ----------------- |
-| [`apps/user`](apps/user/README.md)         | Website, inquiry route, hourly reminders      | `website`         |
-| [`apps/admin`](apps/admin/README.md)       | Team admin panel (Next.js)                    | `admin`           |
-| [`packages/core`](packages/core/README.md) | Domain, database, sign-in, notifications, job | used by all three |
+| Folder                                     | Contents                                   | Railway service |
+| ------------------------------------------ | ------------------------------------------ | --------------- |
+| [`apps/user`](apps/user/README.md)         | Public website and inquiry route (Next.js) | `website`       |
+| [`apps/admin`](apps/admin/README.md)       | Team admin panel (Next.js)                 | `admin`         |
+| [`packages/core`](packages/core/README.md) | Domain, database, sign-in, email           | used by both    |
 
 ## Commands (run at the root)
 
@@ -21,29 +21,14 @@ npm run lint
 npm run format
 ```
 
-## Deployment (Railway)
+## Documents
 
-Railway project `dune-prime` has two app services, `website` and `admin`, and a `Postgres`
-database. Services are configured in the Railway dashboard; the table records their settings.
-
-| Setting        | `website`                    | `admin`                       |
-| -------------- | ---------------------------- | ----------------------------- |
-| Root directory | repository root              | repository root               |
-| Build command  | `npm run build -w apps/user` | `npm run build -w apps/admin` |
-| Start command  | `npm start -w apps/user`     | `npm start -w apps/admin`     |
-| Health check   | `/health/`                   | `/health`                     |
-| Watch paths    | `/apps/user/**`              | `/apps/admin/**`              |
-
-Both also watch `/packages/**`, `/package.json` and `/package-lock.json`, and deploy from `main`.
-Keep `website` at one instance: it runs the hourly follow-up reminders.
-
-Variables are listed in `apps/user/.env.example` and `apps/admin/.env.example`.
-
-- `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` on both.
-- `website` also holds `NEXT_PUBLIC_*` (baked in at build time, so redeploy after changing them),
-  email, team alerts and the Turnstile secret.
-- Do not set `NODE_ENV`: it would leave build tools uninstalled.
-
-Custom domain `dunepr.com` is attached to the `website` service. DNS is on Cloudflare (proxied);
-Railway detects the proxy. `www.dunepr.com` should redirect to `dunepr.com` with a Cloudflare
-Redirect Rule.
+| Document                                         | About                                |
+| ------------------------------------------------ | ------------------------------------ |
+| [System design](docs/system-design.md)           | Parts, flows, data model             |
+| [Decision log](docs/decision-log.md)             | Settled decisions                    |
+| [Local development](docs/local-dev.md)           | Running and checking on your machine |
+| [Hosting runbook](docs/hosting-runbook.md)       | Railway settings, deploy, recovery   |
+| [Security checklist](docs/security-checklist.md) | Controls to keep                     |
+| [Test plan](docs/test-plan.md)                   | What is tested, and how              |
+| [Go-live readiness](docs/go-live-readiness.md)   | What is still open                   |

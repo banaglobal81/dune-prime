@@ -1,6 +1,6 @@
 ---
 name: backend
-description: Server developer for dune-prime. Use to build or fix inquiry handling, sign-in, admin operations and follow-up reminders in packages/core and the apps' src/server, including PostgreSQL, email, WhatsApp and spam protection.
+description: Server developer for dune-prime. Use to build or fix inquiry handling, sign-in, and admin operations in packages/core and the apps' src/server, including PostgreSQL, email and spam protection.
 model: sonnet
 ---
 

@@ -1,0 +1,48 @@
+# Decision log
+
+Settled decisions only. Newest last. "Owner" means the project owner.
+
+## D-001: Site domain (2026-11-16)
+
+The site is `dunepr.com`, without `www`. Source: commit `aa3dd14`.
+
+## D-002: Railway settings live in the dashboard (2026-12-07, owner)
+
+No Railway configuration files in the repository. The settings in use are recorded in
+[hosting-runbook.md](hosting-runbook.md).
+
+## D-003: Accounts (2026-12-07, owner)
+
+GitHub and Railway work uses the `banaglobal81` account.
+
+## D-004: Languages (2026-12-07, owner)
+
+Five languages (English, Korean, Thai, Chinese, Japanese), following the `bana-box` setup while
+keeping one URL per language. Non-English pages share one `[locale]` route.
+
+## D-005: PostgreSQL stores inquiries (2026-12-07, owner)
+
+Google Sheets is no longer used.
+
+## D-006: Sign-in (2026-12-07, owner)
+
+The login id is the email address. Both the team and site visitors will sign in: the team panel
+first, visitor accounts later. Google sign-in is to be added later.
+
+## D-007: No separate API service (2026-12-07, owner)
+
+The Next.js apps receive inquiries and use the database directly.
+
+## D-008: Monorepo layout (2026-12-07, owner)
+
+Two apps, `apps/user` and `apps/admin`, and shared code in `packages/`.
+
+## D-009: Production services (2026-12-07, owner)
+
+Railway keeps two app services and the database: `website`, `admin`, `Postgres`.
+
+## D-010: No team notifications (2026-12-07, owner)
+
+New inquiries only need to appear in the admin panel; nothing is emailed to the team. This removes
+the team alert, the WhatsApp alert and the 24-hour reminder of the Developer Handoff v4.4. The
+confirmation email to the visitor remains.

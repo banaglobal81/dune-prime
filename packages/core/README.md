@@ -6,8 +6,8 @@ the Next.js apps compile it (`transpilePackages`).
 | Path           | Contents                                                                      |
 | -------------- | ----------------------------------------------------------------------------- |
 | `domain/`      | Inquiry and account schemas and types, email texts                            |
-| `services/`    | `InquiryService` (pipeline), `AuthService`, `TeamNotifier`, `ReminderService` |
-| `adapters/`    | PostgreSQL, Resend/SMTP, WhatsApp Cloud, Turnstile, plus logging fallbacks    |
+| `services/`    | `InquiryService` (pipeline), `AuthService`                                    |
+| `adapters/`    | PostgreSQL, Resend/SMTP, Turnstile, plus logging fallbacks                    |
 | `ports.ts`     | Interfaces the services depend on (swap an adapter without touching services) |
 | `security/`    | Visitor address and rate limit                                                |
 | `storage.ts`   | Database or in-memory storage and sign-in                                     |
@@ -18,13 +18,14 @@ the Next.js apps compile it (`transpilePackages`).
 
 ## Inquiry pipeline
 
-From the Developer Handoff v4.4 (pages 5–6):
+Based on the Developer Handoff v4.4 (pages 5–6):
 
 1. Validate the data again on the server, check Cloudflare Turnstile, rate-limit per IP
 2. Store the inquiry in PostgreSQL (status `New`, owner by type)
-3. Send the visitor an auto-reply in their language (EN/KO/TH/ZH/JA)
-4. Alert the owner and the team by email and WhatsApp
-5. Hourly, inside the website server: re-alert inquiries still `New` after 24 hours (once each)
+3. Send the visitor a confirmation email in their language (EN/KO/TH/ZH/JA)
+
+The team is not alerted by email or WhatsApp and there is no follow-up reminder (owner's
+decision, 7 December 2026, replacing the handoff): new inquiries are read in the admin panel.
 
 The inquiry is stored before any email is sent, so a failed email never loses an inquiry.
 The database is required in production. Every other integration is optional: until its variables
@@ -36,7 +37,7 @@ PostgreSQL: `inquiries`, `users`, `sessions`. The tables are created and updated
 (`src/adapters/schema.ts`; add a new entry for every change, never edit a released one).
 
 The team moves **status** along `New → Contacted → Meeting → NDA → Materials → Agreement` and
-sets **owner** in the admin panel. An inquiry left at `New` is reminded once after 24 hours. The
+sets **owner** in the admin panel. (The `reminder_sent_at` column is no longer used.) The
 privacy policy promises deletion 24 months after the last contact; nothing does this
 automatically yet.
 
@@ -45,4 +46,3 @@ automatically yet.
 - Rate limits are kept in memory: correct for one instance. Use a shared store if you scale out.
 - Auto-replies go to the address the visitor typed. Turnstile + rate limiting stop this being
   abused to send mail to strangers; keep Turnstile on in production.
-- WhatsApp business-initiated messages require an approved template.

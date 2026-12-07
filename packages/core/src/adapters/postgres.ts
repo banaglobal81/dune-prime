@@ -2,7 +2,7 @@ import pg from "pg";
 
 import { MIGRATIONS } from "./schema";
 import type { InquiryRecord } from "../domain/inquiry";
-import type { InquiryQuery, InquiryRepository, Logger, StoredInquiry } from "../ports";
+import type { InquiryQuery, InquiryRepository, Logger } from "../ports";
 
 /** Arbitrary key for the advisory lock that lets only one process migrate at a time. */
 const MIGRATION_LOCK = 7_305_001;
@@ -103,23 +103,6 @@ export class PostgresInquiryRepository implements InquiryRepository {
         record.owner.name,
       ],
     );
-  }
-
-  async findOverdue(receivedBefore: Date): Promise<StoredInquiry[]> {
-    const { rows } = await this.pool.query<InquiryRow>(
-      `SELECT * FROM inquiries
-       WHERE status = 'New' AND reminder_sent_at IS NULL AND received_at < $1
-       ORDER BY received_at`,
-      [receivedBefore],
-    );
-    return rows.map((row) => ({ record: toRecord(row) }));
-  }
-
-  async markReminded(inquiry: StoredInquiry, at: Date): Promise<void> {
-    await this.pool.query("UPDATE inquiries SET reminder_sent_at = $2 WHERE id = $1", [
-      inquiry.record.id,
-      at,
-    ]);
   }
 
   async list({ status, limit, offset }: InquiryQuery) {

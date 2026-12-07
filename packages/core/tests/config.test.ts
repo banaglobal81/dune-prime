@@ -15,14 +15,12 @@ describe("loadConfig", () => {
     expect(config.owners).toEqual({});
   });
 
-  it("parses owners, lists and the database URL", () => {
+  it("parses owners and the database URL", () => {
     const config = loadConfig({
       NODE_ENV: "production",
-      TEAM_ALERT_EMAILS: "a@dunepr.com,b@dunepr.com",
       INQUIRY_OWNERS: '{"investor":{"name":"Investor desk","email":"invest@dunepr.com"}}',
       DATABASE_URL: "postgres://localhost/dune",
     });
-    expect(config.team.emails).toEqual(["a@dunepr.com", "b@dunepr.com"]);
     expect(config.owners.investor?.name).toBe("Investor desk");
     expect(config.databaseUrl).toBe("postgres://localhost/dune");
   });

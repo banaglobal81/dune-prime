@@ -6,14 +6,11 @@ import type {
   Logger,
   Mailer,
   SpamGuard,
-  StoredInquiry,
-  WhatsAppMessage,
-  WhatsAppSender,
 } from "../ports";
 
 export class FakeRepository implements InquiryRepository {
   readonly name = "fake";
-  rows: StoredInquiry[] = [];
+  rows: InquiryRecord[] = [];
   failNextSave = false;
 
   async save(record: InquiryRecord): Promise<void> {
@@ -21,24 +18,11 @@ export class FakeRepository implements InquiryRepository {
       this.failNextSave = false;
       throw new Error("database down");
     }
-    this.rows.push({ record });
-  }
-
-  async findOverdue(receivedBefore: Date): Promise<StoredInquiry[]> {
-    return this.rows.filter(
-      (r) =>
-        r.record.status === "New" &&
-        !r.reminderSentAt &&
-        new Date(r.record.receivedAt) < receivedBefore,
-    );
-  }
-
-  async markReminded(inquiry: StoredInquiry, at: Date): Promise<void> {
-    inquiry.reminderSentAt = at.toISOString();
+    this.rows.push(record);
   }
 
   async list({ status, limit, offset }: InquiryQuery) {
-    const matching = this.rows.map((r) => r.record).filter((r) => !status || r.status === status);
+    const matching = this.rows.filter((r) => !status || r.status === status);
     return {
       inquiries: matching.reverse().slice(offset, offset + limit),
       total: matching.length,
@@ -46,7 +30,7 @@ export class FakeRepository implements InquiryRepository {
   }
 
   async update(id: string, change: { status?: InquiryRecord["status"]; owner?: string }) {
-    const record = this.rows.find((r) => r.record.id === id)?.record;
+    const record = this.rows.find((r) => r.id === id);
     if (!record) return false;
     if (change.status) record.status = change.status;
     if (change.owner) record.owner = { name: change.owner };
@@ -61,15 +45,6 @@ export class FakeMailer implements Mailer {
 
   async send(message: EmailMessage): Promise<void> {
     if (this.fail) throw new Error("mail down");
-    this.sent.push(message);
-  }
-}
-
-export class FakeWhatsApp implements WhatsAppSender {
-  readonly name = "fake";
-  sent: WhatsAppMessage[] = [];
-
-  async send(message: WhatsAppMessage): Promise<void> {
     this.sent.push(message);
   }
 }

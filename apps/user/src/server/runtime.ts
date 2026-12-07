@@ -21,7 +21,6 @@ async function start() {
       logger: container.logger,
     }),
     integrations: integrationNames(container),
-    remind: () => container.reminders.run(),
   };
 }
 

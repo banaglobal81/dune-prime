@@ -1,9 +1,4 @@
-import {
-  INQUIRER_TYPE_LABELS,
-  describeSource,
-  type InquiryRecord,
-  type SupportedLocale,
-} from "./inquiry";
+import type { InquiryRecord, SupportedLocale } from "./inquiry";
 import type { EmailMessage } from "../ports";
 
 /**
@@ -101,50 +96,5 @@ export function autoReplyEmail(record: InquiryRecord, replyTo?: string): EmailMe
     subject: copy.subject,
     text: copy.body(record.name),
     replyTo: record.owner.email ?? replyTo,
-  };
-}
-
-function summary(record: InquiryRecord): string {
-  return [
-    `Type:     ${INQUIRER_TYPE_LABELS[record.type]}`,
-    `Name:     ${record.name}`,
-    `Email:    ${record.email}`,
-    `Phone:    ${record.phone || "-"}`,
-    `Owner:    ${record.owner.name}`,
-    `Language: ${record.locale}`,
-    `Source:   ${describeSource(record.source)}${record.source.page ? ` (page ${record.source.page})` : ""}`,
-    `Received: ${record.receivedAt}`,
-    `ID:       ${record.id}`,
-    "",
-    "Message:",
-    record.message || "-",
-  ].join("\n");
-}
-
-export function teamAlertEmail(record: InquiryRecord, to: string[]): EmailMessage {
-  return {
-    to,
-    subject: `New inquiry · ${INQUIRER_TYPE_LABELS[record.type]} · ${record.name}`,
-    text: [
-      'A new inquiry arrived on dunepr.com. Please reply the same day and set its status to "Contacted" in the inquiry database.',
-      "",
-      summary(record),
-      "",
-      "Rule: no figures go to financial partners before an NDA.",
-    ].join("\n"),
-    replyTo: record.email,
-  };
-}
-
-export function reminderEmail(record: InquiryRecord, to: string[], hours: number): EmailMessage {
-  return {
-    to,
-    subject: `Not contacted after ${hours}h · ${INQUIRER_TYPE_LABELS[record.type]} · ${record.name}`,
-    text: [
-      `This inquiry is still "New" more than ${hours} hours after it arrived. Please contact the person and update the status in the inquiry database.`,
-      "",
-      summary(record),
-    ].join("\n"),
-    replyTo: record.email,
   };
 }

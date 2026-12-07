@@ -64,8 +64,8 @@ export type InquiryStatus = (typeof INQUIRY_STATUSES)[number];
 
 export interface Owner {
   name: string;
+  /** Where the visitor's reply to the confirmation email goes. */
   email?: string;
-  whatsapp?: string;
 }
 
 /** A stored inquiry: the submission plus server-side fields. */
@@ -89,18 +89,3 @@ export function normalizeLocale(locale: string): SupportedLocale {
     ? (locale as SupportedLocale)
     : "en";
 }
-
-/** "utm_source / utm_medium / utm_campaign" as one readable line. */
-export function describeSource(source: InquirySubmission["source"]): string {
-  const { utm } = source;
-  const parts = [utm.source, utm.medium, utm.campaign].filter(Boolean);
-  return parts.length ? parts.join(" / ") : "direct";
-}
-
-export const INQUIRER_TYPE_LABELS: Record<InquirerType, string> = {
-  investor: "Investor",
-  owner: "Owner",
-  broker: "Broker or developer",
-  financial_partner: "Financial partner",
-  other: "Guest or other",
-};

@@ -57,23 +57,8 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
   it("stores an inquiry and reads it back unchanged", async () => {
     const saved = record();
     await repository.save(saved);
-    const [found] = await repository.findOverdue(new Date("2026-11-02T00:00:00Z"));
-    expect(found?.record).toEqual(saved);
-  });
-
-  it("skips inquiries that are recent, handled or already reminded", async () => {
-    await admin.query("DELETE FROM inquiries");
-    const overdue = record();
-    await repository.save(overdue);
-    await repository.save(record({ receivedAt: "2026-11-03T00:00:00.000Z" }));
-    await repository.save(record({ status: "Contacted" }));
-    const cutoff = new Date("2026-11-02T00:00:00Z");
-
-    const found = await repository.findOverdue(cutoff);
-    expect(found.map((f) => f.record.id)).toEqual([overdue.id]);
-
-    await repository.markReminded(found[0]!, new Date("2026-11-02T01:00:00Z"));
-    expect(await repository.findOverdue(cutoff)).toEqual([]);
+    const { inquiries } = await repository.list({ limit: 10, offset: 0 });
+    expect(inquiries).toEqual([saved]);
   });
 
   it("lists newest first, filters by status and updates", async () => {

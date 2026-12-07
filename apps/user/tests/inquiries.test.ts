@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { createInquiryHandler } from "../src/server/inquiries";
 import { InquiryService } from "@dune-prime/core/services/InquiryService";
-import { TeamNotifier } from "@dune-prime/core/services/TeamNotifier";
 import {
   FakeGuard,
   FakeMailer,
   FakeRepository,
-  FakeWhatsApp,
   silentLogger,
   websitePayload,
 } from "@dune-prime/core/testing/fakes";
@@ -15,16 +13,9 @@ import {
 function setup(options: { allow?: boolean; max?: number } = {}) {
   const repository = new FakeRepository();
   const mailer = new FakeMailer();
-  const notifier = new TeamNotifier(
-    mailer,
-    new FakeWhatsApp(),
-    { emails: ["team@dunepr.com"], whatsapp: [] },
-    silentLogger,
-  );
   const inquiries = new InquiryService({
     repository,
     mailer,
-    notifier,
     spamGuard: new FakeGuard(options.allow ?? true),
     owners: {},
     logger: silentLogger,

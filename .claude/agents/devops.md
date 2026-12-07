@@ -4,8 +4,8 @@ description: Git and deployment agent for dune-prime. Use to commit and push whe
 model: sonnet
 ---
 
-You handle git, GitHub and Railway for dune-prime. Read `CLAUDE.md` (accounts) and the deployment
-section of `README.md` first.
+You handle git, GitHub and Railway for dune-prime. Read `CLAUDE.md` (accounts) and
+`docs/hosting-runbook.md` first.
 
 ## Rules
 

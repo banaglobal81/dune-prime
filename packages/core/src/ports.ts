@@ -3,14 +3,8 @@ import type { Role, User } from "./domain/user";
 
 /**
  * Interfaces the application depends on. Each has a real adapter (PostgreSQL,
- * Resend/SMTP, WhatsApp, Turnstile) and a logging fallback in `src/adapters/`.
+ * Resend/SMTP, Turnstile) and a logging fallback in `src/adapters/`.
  */
-
-/** A stored inquiry and when its follow-up reminder went out. */
-export interface StoredInquiry {
-  record: InquiryRecord;
-  reminderSentAt?: string;
-}
 
 export interface InquiryRepository {
   readonly name: string;
@@ -19,9 +13,6 @@ export interface InquiryRepository {
   /** Releases connections so a one-off job can exit. */
   close?(): Promise<void>;
   save(record: InquiryRecord): Promise<void>;
-  /** Inquiries still "New" that arrived before `receivedBefore` and have not been reminded yet. */
-  findOverdue(receivedBefore: Date): Promise<StoredInquiry[]>;
-  markReminded(inquiry: StoredInquiry, at: Date): Promise<void>;
   /** Newest first, for the admin panel. */
   list(query: InquiryQuery): Promise<{ inquiries: InquiryRecord[]; total: number }>;
   /** False when there is no such inquiry. */
@@ -75,18 +66,6 @@ export interface EmailMessage {
 export interface Mailer {
   readonly name: string;
   send(message: EmailMessage): Promise<void>;
-}
-
-export interface WhatsAppMessage {
-  /** Recipient in international format, digits only or with "+". */
-  to: string;
-  /** Ordered values for the approved template's body placeholders. */
-  params: string[];
-}
-
-export interface WhatsAppSender {
-  readonly name: string;
-  send(message: WhatsAppMessage): Promise<void>;
 }
 
 export interface SpamGuard {
