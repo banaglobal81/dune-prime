@@ -53,6 +53,10 @@ const envSchema = z.object({
   // Cloudflare Turnstile
   TURNSTILE_SECRET_KEY: z.string().optional(),
 
+  // Google sign-in on the website: both or neither.
+  GOOGLE_CLIENT_ID: z.string().trim().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
+
   // Abuse protection
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(10),
@@ -74,6 +78,7 @@ export interface AppConfig {
   };
   owners: Partial<Record<InquirerType | "default", Owner>>;
   turnstileSecret?: string;
+  google?: { clientId: string; clientSecret: string };
   rateLimit: { max: number; windowMs: number };
 }
 
@@ -90,6 +95,12 @@ export function loadConfig(source: Record<string, string | undefined> = process.
   const env = parsed.data;
   if (env.NODE_ENV === "production" && !env.DATABASE_URL) {
     throw new Error("Invalid environment configuration: DATABASE_URL is required in production");
+  }
+
+  if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+    throw new Error(
+      "Invalid environment configuration: set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET",
+    );
   }
 
   return {
@@ -115,6 +126,10 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     },
     owners: env.INQUIRY_OWNERS,
     turnstileSecret: env.TURNSTILE_SECRET_KEY,
+    google:
+      env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+        ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
+        : undefined,
     rateLimit: { max: env.RATE_LIMIT_MAX, windowMs: env.RATE_LIMIT_WINDOW_MINUTES * 60_000 },
   };
 }

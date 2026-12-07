@@ -49,6 +49,10 @@ export const zh: Catalog = {
       title: "验证邮箱",
       description: "完成您的 Dune Prime 账户创建。",
     },
+    google: {
+      title: "完成注册",
+      description: "使用 Google 创建 Dune Prime 账户。",
+    },
     notFound: {
       title: "页面未找到",
       body: "您访问的页面不存在或已移动。",
@@ -374,6 +378,14 @@ export const zh: Catalog = {
       submit: "验证",
       submitting: "正在验证…",
     },
+    google: {
+      button: "使用 Google 账号继续",
+      or: "或",
+      title: "即将完成。",
+      lead: "确认邮箱地址并同意后即可创建账户。",
+      submit: "创建账户",
+      submitting: "正在创建账户…",
+    },
     account: {
       title: "我的账户。",
       loading: "加载中…",
@@ -387,6 +399,8 @@ export const zh: Catalog = {
     },
     privacyLink: "我们如何使用您的数据",
     errors: {
+      googleFailed: "Google 登录未完成。请重试，或使用邮箱和密码登录。",
+      googleUnfinished: "该地址有一个尚未验证的注册。请打开我们发送的链接，或使用“忘记密码？”。",
       name: "请输入您的姓名。",
       email: "请输入有效的邮箱地址。",
       password: "密码至少需要 10 个字符。",
@@ -516,7 +530,7 @@ export const zh: Catalog = {
         ],
         after: [
           "为防止各类表单收到垃圾信息，Cloudflare Turnstile 会检查每次访问是否存在自动化行为，我们的服务器也会短暂记录 IP 地址，以限制重复提交。如果您接受分析类 Cookie，Google Analytics 还会记录您使用本网站的方式（见下文“Cookie”部分）。",
-          "如果您创建账户，我们还会收到您的姓名、电子邮箱地址、密码（仅以不可逆的哈希形式存储），以及您同意并注册的时间。我们的服务器会短暂记录 IP 地址，以限制重复的注册、登录和密码重置尝试。",
+          "如果您创建账户，我们还会收到您的姓名、电子邮箱地址、密码（仅以不可逆的哈希形式存储），以及您同意并注册的时间。我们的服务器会短暂记录 IP 地址，以限制重复的注册、登录和密码重置尝试。如果您使用 Google 账号继续，Google 会向我们提供您的姓名、邮箱地址和账户标识符；我们不会获得您的 Google 密码。",
         ],
       },
       {
@@ -536,7 +550,7 @@ export const zh: Catalog = {
       {
         heading: "我们与谁共享信息",
         body: [
-          "仅与为我们提供服务、并按我们的指示处理数据的服务提供商共享：Google（如您接受，Google Analytics）、Hostinger（我们的邮箱）、Resend（发送自动邮件）、Railway（接收表单的服务器和存储咨询记录和账户信息的数据库）和 Cloudflare（网站内容分发与垃圾信息防护）。我们也可能在保密义务下与专业顾问共享数据，或在法律要求时向主管机关提供数据。",
+          "仅与为我们提供服务、并按我们的指示处理数据的服务提供商共享：Google（如您接受，Google Analytics）、Hostinger（我们的邮箱）、Resend（发送自动邮件）、Railway（接收表单的服务器和存储咨询记录和账户信息的数据库）和 Cloudflare（网站内容分发与垃圾信息防护）。我们也可能在保密义务下与专业顾问共享数据，或在法律要求时向主管机关提供数据。如您选择使用 Google 登录，Google 将依据其自身的隐私政策处理该登录。",
           "其中部分服务提供商在阿拉伯联合酋长国境外处理数据，例如在美国或欧盟。我们选用对此类数据传输采取公认保障措施的服务提供商。",
         ],
       },
@@ -551,7 +565,7 @@ export const zh: Catalog = {
         heading: "Cookie",
         body: [
           "我们不使用广告类 Cookie。分析类 Cookie（Google Analytics）仅在您于 Cookie 横幅中选择“接受”后才会设置；如您拒绝，则不会设置任何分析类 Cookie。Cloudflare 可能会设置一个绝对必要的安全 Cookie，以保护咨询和注册表单。如果您在菜单中选择了语言，会有一个 Cookie 将该选择记住一年。您可以随时通过每个页面底部的“Cookie 设置”更改您的选择。",
-          "如果您登录，两个绝对必要的 Cookie 会让您保持登录状态，最长 12 小时。",
+          "如果您登录，两个绝对必要的 Cookie 会让您保持登录状态，最长 12 小时。使用 Google 登录时还会使用一个必要的 Cookie，最长 15 分钟。",
         ],
       },
       {

@@ -119,4 +119,17 @@ export class MemoryUserRepository implements UserRepository {
       if (token.userId === userId) this.emailTokens.delete(hash);
     }
   }
+
+  private readonly google = new Map<string, string>();
+
+  async findByGoogle(subject: string): Promise<User | null> {
+    const userId = this.google.get(subject);
+    return userId ? this.findById(userId) : null;
+  }
+
+  async linkGoogle(userId: string, subject: string): Promise<boolean> {
+    if (this.google.has(subject) || [...this.google.values()].includes(userId)) return false;
+    this.google.set(subject, userId);
+    return true;
+  }
 }

@@ -16,7 +16,15 @@ import styles from "./Account.module.css";
 
 type Mode = "login" | "signup" | "forgot" | "reset" | "verify";
 type Field = "name" | "email" | "password" | "consent";
-type Failure = "credentials" | "wrongPassword" | "expired" | "spam" | "rateLimited" | "failed";
+type Failure =
+  | "credentials"
+  | "wrongPassword"
+  | "googleFailed"
+  | "googleUnfinished"
+  | "expired"
+  | "spam"
+  | "rateLimited"
+  | "failed";
 
 /** The fields each form shows. */
 const FIELDS: Record<Mode, readonly Field[]> = {
@@ -74,6 +82,16 @@ export function AccountForm({
     window.addEventListener("hashchange", take);
     return () => window.removeEventListener("hashchange", take);
   }, []);
+  // A Google sign-in that failed comes back here with the reason in the address.
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get("error");
+    if (mode !== "login" || !reason) return;
+    // After the effect, so React does not render twice in the same pass.
+    const timer = setTimeout(() =>
+      setFailure(reason === "unfinished" ? "googleUnfinished" : "googleFailed"),
+    );
+    return () => clearTimeout(timer);
+  }, [mode]);
   useEffect(() => {
     if (sent) sentRef.current?.focus();
   }, [sent]);

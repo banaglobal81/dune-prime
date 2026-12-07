@@ -12,6 +12,7 @@ Owner: qa.
 | `packages/core/tests/postgres.test.ts`       | Migrations, inquiries, accounts, sessions (needs `TEST_DATABASE_URL`) |
 | `apps/user/tests/inquiries.test.ts`          | Inquiry route responses and limits                                    |
 | `apps/user/tests/auth.test.ts`               | Sign-up, email confirmation, password reset, sessions and limits      |
+| `apps/user/tests/google.test.ts`             | Google sign-in routes and id_token checks                             |
 | `apps/user/tests/i18n.test.ts`               | Language catalogs and automatic language choice                       |
 | `apps/admin/tests/panel.test.ts`             | Sign-in, limits, sessions, permissions, inquiries, teammates          |
 

@@ -66,3 +66,7 @@ Automatic emails are sent through Resend. The Hostinger mailbox still receives m
 
 Visitors confirm their email address before they can sign in, and can reset a forgotten password by
 email.
+
+## D-014: Google sign-in (2026-12-08, owner)
+
+Built following vel-seed (its D-129).

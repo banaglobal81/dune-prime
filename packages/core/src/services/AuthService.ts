@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import { hashPassword, verifyPassword } from "./password";
 import type { Role, TokenPurpose, User } from "../domain/user";
-import type { Logger, UserRepository } from "../ports";
+import type { GoogleClaims, Logger, UserRepository } from "../ports";
 
 export const SESSION_HOURS = 12;
 /** How long an emailed link works. */
@@ -23,6 +23,13 @@ export interface Session {
 /** What a sign-up leads to: a confirmation link, or a note to someone who already has an account. */
 export type Registration =
   { kind: "verify"; user: User; token: string } | { kind: "exists"; user: User };
+
+/**
+ * `pending`: no account yet, ask for consent first. `unfinished`: the address has a sign-up that
+ * was never confirmed. `refused`: anything else (unconfirmed by Google, a team or disabled account,
+ * an account already linked to another Google identity, or an address Google does not run).
+ */
+export type GoogleSignIn = { session: Session } | "pending" | "unfinished" | "refused";
 
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -75,6 +82,44 @@ export class AuthService {
       user.passwordHash,
     );
     return created ? { token, expiresAt, user } : null;
+  }
+
+  /**
+   * A linked account signs in. A confirmed account with the same address is linked first, if Google
+   * runs that mailbox. An unconfirmed one is never linked: somebody else may have chosen its
+   * password.
+   */
+  async signInWithGoogle(claims: GoogleClaims): Promise<GoogleSignIn> {
+    if (!claims.emailVerified) return "refused";
+    let user = await this.users.findByGoogle(claims.subject);
+    if (!user) {
+      user = await this.users.findByEmail(claims.email);
+      if (!user) return "pending";
+      if (user.role !== "member" || user.disabledAt) return "refused";
+      if (!user.emailVerifiedAt) return "unfinished";
+      if (!claims.authoritative) return "refused";
+      if (!(await this.users.linkGoogle(user.id, claims.subject))) return "refused";
+    }
+    if (user.role !== "member" || user.disabledAt) return "refused";
+    const session = await this.startSession(user);
+    return session ? { session } : "refused";
+  }
+
+  /** Creates the account of a first Google sign-in, after consent. It has no password. */
+  async registerWithGoogle(claims: GoogleClaims): Promise<GoogleSignIn> {
+    const at = this.now().toISOString();
+    const user: User = {
+      id: randomUUID(),
+      email: claims.email,
+      name: claims.name.trim().slice(0, 120) || claims.email.split("@")[0]!,
+      role: "member",
+      createdAt: at,
+      emailVerifiedAt: at,
+    };
+    if (claims.emailVerified && (await this.users.create(user))) {
+      await this.users.linkGoogle(user.id, claims.subject);
+    }
+    return this.signInWithGoogle(claims);
   }
 
   async authenticate(token: string): Promise<User | null> {

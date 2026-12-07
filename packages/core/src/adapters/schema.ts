@@ -56,4 +56,9 @@ export const MIGRATIONS: readonly string[] = [
      expires_at timestamptz NOT NULL,
      UNIQUE (user_id, purpose)
    );`,
+  // Google sign-in: which Google account (`sub`) belongs to which account.
+  `CREATE TABLE google_identities (
+     subject text PRIMARY KEY,
+     user_id uuid NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE
+   );`,
 ];

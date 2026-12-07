@@ -3,22 +3,33 @@ import type { ReactNode } from "react";
 import { AccountDetails } from "@/components/account/AccountDetails";
 import { AccountForm } from "@/components/account/AccountForm";
 import styles from "@/components/account/Account.module.css";
+import { GoogleButton } from "@/components/account/GoogleButton";
+import { GoogleSignUp } from "@/components/account/GoogleSignUp";
 import { PageShell } from "@/components/layout/PageShell";
 import { Section } from "@/components/ui/Section";
 import { getStrings } from "@/lib/i18n/server";
 import type { LanguageCode } from "@/lib/languages";
 
-type AccountRoute = "login" | "signup" | "account" | "forgot" | "reset" | "verify";
+type AccountRoute = "login" | "signup" | "account" | "forgot" | "reset" | "verify" | "google";
 
 /** The account pages: static shells whose forms call `/api/auth/`. */
 export function AccountPage({ locale, route }: { locale: LanguageCode; route: AccountRoute }) {
   const dict = getStrings(locale);
   const copy = dict.auth;
+  // Read at build time: the button appears once the server has Google credentials.
+  const google = Boolean(process.env.GOOGLE_CLIENT_ID) && (route === "login" || route === "signup");
   const content: ReactNode =
     route === "account" ? (
       <AccountDetails locale={locale} copy={copy} />
+    ) : route === "google" ? (
+      <GoogleSignUp locale={locale} copy={copy} />
     ) : (
-      <AccountForm key={route} mode={route} locale={locale} copy={copy} />
+      <>
+        {google ? (
+          <GoogleButton locale={locale} label={copy.google.button} divider={copy.google.or} />
+        ) : null}
+        <AccountForm key={route} mode={route} locale={locale} copy={copy} />
+      </>
     );
 
   return (

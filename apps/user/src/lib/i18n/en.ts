@@ -56,6 +56,10 @@ export const en = {
       title: "Confirm your email",
       description: "Finish creating your Dune Prime account.",
     },
+    google: {
+      title: "Finish signing up",
+      description: "Create your Dune Prime account with Google.",
+    },
     notFound: {
       title: "Page not found",
       body: "The page you are looking for does not exist or has moved.",
@@ -381,6 +385,14 @@ export const en = {
       submit: "Confirm",
       submitting: "Confirming…",
     },
+    google: {
+      button: "Continue with Google",
+      or: "or",
+      title: "Almost done.",
+      lead: "Check the address and agree to create your account.",
+      submit: "Create account",
+      submitting: "Creating your account…",
+    },
     account: {
       title: "My account.",
       loading: "Loading…",
@@ -394,6 +406,10 @@ export const en = {
     },
     privacyLink: "How we use your data",
     errors: {
+      googleFailed:
+        "Google sign-in did not complete. Please try again, or use your email and password.",
+      googleUnfinished:
+        "This address has a sign-up that was not confirmed. Use the link we emailed you, or “Forgot your password?”.",
       name: "Please enter your name.",
       email: "Please enter a valid email address.",
       password: "Please enter a password of at least 10 characters.",
@@ -524,7 +540,7 @@ export const en = {
         ],
         after: [
           "To keep our forms free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
-          "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up, log-in and password-reset attempts.",
+          "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up, log-in and password-reset attempts. If you continue with Google, Google gives us your name, email address and an account identifier; we do not receive your Google password.",
         ],
       },
       {
@@ -544,7 +560,7 @@ export const en = {
       {
         heading: "Who we share it with",
         body: [
-          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept), Hostinger (our mailbox), Resend (sending automatic emails), Railway (the server that receives the forms and the database that stores inquiries and accounts) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it.",
+          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept,), Hostinger (our mailbox), Resend (sending automatic emails), Railway (the server that receives the forms and the database that stores inquiries and accounts) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it. If you choose to sign in with Google, Google handles that sign-in under its own privacy policy.",
           "Some of these providers process data outside the United Arab Emirates, for example in the United States or the European Union. We use providers that apply recognised safeguards to such transfers.",
         ],
       },
@@ -559,7 +575,7 @@ export const en = {
         heading: "Cookies",
         body: [
           "We do not use advertising cookies. Analytics cookies (Google Analytics) are only set after you select Accept in the cookie banner; if you decline, none are set. Cloudflare may set a strictly necessary security cookie to protect our forms. If you choose a language from the menu, a cookie remembers that choice for one year. You can change your choice at any time with “Cookie settings” at the bottom of every page.",
-          "If you log in, two strictly necessary cookies keep you signed in for up to 12 hours.",
+          "If you log in, two strictly necessary cookies keep you signed in for up to 12 hours. Signing in with Google also uses a necessary cookie for up to 15 minutes.",
         ],
       },
       {

@@ -1,11 +1,13 @@
 import "server-only";
 
+import { createGoogleProvider } from "@dune-prime/core/adapters/google";
 import { loadConfig } from "@dune-prime/core/config";
 import { buildContainer, integrationNames } from "@dune-prime/core/container";
 
 import { siteConfig } from "@/config/site";
 
 import { createAuthHandlers } from "./auth";
+import { createGoogleHandlers } from "./google";
 import { createInquiryHandler } from "./inquiries";
 
 async function start() {
@@ -17,21 +19,35 @@ async function start() {
     await container.repository.close?.().catch(() => undefined);
     throw error;
   }
+  const secureCookies = config.env === "production";
+  const google = config.google && {
+    provider: createGoogleProvider(config.google),
+    clientSecret: config.google.clientSecret,
+  };
   return {
     handleInquiry: createInquiryHandler({
       inquiries: container.inquiries,
       rateLimit: config.rateLimit,
       logger: container.logger,
     }),
-    accounts: createAuthHandlers({
-      auth: container.auth,
-      spamGuard: container.spamGuard,
-      mailer: container.mailer,
-      replyTo: config.mail.replyTo,
-      siteUrl: siteConfig.url,
-      logger: container.logger,
-      secureCookies: config.env === "production",
-    }),
+    accounts: {
+      ...createAuthHandlers({
+        auth: container.auth,
+        spamGuard: container.spamGuard,
+        mailer: container.mailer,
+        replyTo: config.mail.replyTo,
+        siteUrl: siteConfig.url,
+        logger: container.logger,
+        secureCookies,
+      }),
+      ...createGoogleHandlers({
+        auth: container.auth,
+        google,
+        siteUrl: siteConfig.url,
+        logger: container.logger,
+        secureCookies,
+      }),
+    },
     integrations: integrationNames(container),
   };
 }

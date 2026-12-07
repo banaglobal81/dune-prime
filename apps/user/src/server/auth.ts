@@ -14,9 +14,9 @@ import { RateLimiter } from "@dune-prime/core/security/rateLimit";
 import type { AuthService, Session } from "@dune-prime/core/services/AuthService";
 import { BusyError } from "@dune-prime/core/services/password";
 
-import { SIGNED_IN_COOKIE } from "../lib/account";
 import { localizedPath, type RouteKey } from "../lib/i18n/routes";
 import { isJson, readLimited, reply } from "./http";
+import { readCookie, sessionCookies } from "./session-cookies";
 
 const MAX_BODY_BYTES = 8 * 1024;
 const WINDOW_MS = 15 * 60_000;
@@ -52,27 +52,11 @@ export function createAuthHandlers(deps: Deps) {
   const byIp = new RateLimiter(30, WINDOW_MS);
   const byEmail = new RateLimiter(100, WINDOW_MS);
 
-  const cookieName = secureCookies ? "__Host-dp_member" : "dp_member";
-
-  /** The session cookie, plus a readable flag that only switches the header link. */
-  function cookies(token: string, expires: Date): Headers {
-    const common = `Path=/; SameSite=Lax; Expires=${expires.toUTCString()}${secureCookies ? "; Secure" : ""}`;
-    const headers = new Headers();
-    headers.append("Set-Cookie", `${cookieName}=${token}; HttpOnly; ${common}`);
-    headers.append("Set-Cookie", `${SIGNED_IN_COOKIE}=${token ? "1" : ""}; ${common}`);
-    return headers;
-  }
-  const signedOutCookies = () => cookies("", new Date(0));
+  const cookies = sessionCookies(secureCookies);
+  const signedOutCookies = cookies.signedOut;
   const signedIn = (status: number, session: Session) =>
-    reply(status, {}, cookies(session.token, session.expiresAt));
-
-  const sessionToken = (request: Request) =>
-    request.headers
-      .get("cookie")
-      ?.split(";")
-      .map((part) => part.trim())
-      .find((part) => part.startsWith(`${cookieName}=`))
-      ?.slice(cookieName.length + 1) || undefined;
+    reply(status, {}, cookies.signedIn(session));
+  const sessionToken = (request: Request) => readCookie(request, cookies.name);
 
   async function member(token: string | undefined): Promise<User | null> {
     const user = token ? await auth.authenticate(token) : null;

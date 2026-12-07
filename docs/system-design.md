@@ -87,6 +87,22 @@ Status pipeline: `New → Contacted → Meeting → NDA → Materials → Agreem
 - There is no self-service deletion, and the panel does not list members. A teammate cannot be added
   with an email that already has a visitor account.
 
+### Google sign-in
+
+OpenID Connect code flow with PKCE, following vel-seed. On when `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` are set on `website`; the button appears after the next build.
+
+| Route                             | Does                                                   |
+| --------------------------------- | ------------------------------------------------------ |
+| `GET /api/auth/google/start/`     | State, nonce and verifier into a signed cookie; Google |
+| `GET /api/auth/google/callback/`  | Checks the answer, then signs in or asks for consent   |
+| `GET /api/auth/google/pending/`   | The address waiting for consent                        |
+| `POST /api/auth/google/complete/` | Creates the account (no password) and signs in         |
+
+Only an address Google has verified is accepted. A confirmed account with the same address is linked
+if Google runs the mailbox (Gmail or Workspace); an unconfirmed one never is; team accounts are refused. A Google account can add a password through
+"forgot password".
+
 ## 5. Team panel
 
 | Screen     | Does                                                                          |
@@ -110,6 +126,7 @@ signed up on the website.
 | `users`             | `id`, `email` (unique, lower case), `name`, `role`, `password_hash` (nullable), `disabled_at`, `email_verified_at`, `created_at`                                    |
 | `sessions`          | `token_hash`, `user_id`, `expires_at`                                                                                                                               |
 | `email_tokens`      | `token_hash`, `user_id`, `purpose`, `expires_at`                                                                                                                    |
+| `google_identities` | `subject`, `user_id`                                                                                                                                                |
 | `schema_migrations` | `version`, `applied_at`                                                                                                                                             |
 
 Both apps apply pending migrations on first use, under a database lock. Add a new entry in

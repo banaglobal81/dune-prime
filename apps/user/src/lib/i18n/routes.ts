@@ -19,6 +19,7 @@ export const ROUTES = {
   forgot: "/forgot-password/",
   reset: "/reset-password/",
   verify: "/verify-email/",
+  google: "/signup/google/",
 } as const;
 export type RouteKey = keyof typeof ROUTES;
 
@@ -30,6 +31,7 @@ export const UNLISTED_ROUTES: readonly RouteKey[] = [
   "forgot",
   "reset",
   "verify",
+  "google",
 ];
 
 /** Builds a language-aware path, e.g. ("ko", "story") → "/ko/story/", ("en", "home", "contact") → "/#contact". */

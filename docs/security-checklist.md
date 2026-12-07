@@ -37,6 +37,16 @@ is public: record no secrets, internal addresses, account names of the panel, or
 | Exact JSON content type on every POST, 8 KB limit                          | `apps/user/src/server/auth.ts` |
 | Session cookie is HTTP-only, secure, same-site, host-only                  | `apps/user/src/server/auth.ts` |
 
+## Google sign-in
+
+| Control                                                      | Where                            |
+| ------------------------------------------------------------ | -------------------------------- |
+| PKCE, state and nonce; id_token signature and claims checked | `adapters/google.ts`             |
+| Signed, short-lived, HTTP-only cookies                       | `apps/user/src/server/google.ts` |
+| Redirects built from the configured origin only              | `apps/user/src/server/google.ts` |
+| No link to an unconfirmed or team account                    | `services/AuthService.ts`        |
+| Link by address only for Gmail or Workspace mailboxes        | `services/AuthService.ts`        |
+
 ## Inquiry route
 
 | Control                                                    | Where                               |

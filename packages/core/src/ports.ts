@@ -74,6 +74,36 @@ export interface UserRepository {
   /** The same, but the link is used up: of two simultaneous calls only one gets the user. */
   takeEmailToken(tokenHash: string, purpose: TokenPurpose, now: Date): Promise<User | null>;
   deleteEmailTokens(userId: string): Promise<void>;
+  /** The account a Google identity (its `sub`) is linked to. */
+  findByGoogle(subject: string): Promise<User | null>;
+  /** False if this identity, or another one for this account, is already linked. */
+  linkGoogle(userId: string, subject: string): Promise<boolean>;
+}
+
+/** What Google says about a visitor, after its signature was checked. */
+export interface GoogleClaims {
+  subject: string;
+  email: string;
+  emailVerified: boolean;
+  /** Google runs this mailbox (Gmail or Workspace), so the address cannot have changed hands. */
+  authoritative: boolean;
+  name: string;
+}
+
+export interface GoogleProvider {
+  authorizeUrl(input: {
+    state: string;
+    nonce: string;
+    codeChallenge: string;
+    redirectUri: string;
+  }): string;
+  /** Throws for anything that does not check out. */
+  exchange(input: {
+    code: string;
+    codeVerifier: string;
+    nonce: string;
+    redirectUri: string;
+  }): Promise<GoogleClaims>;
 }
 
 export interface EmailMessage {

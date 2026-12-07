@@ -49,9 +49,17 @@ export class PostgresUserRepository implements UserRepository {
 
   async create(user: User): Promise<boolean> {
     const result = await this.pool.query(
-      `INSERT INTO users (id, email, name, role, password_hash, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (email) DO NOTHING`,
-      [user.id, user.email, user.name, user.role, user.passwordHash ?? null, user.createdAt],
+      `INSERT INTO users (id, email, name, role, password_hash, created_at, email_verified_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (email) DO NOTHING`,
+      [
+        user.id,
+        user.email,
+        user.name,
+        user.role,
+        user.passwordHash ?? null,
+        user.createdAt,
+        user.emailVerifiedAt ?? null,
+      ],
     );
     return result.rowCount === 1;
   }
@@ -181,6 +189,22 @@ export class PostgresUserRepository implements UserRepository {
 
   async deleteEmailTokens(userId: string): Promise<void> {
     await this.pool.query("DELETE FROM email_tokens WHERE user_id = $1", [userId]);
+  }
+
+  async findByGoogle(subject: string): Promise<User | null> {
+    return this.one(
+      `SELECT users.* FROM google_identities g JOIN users ON users.id = g.user_id
+       WHERE g.subject = $1`,
+      [subject],
+    );
+  }
+
+  async linkGoogle(userId: string, subject: string): Promise<boolean> {
+    const result = await this.pool.query(
+      "INSERT INTO google_identities (subject, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+      [subject, userId],
+    );
+    return result.rowCount === 1;
   }
 
   private async one(sql: string, values: unknown[]): Promise<User | null> {

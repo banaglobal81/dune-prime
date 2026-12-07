@@ -31,11 +31,14 @@ Cloudflare with SSL mode Full:
 Names and meanings are in `apps/user/.env.example` and `apps/admin/.env.example`. Set in
 production:
 
-| Service   | Variables                                                                                                                                                          |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `website` | `DATABASE_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `MAIL_FROM`, `MAIL_REPLY_TO`, `RESEND_API_KEY`, `INQUIRY_OWNERS` |
-| `admin`   | `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                                                                                                    |
+| Service   | Variables                                                                                                                                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `website` | `DATABASE_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `MAIL_FROM`, `MAIL_REPLY_TO`, `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `INQUIRY_OWNERS` |
+| `admin`   | `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                                                                                                                                                |
 
+- Google OAuth client: type Web application, authorised redirect URI
+  `https://dunepr.com/api/auth/google/callback/`. Consent screen: External, published, privacy link
+  `https://dunepr.com/privacy/`.
 - Account emails link to `NEXT_PUBLIC_SITE_URL`.
 - Email is sent through Resend, with a sending-only key; the domain's Resend DNS records are on
   Cloudflare. `SMTP_*` values, if still set, are used only when `RESEND_API_KEY` is removed.

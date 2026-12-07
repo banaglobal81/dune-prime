@@ -39,7 +39,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     admin = new pg.Client({ connectionString: url });
     await admin.connect();
     await admin.query(
-      "DROP TABLE IF EXISTS email_tokens, sessions, users, inquiries, schema_migrations",
+      "DROP TABLE IF EXISTS google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
     );
     repository = new PostgresInquiryRepository(url!, silentLogger);
   });
@@ -53,7 +53,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     await Promise.all([repository.init(), repository.init()]);
     await repository.init();
     const { rows } = await admin.query("SELECT version FROM schema_migrations ORDER BY version");
-    expect(rows).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }]);
+    expect(rows).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }]);
   });
 
   it("stores an inquiry and reads it back unchanged", async () => {
@@ -146,6 +146,16 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     expect(both.filter(Boolean)).toHaveLength(1);
     expect(await auth.authenticate((session as { token: string }).token)).toBeNull();
     expect(await auth.loginMember(input.email, input.password)).toBeNull();
+  });
+
+  it("creates and finds a Google account once", async () => {
+    const auth = new AuthService(new PostgresUserRepository(repository.pool), silentLogger);
+    const claims = { subject: "g-1", email: "g@example.com", emailVerified: true, authoritative: true, name: "G" };
+    expect(await auth.signInWithGoogle(claims)).toBe("pending");
+    expect(await auth.registerWithGoogle(claims)).toHaveProperty("session");
+    expect(await auth.signInWithGoogle(claims)).toHaveProperty("session");
+    // A second Google identity is not attached to the same account.
+    expect(await auth.signInWithGoogle({ ...claims, subject: "g-2" })).toBe("refused");
   });
 
   it("rejects a status outside the pipeline", async () => {
