@@ -1,0 +1,505 @@
+/**
+ * English copy. Source: "Dune Prime 웹사이트 v4.4" (index.html, final T.en values).
+ * The shape of this object is the contract every other language must satisfy.
+ */
+/** One section of the privacy policy: paragraphs, an optional list, then paragraphs after it. */
+export interface PrivacySection {
+  heading: string;
+  body: string[];
+  items?: string[];
+  after?: string[];
+}
+
+export const en = {
+  meta: {
+    siteName: "Dune Prime Holiday Homes",
+    home: {
+      title: "Dune Prime Holiday Homes · Licensed holiday homes in Dubai",
+      description:
+        "Dune Prime Holiday Homes leases, furnishes and runs short-stay homes in Dubai, with a monthly statement for every home. DET Licence 1657365.",
+    },
+    story: {
+      title: "Our story",
+      description:
+        "Why Dubai, and how Dune Prime runs every home: inspected in person, operated by our own team, reported every month.",
+    },
+    portfolio: {
+      title: "All homes",
+      description: "Every home Dune Prime has contracted in Dubai, with its current status.",
+    },
+    privacy: {
+      title: "Privacy policy",
+      description:
+        "How Dune Prime Holiday Homes collects, uses and protects the personal data you share through this website.",
+    },
+    notFound: {
+      title: "Page not found",
+      body: "The page you are looking for does not exist or has moved.",
+      back: "Back to the home page",
+    },
+  },
+
+  nav: {
+    home: "Home",
+    story: "Story",
+    about: "About",
+    homes: "Homes",
+    operating: "How we operate",
+    partners: "Partners",
+    faq: "FAQ",
+    inquiry: "Private inquiry",
+    language: "Language",
+    languageSoon: "Coming soon",
+    menu: "Menu",
+    skipToContent: "Skip to content",
+    homeLink: "Dune Prime Holiday Homes, home",
+  },
+
+  banner: {
+    text: "Our first villa is now under contract.",
+    link: "Learn more →",
+  },
+
+  common: {},
+
+  home: {
+    hero: {
+      title: "We run Dubai’s best stays as assets.",
+      lead: "Cared for like homes, managed like assets. We lease, furnish and run luxury stays in Dubai, and every home reports its own numbers each month.",
+      imageAlt: "Dubai Marina towers at dusk",
+      primaryCta: "Partner with us",
+      secondaryCta: "See our homes",
+    },
+    facts: [
+      { title: "Licensed", body: "DET Licence 1657365, Vacation Homes Rental." },
+      { title: "Operated", body: "Hosting, guest care and pricing run by our own team." },
+      { title: "Reported", body: "One account and one monthly statement per home." },
+    ],
+    about: {
+      title: "Comfort for guests. Trust for partners.",
+      paragraphs: [
+        "Dune Prime Holiday Homes leases and operates homes in well-connected parts of Dubai. Guests get a calm, well-kept place to stay. Partners get a business that is run with care and measured every month.",
+        "We are an operator, not a fund, and we do not promise returns. We show how the work is done and let the results speak.",
+      ],
+      storyLink: "Read our story →",
+      imageAlt: "Bright furnished bedroom with floor-to-ceiling windows",
+    },
+    principles: {
+      title: "The rules we keep.",
+      items: [
+        {
+          title: "Grow on proof",
+          body: "What works in one home is proven in numbers before we apply it to the next.",
+        },
+        {
+          title: "Separate books",
+          body: "Each home has its own account and a monthly statement, so results can be compared clearly.",
+        },
+        {
+          title: "Permits first",
+          body: "Holiday-home permit, tenancy papers and building approval are in place before the first booking.",
+        },
+      ],
+    },
+    model: {
+      title: "Four steps, in this order.",
+      lead: "A home opens only when it is permitted, furnished and inspected. We add homes only at the pace our team and our numbers can support.",
+      steps: [
+        {
+          title: "Secure",
+          body: "We lease or acquire the apartment through a proper contract with the owner or developer.",
+        },
+        {
+          title: "Prepare",
+          body: "Furnishing, permits and building approval are all completed before the first booking.",
+        },
+        {
+          title: "Operate",
+          body: "We host through Airbnb, Booking.com and direct bookings, and handle cleaning and upkeep.",
+        },
+        {
+          title: "Report",
+          body: "Partners receive regular statements of bookings, costs and results.",
+        },
+      ],
+      cta: "Partner & investor inquiry →",
+    },
+    gallery: {
+      title: "Where we operate.",
+      lead: "We focus on a few well-connected areas where guests already want to stay.",
+      palm: {
+        name: "Palm Jumeirah",
+        body: "Beachfront villas and apartments, a short drive from Dubai Marina.",
+      },
+      loc: {
+        name: "Downtown & Business Bay",
+        body: "Burj Khalifa, Dubai Mall and the canal within minutes. Our first apartment is here.",
+      },
+      palmAlt: "Palm Jumeirah from above",
+      locAlt: "Downtown Dubai skyline at sunset",
+    },
+    homes: {
+      title: "Homes under contract.",
+      lead: "Every home on record, its status stated plainly.",
+      carouselLabel: "Homes under contract",
+      previous: "Previous home",
+      next: "Next home",
+      slideLabel: "{current} of {total}",
+      viewAll: "View all homes →",
+      unit: {
+        tag: "Apartment · Permitted",
+        title: "Capital Bay Tower B, Unit 603",
+        body: "A furnished apartment in Business Bay, a short walk from the canal and minutes from Downtown.",
+        facts: ["Business Bay", "Furnished", "Permit approved"],
+        imageAlt: "Furnished bedroom in Capital Bay Tower B, Unit 603",
+      },
+      villa: {
+        tag: "Villa · Contracted",
+        title: "Our first villa",
+        body: "A private villa with its own pool, now under contract. Location and details follow once it opens.",
+        facts: ["Villa", "Contracted", "Setup in progress"],
+        imageAlt: "Private villa with pool",
+      },
+      nextHome: {
+        tag: "Next home",
+        title: "Your home could be next.",
+        body: "We are adding homes in Business Bay, Downtown and Palm Jumeirah. Owners and brokers are welcome to talk to us.",
+        cta: "Talk to us",
+        imageAlt: "Furnished apartment with skyline view",
+      },
+    },
+    operating: {
+      title: "Every dirham, accounted for.",
+      lead: "Each home runs as its own business, with its own account. Partners see the same clear statement every month.",
+      items: [
+        {
+          title: "Revenue",
+          body: "Nights booked, occupancy, average nightly rate and channel mix.",
+        },
+        {
+          title: "Costs",
+          body: "Cleaning, utilities, supplies, platform fees and rent, each backed by an invoice.",
+        },
+        {
+          title: "Net result",
+          body: "What the home earned after costs, in one line, in the same format every month.",
+        },
+        {
+          title: "Records",
+          body: "Permit, tenancy and building approval status, a maintenance log and guest ratings.",
+        },
+      ],
+      cta: "Request our statement template →",
+      statement: {
+        eyebrow: "Sample statement",
+        title: "Monthly statement",
+        home: "One-bedroom apartment · Business Bay",
+        period: "Sample month",
+        revenue: "Revenue",
+        nightsBooked: "Nights booked",
+        nightsValue: "{booked} of {total}",
+        occupancy: "Occupancy",
+        averageRate: "Average nightly rate",
+        gross: "Gross revenue",
+        channels: "Channel mix",
+        direct: "Direct",
+        costs: "Costs",
+        rent: "Rent",
+        cleaning: "Cleaning",
+        platformFees: "Platform fees",
+        utilities: "Utilities",
+        supplies: "Supplies",
+        totalCosts: "Total costs",
+        net: "Net result",
+        records: "Records",
+        permit: "Holiday-home permit",
+        permitValid: "Valid",
+        rating: "Guest rating",
+        note: "Illustrative figures that show the format only. Not a forecast or a promise of returns.",
+      },
+    },
+    partners: {
+      title: "Built with people who know the ground.",
+      paragraphs: [
+        "We work with licensed brokers, building managers and developers, including EMIRARD. Agreements are written and reviewed by counsel.",
+        "Owners, brokers and financial partners are welcome to write. Any financial participation is offered only under the applicable licences, after legal review.",
+      ],
+      imageAlt: "Yachts in Dubai Marina below the towers",
+    },
+    faq: {
+      title: "Good questions, answered.",
+      items: [
+        {
+          q: "Is Dune Prime a fund or an investment company?",
+          a: "No. We are a short-stay operator. We do not sell investments or promise returns. Any financial participation is a separate matter, offered only under the applicable licences.",
+        },
+        {
+          q: "Which licence do you operate under?",
+          a: "Dune Prime Holiday Homes L.L.C., DET Commercial Licence 1657365, activity Vacation Homes Rental.",
+        },
+        {
+          q: "How are results reported?",
+          a: "A monthly statement per home with bookings, costs and net result, in the same format every time.",
+        },
+        {
+          q: "What happens if tourism slows?",
+          a: "We review each home every three months. A home can move to a long tenancy if short stays stop making sense.",
+        },
+        {
+          q: "Are funds kept separate?",
+          a: "Each home has its own account. The exact structure is confirmed with counsel and shared with partners in writing.",
+        },
+        {
+          q: "How do I start a conversation?",
+          a: "Use the inquiry form and choose Investor, Owner, Broker or Financial partner. A person replies, usually within the same day.",
+        },
+        {
+          q: "What are the main risks?",
+          a: "Occupancy and nightly rates move with the seasons and with tourism. Holiday-home rules can change, and an owner or building can withdraw approval. We plan for this with permits first, growth at a proven pace and quarterly reviews, but no outcome is guaranteed.",
+        },
+        {
+          q: "Who runs the homes day to day?",
+          a: "Our own team runs hosting, guest care, pricing and quality. Licensed local partners handle cleaning and maintenance to our standards.",
+        },
+        {
+          q: "How are prices set?",
+          a: "Each night is priced against demand, season and events, and rates are reviewed regularly across Airbnb, Booking.com and direct bookings.",
+        },
+        {
+          q: "Can I see a home or the reporting before deciding?",
+          a: "Yes. After a private inquiry we can arrange a visit and walk you through our monthly statement template. Financial details are shared in writing, only where the applicable rules allow.",
+        },
+      ],
+    },
+  },
+
+  inquiry: {
+    title: "Let’s talk.",
+    lead: "Tell us whether you are an investor, an owner, a broker or a financial partner. A person replies, usually within the same day.",
+    emailLabel: "Email",
+    whatsappLabel: "WhatsApp",
+    hours: "Replies 9:00 to 21:00, Gulf Standard Time.",
+    tabs: { form: "Inquiry form", chat: "Chat with us" },
+    chatIntro: "Ask about how we operate. For partnership details, we connect you with our team.",
+    form: {
+      name: "Name",
+      email: "Email",
+      type: "I am",
+      phone: "Phone number",
+      phoneCode: "Country code",
+      phoneOther: "Other",
+      phonePlaceholder: "e.g. 50 123 4567",
+      phoneOtherPlaceholder: "+ country code and number",
+      message: "Message",
+      messagePlaceholder: "A few lines are enough.",
+      consent: "I agree that Dune Prime may contact me about this inquiry.",
+      privacyLink: "How we use your data",
+      submit: "Send inquiry",
+      submitting: "Sending…",
+      types: {
+        investor: "An investor",
+        owner: "Owner",
+        broker: "Broker or developer",
+        financial_partner: "Financial partner",
+        other: "Guest or other",
+      },
+      errors: {
+        name: "Please enter your name.",
+        email: "Please enter a valid email address.",
+        phone: "Please enter a valid phone number.",
+        consent: "Please confirm we may contact you.",
+        failed: "Your message could not be sent. Please try again, or write to us directly.",
+      },
+    },
+    thanks: { title: "Thank you.", body: "We have your message and will reply soon." },
+  },
+
+  story: {
+    hero: {
+      title: "Wake up above the city.",
+      lead: "A canal at sunset, a skyline that never stops growing, and a home that is ready when you arrive.",
+      imageAlt: "Business Bay canal at sunset",
+    },
+    team: {
+      eyebrow: "Our team",
+      title: "The people behind every stay.",
+      paragraphs: [
+        "A multinational team in Dubai runs every home: hosting, guest care, housekeeping, pricing and reporting.",
+        "The same people who inspect a home before we take it on run it once it opens. Guests and partners deal with one team, from first visit to monthly statement.",
+      ],
+      imageAlt: "The Dune Prime team",
+    },
+    scenes: {
+      evenings: { title: "Evenings that glow.", imageAlt: "Dubai Marina towers at dusk" },
+      sunsets: {
+        title: "Sunsets worth planning a trip around.",
+        imageAlt: "Downtown Dubai skyline at sunset",
+      },
+      coastline: { title: "A coastline shaped by ambition.", imageAlt: "Palm Jumeirah from above" },
+      water: { title: "Water in every direction.", imageAlt: "Dubai Marina" },
+    },
+    intro: {
+      title: "A city built for visitors.",
+      paragraphs: [
+        "Dubai was built to welcome people from everywhere. Business Bay sits beside Downtown and the canal, and fills with tourists, business travellers and long stays all year.",
+        "Dune Prime starts from a simple idea: if guests are already coming, a home should be run as well as a good hotel, and its books as clearly as a good company’s. So we started with one home, and we grow only as fast as the results allow.",
+      ],
+    },
+    plan: {
+      label: "2027 plan",
+      items: [
+        { value: "50", label: "Homes planned for 2027" },
+        { value: "AED 3.7M", label: "Projected revenue in 2027" },
+        { value: "AED 73K", label: "Average annual revenue per home" },
+      ],
+      note: "2027 plan. Projections based on our assumptions; not guaranteed.",
+    },
+    market: {
+      label: "Dubai market",
+      items: [
+        { value: "AED 918B", label: "Dubai property transactions in 2025" },
+        { value: "19.6M", label: "International visitors in 2025" },
+        { value: "0%", label: "Personal income tax in the UAE" },
+      ],
+      note: "Sources: Dubai Land Department, Dubai Media Office, Dubai Department of Economy and Tourism, UAE government portal. Figures as cited in our business plan; not a forecast of Dune Prime’s results.",
+    },
+    inspect: {
+      title: "We see it with our own eyes.",
+      lead: "Before a home joins Dune Prime, our team visits it in person. Once it opens, the same team runs it.",
+      items: [
+        {
+          title: "Inspected in person",
+          body: "We walk every home, check the building and the details, and only then decide.",
+        },
+        {
+          title: "Run by our own team",
+          body: "Hosting, guest care and pricing stay in-house; cleaning partners work to our standard.",
+        },
+        {
+          title: "First villa contracted",
+          body: "Beyond apartments, our first villa is under contract. Photos and details follow once it is ready.",
+        },
+      ],
+      imageAlt: "Villas on Palm Jumeirah",
+    },
+    reviews: {
+      title: "What guests say.",
+      items: [
+        "“Clean, calm, exactly as described. The host replied within minutes.”",
+        "“A good base for a work trip. Quiet at night, close to everything.”",
+        "“Simple check-in and a kitchen that had everything we needed.”",
+      ],
+      note: "Sample comments, to be replaced with verified guest reviews.",
+    },
+    cta: { title: "Your view is waiting." },
+  },
+
+  portfolio: {
+    title: "All homes.",
+    lead: "Every home we have contracted, with its current status.",
+  },
+
+  cookies: {
+    label: "Cookie consent",
+    body: "We use analytics cookies to understand how visitors use this site. They are only set if you accept. You can change your choice at any time.",
+    accept: "Accept",
+    decline: "Decline",
+    more: "Privacy policy",
+  },
+
+  privacy: {
+    title: "Privacy policy.",
+    updated: "Last updated: 2 December 2026",
+    lead: "This policy explains what personal data Dune Prime Holiday Homes collects through this website, why, and the choices you have.",
+    sections: [
+      {
+        heading: "Who we are",
+        body: [
+          "Dune Prime Holiday Homes L.L.C. (“Dune Prime”, “we”) is a holiday home operator in Dubai, United Arab Emirates, licensed by the Dubai Department of Economy and Tourism (DET Licence No. 1657365). We are responsible for the personal data described here.",
+          "For any question about this policy or your data, write to hello@dunepr.com.",
+        ],
+      },
+      {
+        heading: "What we collect",
+        body: ["When you send an inquiry, we receive:"],
+        items: [
+          "your name, email address and, if you give it, your phone number;",
+          "who you are (investor, owner, broker, financial partner or other) and your message;",
+          "the time you agreed to be contacted, the page you sent it from, and how you reached the site (for example a link or campaign tag).",
+        ],
+        after: [
+          "To keep the form free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
+        ],
+      },
+      {
+        heading: "How we use it",
+        body: [],
+        items: [
+          "to reply to your inquiry and continue the conversation you started, usually by email, phone or WhatsApp;",
+          "to send you an automatic confirmation that we received your message;",
+          "to keep the website and the form secure;",
+          "with your consent, to understand how the site is used and improve it.",
+        ],
+        after: [
+          "We rely on the consent you give in the form and in the cookie banner, on our legitimate interest in keeping the site secure, and on legal obligations where they apply. We do not sell your data or use it for advertising.",
+        ],
+      },
+      {
+        heading: "Who we share it with",
+        body: [
+          "Only with service providers that work for us and process data on our instructions: Google (the inquiry sheet and, if you accept, Google Analytics), Hostinger (our email), Railway (the server that receives the form) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it.",
+          "Some of these providers process data outside the United Arab Emirates, for example in the United States or the European Union. We use providers that apply recognised safeguards to such transfers.",
+        ],
+      },
+      {
+        heading: "How long we keep it",
+        body: [
+          "We keep inquiries while we are in contact with you and for up to 24 months after our last contact, then delete them, unless a longer period is required by law or you become a partner, in which case our agreement applies.",
+        ],
+      },
+      {
+        heading: "Cookies",
+        body: [
+          "We do not use advertising cookies. Analytics cookies (Google Analytics) are only set after you select Accept in the cookie banner; if you decline, none are set. Cloudflare may set a strictly necessary security cookie to protect the form. If you choose a language from the menu, a cookie remembers that choice for one year. You can change your choice at any time with “Cookie settings” at the bottom of every page.",
+        ],
+      },
+      {
+        heading: "Your rights",
+        body: [
+          "Under the UAE Personal Data Protection Law and, where it applies, the EU GDPR, you can ask to see the personal data we hold about you, to correct or delete it, to restrict or object to its use, and to withdraw your consent at any time. Write to hello@dunepr.com and we will reply within 30 days. You may also complain to the data protection authority in your country.",
+        ],
+      },
+      {
+        heading: "Security",
+        body: [
+          "The site is served over an encrypted connection (HTTPS), access to inquiries is limited to our team, and the form is protected against automated abuse. No method of transmission is completely secure, but we take reasonable care to protect your data.",
+        ],
+      },
+      {
+        heading: "Changes to this policy",
+        body: [
+          "We may update this policy as our services change. The date at the top shows when it was last revised.",
+        ],
+      },
+    ] as PrivacySection[],
+  },
+
+  footer: {
+    about: "Luxury stays in Dubai, run as assets.",
+    explore: "Explore",
+    company: "Company",
+    contact: "Contact",
+    location: "Dubai, United Arab Emirates",
+    licence: "DET Licence No. 1657365",
+    disclaimer:
+      "Dune Prime is a licensed short-stay operator in Dubai. We welcome conversations with investors and partners. Any participation is discussed privately, offered only under applicable licences and after legal review, and is not a promise of returns. 2027 figures are projections. Availability, prices and permit status are confirmed on inquiry.",
+    credits:
+      "Photos: Norlando Pobre (CC BY 2.0), Francisco Anzola (CC BY 2.0), giggel (CC BY 3.0), Iwona Rege (CC BY-SA 4.0), via Wikimedia Commons.",
+    licensedBy: "Licensed by the Dubai Department of Economy and Tourism, Vacation Homes Rental",
+    rights: "All rights reserved.",
+    privacy: "Privacy policy",
+    cookieSettings: "Cookie settings",
+  },
+};
+
+export type Catalog = typeof en;

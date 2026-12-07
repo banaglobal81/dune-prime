@@ -1,0 +1,131 @@
+.root {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+  background: var(--paper);
+  border-color: var(--line);
+}
+
+.flag {
+  display: block;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 50%;
+  /* Keeps the white in the Korean and Thai flags visible on the light header. */
+  box-shadow: 0 0 0 1px rgba(16, 16, 18, 0.14);
+}
+
+.code {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--mute);
+  transition: transform 0.2s;
+}
+
+.trigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 176px;
+  margin: 0;
+  padding: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 34px rgba(16, 16, 18, 0.12);
+  animation: reveal 0.16s ease-out;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+
+.option:hover {
+  background: var(--bg);
+}
+
+.option:focus-visible {
+  outline-offset: -2px;
+}
+
+.name {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.option[aria-checked="true"] {
+  background: var(--bg);
+}
+
+.option[aria-disabled="true"] {
+  color: var(--mute);
+  cursor: default;
+}
+
+.optionCode {
+  color: var(--mute);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (max-width: 600px) {
+  .trigger {
+    gap: 6px;
+    padding: 0 6px;
+  }
+}
+
+@media (max-width: 380px) {
+  .code {
+    display: none;
+  }
+}
