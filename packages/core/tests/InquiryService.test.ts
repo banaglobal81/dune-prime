@@ -72,6 +72,8 @@ describe("InquiryService", () => {
     const autoReply = mailer.sent.find((m) => m.to[0] === "sara@example.com");
     expect(autoReply?.subject).toContain("문의가 접수되었습니다");
     expect(autoReply?.replyTo).toBe("invest@dunepr.com");
+    // Nothing typed into the form is repeated to the address.
+    expect(autoReply?.text).not.toContain("Sara");
 
     // The team reads new inquiries in the admin panel; nothing is emailed to them.
     expect(mailer.sent.map((m) => m.to)).toEqual([["sara@example.com"]]);

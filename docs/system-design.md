@@ -79,8 +79,8 @@ Status pipeline: `New → Contacted → Meeting → NDA → Materials → Agreem
   from the address bar. Links start with `NEXT_PUBLIC_SITE_URL`.
 - Confirming needs the password too, so opening a link for an account somebody else created does not
   activate it. Signing up again before confirming replaces the name and password.
-- An unconfirmed log-in answers like a wrong password. Account emails repeat nothing typed into a
-  form. At most 3 an hour go to one address; beyond that, earlier links stay valid. Emails are sent after the answer; a failure is
+- An unconfirmed log-in answers like a wrong password. No email to a visitor repeats what
+  was typed into a form. At most 3 an hour go to one address; beyond that, earlier links stay valid. Emails are sent after the answer; a failure is
   only logged, and the visitor can ask again.
 - The session lasts 12 hours in an HTTP-only cookie. A second, readable cookie only switches the
   header link between "Log in" and "My account". Sign-up and forgot check Turnstile when configured.
