@@ -74,6 +74,7 @@ Built following vel-seed (its D-129).
 ## D-015: Images on a CDN (2026-12-08, owner)
 
 Images are stored in the R2 bucket `dune-prime` and served from `cdn.dunepr.com`.
+The photos were then removed from the repository: the bucket holds the originals.
 
 ## D-016: Stay vouchers (2026-12-08, owner)
 

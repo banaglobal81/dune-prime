@@ -1,4 +1,5 @@
-// Uploads every project image to the R2 bucket served at NEXT_PUBLIC_CDN_URL.
+// Uploads the images found locally to the R2 bucket served at cdn.dunepr.com. Nothing is deleted
+// from the bucket.
 //
 //   npm run images:upload     (needs R2_* values in .env)
 //
@@ -16,7 +17,7 @@ if (!R2_ENDPOINT || !R2_BUCKET || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY) {
 // [local folder, key prefix in the bucket]
 const FOLDERS = [
   ["public/images", "images"],
-  ["public/brand", "brand"],
+  ["assets/brand", "brand"],
   ["public/og", "og"],
   ["assets/photos", "originals"],
   ["src/app", "icons"],
@@ -76,7 +77,12 @@ async function put(key, body, type) {
 
 let total = 0;
 for (const [folder, prefix] of FOLDERS) {
-  for (const file of await readdir(folder)) {
+  // The generated and photo folders may be absent.
+  const files = await readdir(folder).catch((error) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  for (const file of files) {
     const type = TYPES[path.extname(file)];
     if (!type) continue;
     await put(`${prefix}/${file}`, await readFile(path.join(folder, file)), type);

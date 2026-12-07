@@ -3,9 +3,9 @@
 //   assets/photos/<name>.jpg  ->  public/images/<name>-<width>.webp   (one per width)
 //                             ->  public/og/<page>.jpg                 (1200x630 share images)
 //
-// Runs automatically before `npm run dev` and `npm run build`. Files are only
-// regenerated when the source photo is newer than the output.
-import { mkdir, readdir, readFile, stat } from "node:fs/promises";
+// Runs as part of `npm run images:upload`. The photos are not kept in the repository: put only the
+// new ones in assets/photos/. Files are only regenerated when the source is newer than the output.
+import { mkdir, readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
@@ -13,7 +13,7 @@ const ROOT = process.cwd();
 const SRC_DIR = path.join(ROOT, "assets/photos");
 const OUT_DIR = path.join(ROOT, "public/images");
 const OG_DIR = path.join(ROOT, "public/og");
-const LOGO = path.join(ROOT, "public/brand/logo-full-ivory.svg");
+const LOGO_URL = "https://cdn.dunepr.com/brand/logo-full-ivory.svg";
 
 // Must match images.deviceSizes + images.imageSizes in next.config.ts.
 const WIDTHS = [384, 640, 828, 1080, 1280, 1600, 1920, 2400];
@@ -50,7 +50,8 @@ async function buildResponsive(file) {
   return written;
 }
 
-async function buildOgImage(page, photo) {
+async function buildOgImage(files, page, photo) {
+  if (!files.includes(`${photo}.jpg`)) return 0;
   const input = path.join(SRC_DIR, `${photo}.jpg`);
   const output = path.join(OG_DIR, `${page}.jpg`);
   const { mtimeMs } = await stat(input);
@@ -63,7 +64,9 @@ async function buildOgImage(page, photo) {
       `<stop offset="0.35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/>` +
       `</linearGradient></defs><rect width="${W}" height="${H}" fill="url(#g)"/></svg>`,
   );
-  const logo = await sharp(await readFile(LOGO), { density: 300 })
+  const response = await fetch(LOGO_URL);
+  if (!response.ok) throw new Error(`logo: HTTP ${response.status}`);
+  const logo = await sharp(Buffer.from(await response.arrayBuffer()), { density: 300 })
     .resize({ width: 200 })
     .png()
     .toBuffer();
@@ -82,13 +85,14 @@ async function buildOgImage(page, photo) {
 }
 
 async function main() {
+  await mkdir(SRC_DIR, { recursive: true });
   await mkdir(OUT_DIR, { recursive: true });
   await mkdir(OG_DIR, { recursive: true });
   const files = (await readdir(SRC_DIR)).filter((f) => /\.(jpe?g|png)$/i.test(f));
 
   let total = 0;
   for (const file of files) total += await buildResponsive(file);
-  for (const [page, photo] of OG_IMAGES) total += await buildOgImage(page, photo);
+  for (const [page, photo] of OG_IMAGES) total += await buildOgImage(files, page, photo);
 
   console.log(`[images] ${files.length} photos checked, ${total} files written.`);
 }

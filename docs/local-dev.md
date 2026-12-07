@@ -55,6 +55,6 @@ TEST_DATABASE_URL=postgres://localhost/dune_prime_test npm test
 
 - This Next.js version differs from older ones: read `node_modules/next/dist/docs/` first.
 - Website URLs end with a slash; admin URLs do not.
-- `apps/user/public/images/` and `public/og/` are generated (`npm run images -w apps/user`) and not committed.
+- Photos are loaded from `cdn.dunepr.com`, also locally; see the website README, "Images".
 - Stop a dev server by its port, not by process name, so other projects keep running:
   `lsof -ti tcp:3000 -sTCP:LISTEN | xargs kill`.

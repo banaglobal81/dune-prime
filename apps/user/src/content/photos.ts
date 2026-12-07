@@ -1,6 +1,6 @@
 /**
- * Photo registry. Source files live in `assets/photos/`; responsive WebP versions are
- * generated into `public/images/` at build time. Width and height are the source
+ * Photo registry. The files are on the CDN (originals under `originals/`),
+ * with responsive WebP versions under `images/`. Width and height are the source
  * dimensions and give next/image the aspect ratio (no layout shift).
  *
  * Replacing a photo? Use a new file name: the CDN caches images by URL for 30 days.

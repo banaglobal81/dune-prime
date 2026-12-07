@@ -9,8 +9,8 @@ const siteHeaders = [
 /**
  * A Node.js server (`next start`). The public pages are still pre-rendered at build time, so
  * copy is in the HTML (SEO); only the inquiry and account routes (and /health) run per request.
- * Images are pre-optimised to WebP by `scripts/optimize-images.mjs`; the custom loader maps
- * each requested width to its generated file.
+ * Images are pre-optimised to WebP by `scripts/optimize-images.mjs` and served from the CDN; the
+ * custom loader maps each requested width to its file.
  */
 const nextConfig: NextConfig = {
   // Project instructions for AI agents live in the root CLAUDE.md; keep `next dev` from adding its own file.
@@ -31,13 +31,7 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
   },
   async headers() {
-    return [
-      { source: "/:path*", headers: siteHeaders },
-      {
-        source: "/images/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
-      },
-    ];
+    return [{ source: "/:path*", headers: siteHeaders }];
   },
 };
 

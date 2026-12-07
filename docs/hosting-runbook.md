@@ -42,9 +42,8 @@ production:
 - Account emails link to `NEXT_PUBLIC_SITE_URL`.
 - Email is sent through Resend, with a sending-only key; the domain's Resend DNS records are on
   Cloudflare. `SMTP_*` values, if still set, are used only when `RESEND_API_KEY` is removed.
-- Images: the R2 bucket `dune-prime` with the custom domain `cdn.dunepr.com`. Set
-  `NEXT_PUBLIC_CDN_URL=https://cdn.dunepr.com` on `website` only after an image loads from that
-  domain; until then the site serves its own images.
+- Images: the R2 bucket `dune-prime` with the custom domain `cdn.dunepr.com`. The build needs no
+  photos; `NEXT_PUBLIC_CDN_URL` is set on `website` and defaults to the same address.
 - Stripe, on `website` only: `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (section 2a).
 - `DATABASE_URL` is the reference `${{Postgres.DATABASE_URL}}`.
 - `NEXT_PUBLIC_*` are fixed at build time: redeploy after changing one.

@@ -10,9 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "images": "node scripts/optimize-images.mjs",
-    "images:upload": "npm run images && node --env-file=.env scripts/upload-images.mjs",
-    "predev": "npm run images",
-    "prebuild": "npm run images"
+    "images:upload": "npm run images && node --env-file=.env scripts/upload-images.mjs"
   },
   "dependencies": {
     "@dune-prime/core": "*",

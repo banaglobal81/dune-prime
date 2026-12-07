@@ -11,8 +11,8 @@ Next.js app, deployed on Railway, rebuilt from the v4.4 design reference
 ## Commands (in `apps/user`)
 
 ```bash
-npm run dev        # http://localhost:3000 (generates images first)
-npm run build      # production build (generates images first)
+npm run dev        # http://localhost:3000
+npm run build      # production build
 npm start          # runs the build on $PORT (default 3000), as in production
 npm run lint
 npm run typecheck
@@ -29,7 +29,7 @@ Install dependencies at the repository root. Deployment settings are in the
 | Launch settings: contact details, section switches, endpoint | `src/config/site.ts`                                                                                       |
 | All copy, per language                                       | `src/lib/i18n/en.ts`, `ko.ts`, `th.ts`, `zh.ts`, `ja.ts`                                                   |
 | Languages and URLs                                           | `src/lib/languages.ts`, `src/lib/i18n/routes.ts`                                                           |
-| Photos (source files)                                        | `assets/photos/` + registry in `src/content/photos.ts`                                                     |
+| Photos                                                       | the CDN; registry in `src/content/photos.ts`                                                               |
 | Homes in the carousel                                        | `src/content/homes.ts`                                                                                     |
 | Inquiry pipeline (back-end boundary)                         | `src/services/inquiry/`                                                                                    |
 | SEO: metadata, hreflang, JSON-LD                             | `src/lib/seo.ts`, `src/app/sitemap.ts`, `src/app/robots.ts`                                                |
@@ -109,12 +109,16 @@ folder is needed. To add a language:
 
 ## Images
 
-`npm run images` (runs automatically before dev/build) converts `assets/photos/*.jpg` into
-responsive WebP files in `public/images/` and share images in `public/og/`. Both folders are
-generated and not committed. To add a photo: put the JPG in `assets/photos/` and register it
-in `src/content/photos.ts` with its pixel size.
+Images are served from `cdn.dunepr.com`, an R2 bucket; the photos are not kept in the repository.
+Originals are in the bucket under `originals/`. `NEXT_PUBLIC_CDN_URL` replaces the origin.
 
-With `NEXT_PUBLIC_CDN_URL` set at build time, images are loaded from that origin (an R2 bucket)
-instead of the site. After adding or changing an image, run `npm run images:upload` before the
-change is deployed; the `R2_*` values it needs are listed in `.env.example`. Files are cached for
-30 days, so give a replaced photo a new name.
+To add or replace a photo, before the change is deployed:
+
+1. Put the JPG in `assets/photos/` (ignored by git). Files are cached for 30 days, so give a
+   replaced photo a new name.
+2. Run `npm run images:upload`: it makes the WebP sizes (and the share image for `hero` or `story`)
+   and uploads them with the original. The `R2_*` values it needs are listed in `.env.example`.
+3. Register it in `src/content/photos.ts` with its pixel size.
+
+The logos are on the CDN too (`brand/`): put a changed one in `assets/brand/` and upload it the same
+way. The browser tab icons stay in `src/app/`, where Next.js reads them.
