@@ -507,7 +507,7 @@ export const en = {
       {
         heading: "Who we share it with",
         body: [
-          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept), Hostinger (our email), Railway (the server that receives the forms and the database that stores inquiries and accounts) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it.",
+          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept), Hostinger (our mailbox), Resend (sending automatic emails), Railway (the server that receives the forms and the database that stores inquiries and accounts) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it.",
           "Some of these providers process data outside the United Arab Emirates, for example in the United States or the European Union. We use providers that apply recognised safeguards to such transfers.",
         ],
       },

@@ -57,3 +57,7 @@ visitor accounts of D-006. Google sign-in is still to come.
 To save tokens and time, following bana box: `npm run check` replaces the four separate commands,
 and a batch is written, verified and fixed once each. Test sharding and changed-only test runs are
 not adopted: the whole check takes seconds.
+
+## D-012: Email provider (2026-12-08, owner)
+
+Automatic emails are sent through Resend. The Hostinger mailbox still receives mail.

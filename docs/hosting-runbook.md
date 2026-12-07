@@ -31,11 +31,13 @@ Cloudflare with SSL mode Full:
 Names and meanings are in `apps/user/.env.example` and `apps/admin/.env.example`. Set in
 production:
 
-| Service   | Variables                                                                                                                                                  |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `website` | `DATABASE_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `MAIL_FROM`, `MAIL_REPLY_TO`, `SMTP_*`, `INQUIRY_OWNERS` |
-| `admin`   | `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                                                                                            |
+| Service   | Variables                                                                                                                                                          |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `website` | `DATABASE_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `MAIL_FROM`, `MAIL_REPLY_TO`, `RESEND_API_KEY`, `INQUIRY_OWNERS` |
+| `admin`   | `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                                                                                                    |
 
+- Email is sent through Resend, with a sending-only key; the domain's Resend DNS records are on
+  Cloudflare. `SMTP_*` values, if still set, are used only when `RESEND_API_KEY` is removed.
 - `DATABASE_URL` is the reference `${{Postgres.DATABASE_URL}}`.
 - `NEXT_PUBLIC_*` are fixed at build time: redeploy after changing one.
 - Do not set `NODE_ENV`: build tools would not be installed.
@@ -48,7 +50,7 @@ production:
 3. Wait until the affected services show `SUCCESS` for the pushed commit.
 4. Verify:
    - `https://dunepr.com/` and `/ko/`, `/th/`, `/zh/`, `/ja/` return 200.
-   - `https://dunepr.com/health/` shows `storage: postgres`, `email: smtp`, `spam: turnstile`.
+   - `https://dunepr.com/health/` shows `storage: postgres`, `email: resend`, `spam: turnstile`.
    - The admin `/health` shows `storage: postgres`, and sign-in and sign-out work.
 
 Do not submit test inquiries to production without telling the owner: they are stored and send a
