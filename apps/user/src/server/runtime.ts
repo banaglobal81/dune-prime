@@ -1,0 +1,39 @@
+import "server-only";
+
+import { loadConfig } from "@dune-prime/core/config";
+import { buildContainer, integrationNames } from "@dune-prime/core/container";
+
+import { createInquiryHandler } from "./inquiries";
+
+async function start() {
+  const config = loadConfig();
+  const container = buildContainer(config);
+  try {
+    await container.repository.init?.();
+  } catch (error) {
+    await container.repository.close?.().catch(() => undefined);
+    throw error;
+  }
+  return {
+    handleInquiry: createInquiryHandler({
+      inquiries: container.inquiries,
+      rateLimit: config.rateLimit,
+      logger: container.logger,
+    }),
+    integrations: integrationNames(container),
+    remind: () => container.reminders.run(),
+  };
+}
+
+// Kept on globalThis so every route shares one connection pool and one set of rate limits.
+const holder = globalThis as typeof globalThis & { duneRuntime?: ReturnType<typeof start> };
+
+/** Database and services, prepared on first use. A failed start is tried again next time. */
+export function runtime(): ReturnType<typeof start> {
+  return (holder.duneRuntime ??= start().catch((error: unknown) => {
+    // Callers answer 503; the reason (a variable, the database) is only visible here.
+    console.error("Server start-up failed:", error instanceof Error ? error.message : error);
+    holder.duneRuntime = undefined;
+    throw error;
+  }));
+}

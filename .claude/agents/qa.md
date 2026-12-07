@@ -19,7 +19,7 @@ You review and report. You do not edit files. Read `CLAUDE.md` first.
 - **Documents:** consistent with the code, numbers add up, proposals not presented as decided.
 - **Safety:** no secrets or personal data in the repository or in logs.
 
-Never push, deploy or send real inquiries to the production API.
+Never push, deploy or send real inquiries to the production site.
 
 ## Report
 

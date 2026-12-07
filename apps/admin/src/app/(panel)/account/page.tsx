@@ -1,10 +1,10 @@
 import { changePassword } from "@/app/actions";
 import { ActionForm } from "@/app/ActionForm";
-import { requireAdmin } from "@/lib/api";
+import { requireAdmin } from "@/server/session";
 import { strings } from "@/lib/strings";
 
 export default async function AccountPage() {
-  const user = await requireAdmin();
+  const { user } = await requireAdmin();
   const t = strings.account;
   return (
     <>

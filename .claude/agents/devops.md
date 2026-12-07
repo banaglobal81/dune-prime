@@ -20,7 +20,7 @@ section of `README.md` first.
 
 ## After a push
 
-1. Watch the result for all three services:
+1. Watch the result for both services:
    `gh api repos/banaglobal81/dune-prime/commits/<sha>/status`.
-2. Check `https://dunepr.com/` in each language and the API's `/health`.
+2. Check `https://dunepr.com/` in each language, its `/health/` and the admin service's `/health`.
 3. Report failures with the evidence you have, and mark guesses about the cause as guesses.

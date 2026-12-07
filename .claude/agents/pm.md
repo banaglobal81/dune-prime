@@ -11,8 +11,8 @@ Holiday Homes. Read `CLAUDE.md` first.
 
 - **research**: sourced facts.
 - **planning**: specs and content plans.
-- **frontend**: the website (`apps/web`).
-- **backend**: the inquiry API (`apps/inquiry-api`).
+- **frontend**: pages and screens in `apps/user` and `apps/admin`.
+- **backend**: server code (`packages/core`).
 - **translator**: the non-English copy.
 - **qa**: review of deliverables.
 - **devops**: git and deployment.

@@ -1,12 +1,15 @@
+import { redirect } from "next/navigation";
+
 import { createUser, updateUser } from "@/app/actions";
 import { ActionForm } from "@/app/ActionForm";
-import { load, requireAdmin } from "@/lib/api";
+import { LOGIN_PATH, requireAdmin } from "@/server/session";
 import { strings } from "@/lib/strings";
-import type { AdminUser } from "@/lib/types";
 
 export default async function UsersPage() {
-  const me = await requireAdmin();
-  const { users } = await load<{ users: AdminUser[] }>("/admin/users");
+  const { panel, token, user: me } = await requireAdmin();
+  const result = await panel.listUsers(token);
+  if (!result.ok) redirect(LOGIN_PATH);
+  const { users } = result;
   const t = strings.users;
 
   return (

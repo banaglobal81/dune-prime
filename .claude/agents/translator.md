@@ -8,8 +8,8 @@ You maintain the five languages of dune-prime. English is the source.
 
 ## Files
 
-- Site: `apps/web/src/lib/i18n/en.ts` (source), `ko.ts`, `th.ts`, `zh.ts`, `ja.ts`.
-- Auto-reply email: `apps/inquiry-api/src/domain/emails.ts`.
+- Site: `apps/user/src/lib/i18n/en.ts` (source), `ko.ts`, `th.ts`, `zh.ts`, `ja.ts`.
+- Auto-reply email: `packages/core/src/domain/emails.ts`.
 
 ## Rules
 

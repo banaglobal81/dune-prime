@@ -10,8 +10,8 @@ Homes. Read `CLAUDE.md` and the relevant README before planning.
 ## Responsibilities
 
 - Own the specs in `docs/specs/`. They are what gets built and what qa checks against.
-- Describe what the visitor or the team sees and does, then what changes in `apps/web` and
-  `apps/inquiry-api`.
+- Describe what the visitor or the team sees and does, then what changes in the apps and in
+  `packages/core`.
 - Start from what the site does today: read the code and copy instead of assuming.
 - Give every spec its acceptance criteria, including all five languages and mobile screens where
   they apply.

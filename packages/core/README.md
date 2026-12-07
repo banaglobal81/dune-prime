@@ -1,0 +1,48 @@
+# @dune-prime/core
+
+Server code shared by the apps. Nothing here is sent to the browser. It ships TypeScript source:
+the Next.js apps compile it (`transpilePackages`).
+
+| Path           | Contents                                                                      |
+| -------------- | ----------------------------------------------------------------------------- |
+| `domain/`      | Inquiry and account schemas and types, email texts                            |
+| `services/`    | `InquiryService` (pipeline), `AuthService`, `TeamNotifier`, `ReminderService` |
+| `adapters/`    | PostgreSQL, Resend/SMTP, WhatsApp Cloud, Turnstile, plus logging fallbacks    |
+| `ports.ts`     | Interfaces the services depend on (swap an adapter without touching services) |
+| `security/`    | Visitor address and rate limit                                                |
+| `storage.ts`   | Database or in-memory storage and sign-in                                     |
+| `container.ts` | Storage plus the inquiry integrations, picked from configuration              |
+| `config.ts`    | Environment variables, validated at start-up                                  |
+
+(Paths are under `src/`.) Database tests need `TEST_DATABASE_URL` (a disposable one).
+
+## Inquiry pipeline
+
+From the Developer Handoff v4.4 (pages 5–6):
+
+1. Validate the data again on the server, check Cloudflare Turnstile, rate-limit per IP
+2. Store the inquiry in PostgreSQL (status `New`, owner by type)
+3. Send the visitor an auto-reply in their language (EN/KO/TH/ZH/JA)
+4. Alert the owner and the team by email and WhatsApp
+5. Hourly, inside the website server: re-alert inquiries still `New` after 24 hours (once each)
+
+The inquiry is stored before any email is sent, so a failed email never loses an inquiry.
+The database is required in production. Every other integration is optional: until its variables
+are set (see `apps/user/.env.example`), the server logs instead of sending.
+
+## Database
+
+PostgreSQL: `inquiries`, `users`, `sessions`. The tables are created and updated on first use
+(`src/adapters/schema.ts`; add a new entry for every change, never edit a released one).
+
+The team moves **status** along `New → Contacted → Meeting → NDA → Materials → Agreement` and
+sets **owner** in the admin panel. An inquiry left at `New` is reminded once after 24 hours. The
+privacy policy promises deletion 24 months after the last contact; nothing does this
+automatically yet.
+
+## Notes
+
+- Rate limits are kept in memory: correct for one instance. Use a shared store if you scale out.
+- Auto-replies go to the address the visitor typed. Turnstile + rate limiting stop this being
+  abused to send mail to strangers; keep Turnstile on in production.
+- WhatsApp business-initiated messages require an approved template.

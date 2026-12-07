@@ -3,13 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w apps/web",
-    "dev:api": "npm run dev -w apps/inquiry-api",
+    "dev": "npm run dev -w apps/user",
     "dev:admin": "npm run dev -w apps/admin",
-    "build": "npm run build --workspaces",
+    "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",

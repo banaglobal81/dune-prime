@@ -6,9 +6,9 @@ Live at https://dunepr.com.
 ## Where things are
 
 - `README.md`: commands and Railway deployment settings.
-- `apps/web`: Next.js static site in five languages (`apps/web/README.md`).
-- `apps/inquiry-api`: inquiry API and reminder job (`apps/inquiry-api/README.md`).
+- `apps/user`: public website in five languages and the inquiry route (`apps/user/README.md`).
 - `apps/admin`: team panel with email sign-in (`apps/admin/README.md`).
+- `packages/core`: domain, database, sign-in and notifications (its README).
 - `docs/`: specs, research notes and decisions. Created with the first document.
 
 ## Agents (`.claude/agents/`)
@@ -18,8 +18,8 @@ Live at https://dunepr.com.
 | `pm`         | Scope, priorities, task breakdown; entry point for ambiguous requests |
 | `research`   | Facts with sources: market, competitors, services, technology         |
 | `planning`   | Feature and page specs, content plans, acceptance criteria            |
-| `frontend`   | Pages, components, styles, SEO and the form in `apps/web`             |
-| `backend`    | Inquiry API and reminder job in `apps/inquiry-api`                    |
+| `frontend`   | Pages and screens in `apps/user` and `apps/admin`                     |
+| `backend`    | `packages/core` and the apps' `src/server`, including reminders       |
 | `translator` | Korean, Thai, Chinese and Japanese copy, following English            |
 | `qa`         | Review of every deliverable (documents, copy, code) before it is done |
 | `devops`     | Commit and push on request, Railway deployments, live checks          |
@@ -42,14 +42,14 @@ push) and switch if needed.
     `railway-switch rian` to switch back. Both are defined in `~/.zshrc`.
   - Check: `railway list` must include `dune-prime`.
   - For a folder not yet linked:
-    `railway link --project cd0fda2c-f429-4cb7-97d4-0e4f47796eb9 --environment production --service api`
+    `railway link --project cd0fda2c-f429-4cb7-97d4-0e4f47796eb9 --environment production --service website`
   - Never print token or variable values. From `~/.zshrc` or `railway variables`, show names only.
 
 Railway service settings are managed in the dashboard, not as files in this repository.
 
 ## Next.js
 
-This Next.js version has breaking changes from older ones. Before changing `apps/web`, read the
+This Next.js version has breaking changes from older ones. Before changing an app, read the
 relevant guide in `node_modules/next/dist/docs/`.
 
 ## Language

@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // Project instructions for AI agents live in the root CLAUDE.md.
   agentRules: false,
   poweredByHeader: false,
+  // The shared package ships TypeScript source.
+  transpilePackages: ["@dune-prime/core"],
   async headers() {
     return [
       {

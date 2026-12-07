@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { logout } from "@/app/actions";
-import { requireAdmin } from "@/lib/api";
+import { requireAdmin } from "@/server/session";
 import { strings } from "@/lib/strings";
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
-  const user = await requireAdmin();
+  const { user } = await requireAdmin();
   return (
     <>
       <header>

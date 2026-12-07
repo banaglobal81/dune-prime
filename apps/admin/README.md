@@ -1,24 +1,28 @@
 # Dune Prime — Admin
 
 Team panel for the inquiries: sign in with email and password, see inquiries, change status and
-owner, manage teammates. Next.js server app; it holds no data and calls the inquiry API from the
-server. The session token stays in an HTTP-only cookie and never reaches browser scripts.
+owner, manage teammates. A Next.js server app that uses the database through
+[`packages/core`](../../packages/core/README.md).
 
 ```bash
-# in apps/admin (run `npm install` once at the repository root)
-npm run dev        # http://localhost:3001; start the API first (`npm run dev:api` at the root)
-npm run build
-npm start
+# at the repository root, after `npm install`
+npm run dev:admin  # http://localhost:3001
 ```
 
-| Variable       | Meaning                                                     |
-| -------------- | ----------------------------------------------------------- |
-| `API_URL`      | Address of the inquiry API (see `.env.example`)             |
-| `PANEL_SECRET` | Random value of 32+ characters, the same on the API service |
+Without `DATABASE_URL`, accounts are kept in memory and no inquiries are shown; set `ADMIN_EMAIL`
+and `ADMIN_PASSWORD` in `.env.local` to sign in. To see inquiries sent from the local website,
+give both apps the same `DATABASE_URL`.
 
-Accounts: the first admin comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD` on the **API** service;
-further teammates are added in the panel. There is no self-service password reset: another admin
-sets a new password.
+## Accounts
 
-Google sign-in is not built yet. Accounts are keyed by email and may have no password, so it can
-be added in the API (`AuthService`) without changing existing accounts.
+- The email address is the login id. Passwords are hashed with scrypt; sessions last 12 hours,
+  live in an HTTP-only cookie, and only a hash of each token is stored.
+- Sign-in is limited in 15 minutes to 10 attempts for one account from one address, 30 per address
+  and 100 per account.
+- The first admin comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD`; further teammates are added in the
+  panel. There is no self-service password reset: another admin sets a new password.
+- Google sign-in is not built yet. Accounts are keyed by email and may have no password, so it can
+  be added in `AuthService` without changing existing accounts.
+
+Every operation goes through `src/server/panel.ts`, which checks the session itself because server
+actions are public endpoints.

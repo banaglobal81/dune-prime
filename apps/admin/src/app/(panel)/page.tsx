@@ -1,17 +1,19 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { updateInquiry } from "@/app/actions";
 import { ActionForm } from "@/app/ActionForm";
-import { load } from "@/lib/api";
+import { PAGE_SIZE } from "@/server/panel";
+import { LOGIN_PATH, requireAdmin } from "@/server/session";
+import { INQUIRY_STATUSES } from "@dune-prime/core/domain/inquiry";
 import { strings } from "@/lib/strings";
-import type { Inquiry, InquiryStatus } from "@/lib/types";
 
 const when = new Intl.DateTimeFormat("ko-KR", {
   dateStyle: "short",
   timeStyle: "short",
   timeZone: "Asia/Dubai",
 });
-const STATUSES = Object.keys(strings.statuses) as InquiryStatus[];
+const STATUSES = INQUIRY_STATUSES;
 
 export default async function InquiriesPage({
   searchParams,
@@ -21,10 +23,9 @@ export default async function InquiriesPage({
   const params = await searchParams;
   const status = STATUSES.find((s) => s === params.status);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
-  const query = new URLSearchParams({ page: String(page), ...(status ? { status } : {}) });
-  const data = await load<{ inquiries: Inquiry[]; total: number; pageSize: number }>(
-    `/admin/inquiries?${query}`,
-  );
+  const { panel, token } = await requireAdmin();
+  const data = await panel.listInquiries(token, { status, page });
+  if (!data.ok) redirect(LOGIN_PATH);
   const t = strings.inquiries;
   const href = (next: { status?: string; page?: number }) => {
     const search = new URLSearchParams({
@@ -93,7 +94,7 @@ export default async function InquiriesPage({
       ))}
       <p className="pager">
         {page > 1 ? <Link href={href({ status, page: page - 1 })}>{t.previous}</Link> : null}
-        {page * data.pageSize < data.total ? (
+        {page * PAGE_SIZE < data.total ? (
           <Link href={href({ status, page: page + 1 })}>{t.next}</Link>
         ) : null}
       </p>

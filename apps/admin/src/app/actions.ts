@@ -2,104 +2,116 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 
-import { api, SESSION_COOKIE } from "@/lib/api";
 import { strings } from "@/lib/strings";
 import type { FormState } from "@/lib/types";
+import type { PanelError, Result } from "@/server/panel";
+import { LOGIN_PATH, SESSION_COOKIE, sessionToken, visitorIp } from "@/server/session";
+import { runtime } from "@/server/runtime";
 
 /*
- * Every action is a public endpoint. Authorisation is enforced by the API, which receives the
- * caller's session with each request; Next.js rejects cross-origin action calls.
+ * Every action is a public endpoint: `AdminPanel` checks the caller's session and input on
+ * each call. Next.js rejects cross-origin action calls.
  */
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
-const id = (form: FormData) => encodeURIComponent(field(form, "id"));
 
-async function mutate(
-  method: string,
-  path: string,
-  body: unknown,
-  messages: Record<string, string> = {},
-): Promise<FormState> {
-  const response = await api(method, path, body).catch(() => null);
-  if (response?.status === 401) redirect("/login");
-  if (response?.ok) return { done: strings.saved };
-  const error = ((await response?.json().catch(() => null)) as { error?: string } | null)?.error;
-  return { error: messages[error ?? ""] ?? strings.failed };
+/** A failure such as a database restart is shown in the form, keeping what was typed. */
+async function guarded(work: () => Promise<FormState>): Promise<FormState> {
+  try {
+    return await work();
+  } catch (error) {
+    unstable_rethrow(error); // redirects are thrown too
+    console.error("Admin action failed:", error instanceof Error ? error.message : error);
+    return { error: strings.failed };
+  }
+}
+
+/** Turns a panel result into what the form shows. */
+function outcome(result: Result, messages: Partial<Record<PanelError, string>> = {}): FormState {
+  if (result.ok) return { done: strings.saved };
+  if (result.error === "unauthorized") redirect(LOGIN_PATH);
+  return { error: messages[result.error] ?? strings.failed };
 }
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
-  const response = await api("POST", "/auth/login", {
-    email: field(form, "email"),
-    password: field(form, "password"),
-  }).catch(() => null);
-  if (response?.status === 429) return { error: strings.login.rateLimited };
-  if (response?.status === 401 || response?.status === 400) {
-    return { error: strings.login.badCredentials };
-  }
-  if (!response?.ok) return { error: strings.failed };
-
-  const session = (await response.json()) as {
-    token: string;
-    expiresAt: string;
-    user: { role: string };
-  };
-  if (session.user.role !== "admin") return { error: strings.login.badCredentials };
-  (await cookies()).set(SESSION_COOKIE, session.token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    expires: new Date(session.expiresAt),
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.login(
+      { email: field(form, "email"), password: field(form, "password") },
+      await visitorIp(),
+    );
+    if (!result.ok) {
+      if (result.error === "rate_limited") return { error: strings.login.rateLimited };
+      if (result.error === "busy") return { error: strings.failed };
+      return { error: strings.login.badCredentials };
+    }
+    (await cookies()).set(SESSION_COOKIE, result.token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      expires: result.expiresAt,
+    });
+    redirect("/");
   });
-  redirect("/");
 }
 
 export async function logout(): Promise<void> {
-  await api("POST", "/auth/logout").catch(() => null);
+  const token = await sessionToken();
+  // The cookie is removed even if the database cannot be reached.
+  await runtime()
+    .then(({ panel }) => panel.logout(token))
+    .catch((error: unknown) => console.error("Sign-out failed:", error));
   (await cookies()).delete(SESSION_COOKIE);
-  redirect("/login");
+  redirect(LOGIN_PATH);
 }
 
 export async function updateInquiry(_: FormState, form: FormData): Promise<FormState> {
-  const result = await mutate("PATCH", `/admin/inquiries/${id(form)}`, {
-    status: field(form, "status"),
-    owner: field(form, "owner"),
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.updateInquiry(await sessionToken(), field(form, "id"), {
+      status: field(form, "status"),
+      owner: field(form, "owner"),
+    });
+    revalidatePath("/");
+    return outcome(result);
   });
-  revalidatePath("/");
-  return result;
 }
 
 export async function createUser(_: FormState, form: FormData): Promise<FormState> {
-  const result = await mutate(
-    "POST",
-    "/admin/users",
-    {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.createUser(await sessionToken(), {
       email: field(form, "email"),
       name: field(form, "name"),
       password: field(form, "password"),
-    },
-    { email_taken: strings.users.emailTaken },
-  );
-  revalidatePath("/users");
-  return result;
+    });
+    revalidatePath("/users");
+    return outcome(result, { email_taken: strings.users.emailTaken });
+  });
 }
 
 export async function updateUser(_: FormState, form: FormData): Promise<FormState> {
-  const change = form.has("disabled")
-    ? { disabled: field(form, "disabled") === "true" }
-    : { password: field(form, "password") };
-  const result = await mutate("PATCH", `/admin/users/${id(form)}`, change);
-  revalidatePath("/users");
-  return result;
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const change = form.has("disabled")
+      ? { disabled: field(form, "disabled") === "true" }
+      : { password: field(form, "password") };
+    const result = await panel.updateUser(await sessionToken(), field(form, "id"), change);
+    revalidatePath("/users");
+    return outcome(result);
+  });
 }
 
 export async function changePassword(_: FormState, form: FormData): Promise<FormState> {
-  return mutate(
-    "POST",
-    "/auth/password",
-    { currentPassword: field(form, "current"), newPassword: field(form, "next") },
-    { bad_credentials: strings.account.wrongCurrent },
-  );
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.changePassword(await sessionToken(), {
+      currentPassword: field(form, "current"),
+      newPassword: field(form, "next"),
+    });
+    return outcome(result, { bad_credentials: strings.account.wrongCurrent });
+  });
 }
