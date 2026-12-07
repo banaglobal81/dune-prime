@@ -17,8 +17,14 @@ A push to `main` deploys production. Accounts and CLI use: [CLAUDE.md](../CLAUDE
 Both also watch `/packages/**`, `/package.json` and `/package-lock.json`. The third service is the
 `Postgres` database, reachable by the apps over the private network.
 
-Domains: `dunepr.com` on `website` (DNS on Cloudflare, proxied). `admin` uses its Railway domain,
-shown in the dashboard.
+Domains: `dunepr.com` on `website`, `admin.dunepr.com` on `admin` (target port 8080). DNS is on
+Cloudflare with SSL mode Full:
+
+- Each of the two has a proxied `CNAME` and a `_railway-verify` `TXT` record, with the values
+  Railway shows for that domain.
+- `www` is a proxied `CNAME` to `dunepr.com`; a redirect rule sends it there with a 301.
+- Mail is Hostinger email: two `MX`, SPF and DMARC `TXT` and three DKIM `CNAME` records (DNS only),
+  with the values hPanel shows under the domain's email settings.
 
 ## 2. Variables
 

@@ -14,13 +14,12 @@ Owner: pm. Open items as of 7 December 2026. "Owner" means the project owner mus
 
 ## Operations
 
-| Item                                                                                                         | Who           |
-| ------------------------------------------------------------------------------------------------------------ | ------------- |
-| Send one real inquiry and confirm it is stored, shown in the panel and confirmed by email                    | Owner         |
-| `www.dunepr.com` has no DNS record: add it with a redirect to `dunepr.com`                                   | Owner, devops |
-| Deletion of inquiries 24 months after the last contact (promised in the privacy policy): nothing does it yet | backend       |
-| Decide whether old inquiries in the former Google Sheet are imported                                         | Owner         |
-| Decide whether the GitHub repository stays public                                                            | Owner         |
+| Item                                                                                                         | Who     |
+| ------------------------------------------------------------------------------------------------------------ | ------- |
+| Send one real inquiry and confirm it is stored, shown in the panel and confirmed by email                    | Owner   |
+| Deletion of inquiries 24 months after the last contact (promised in the privacy policy): nothing does it yet | backend |
+| Decide whether old inquiries in the former Google Sheet are imported                                         | Owner   |
+| Decide whether the GitHub repository stays public                                                            | Owner   |
 
 ## Not started
 
