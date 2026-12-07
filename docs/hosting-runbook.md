@@ -75,3 +75,14 @@ Migrations are not reversed.
 - **No admin can sign in:** remove the admin rows from `users` (a production write, owner's
   approval), set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on `admin`, and redeploy it.
 - **Database restore:** use the backups of the `Postgres` service in the Railway dashboard.
+
+## 7. Deleting a visitor account
+
+For a deletion request (privacy policy), confirm it comes from the account's own address, then run
+in the `Postgres` service, with the address in lower case:
+
+```sql
+DELETE FROM users WHERE email = 'visitor@example.com' AND role = 'member';
+```
+
+Their sessions are deleted with it.

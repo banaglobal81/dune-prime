@@ -13,8 +13,14 @@ export const ROUTES = {
   story: "/story/",
   portfolio: "/portfolio/",
   privacy: "/privacy/",
+  login: "/login/",
+  signup: "/signup/",
+  account: "/account/",
 } as const;
 export type RouteKey = keyof typeof ROUTES;
+
+/** Pages kept out of search results and the sitemap. */
+export const UNLISTED_ROUTES: readonly RouteKey[] = ["login", "signup", "account"];
 
 /** Builds a language-aware path, e.g. ("ko", "story") → "/ko/story/", ("en", "home", "contact") → "/#contact". */
 export function localizedPath(locale: LanguageCode, route: RouteKey, hash?: string): string {

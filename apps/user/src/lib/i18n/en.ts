@@ -32,6 +32,18 @@ export const en = {
       description:
         "How Dune Prime Holiday Homes collects, uses and protects the personal data you share through this website.",
     },
+    login: {
+      title: "Log in",
+      description: "Log in to your Dune Prime account.",
+    },
+    signup: {
+      title: "Sign up",
+      description: "Create a Dune Prime account.",
+    },
+    account: {
+      title: "My account",
+      description: "Your Dune Prime account.",
+    },
     notFound: {
       title: "Page not found",
       body: "The page you are looking for does not exist or has moved.",
@@ -40,6 +52,8 @@ export const en = {
   },
 
   nav: {
+    login: "Log in",
+    account: "My account",
     home: "Home",
     story: "Story",
     about: "About",
@@ -314,6 +328,50 @@ export const en = {
     thanks: { title: "Thank you.", body: "We have your message and will reply soon." },
   },
 
+  auth: {
+    login: {
+      title: "Log in.",
+      lead: "Use the email address and password of your account.",
+      submit: "Log in",
+      submitting: "Logging in…",
+      noAccount: "No account yet?",
+      signupLink: "Sign up",
+    },
+    signup: {
+      title: "Create an account.",
+      lead: "Your email address is your login ID.",
+      submit: "Sign up",
+      submitting: "Creating your account…",
+      consent: "I agree that Dune Prime may store these details to run my account.",
+      haveAccount: "Already have an account?",
+      loginLink: "Log in",
+    },
+    account: {
+      title: "My account.",
+      loading: "Loading…",
+      logout: "Log out",
+    },
+    fields: {
+      name: "Name",
+      email: "Email",
+      password: "Password",
+      passwordHint: "At least 10 characters.",
+    },
+    privacyLink: "How we use your data",
+    errors: {
+      name: "Please enter your name.",
+      email: "Please enter a valid email address.",
+      password: "Please enter a password of at least 10 characters.",
+      consent: "Please confirm we may store your details.",
+      credentials: "The email address or password is not correct.",
+      emailTaken:
+        "This email address cannot be used to sign up. If you already have an account, log in.",
+      spam: "The security check failed. Please try again.",
+      rateLimited: "Too many attempts. Please try again later.",
+      failed: "Something went wrong. Please try again.",
+    },
+  },
+
   story: {
     hero: {
       title: "Wake up above the city.",
@@ -409,7 +467,7 @@ export const en = {
 
   privacy: {
     title: "Privacy policy.",
-    updated: "Last updated: 7 December 2026",
+    updated: "Last updated: 8 December 2026",
     lead: "This policy explains what personal data Dune Prime Holiday Homes collects through this website, why, and the choices you have.",
     sections: [
       {
@@ -428,7 +486,8 @@ export const en = {
           "the time you agreed to be contacted, the page you sent it from, and how you reached the site (for example a link or campaign tag).",
         ],
         after: [
-          "To keep the form free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
+          "To keep our forms free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
+          "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up and log-in attempts.",
         ],
       },
       {
@@ -438,16 +497,17 @@ export const en = {
           "to reply to your inquiry and continue the conversation you started, usually by email, phone or WhatsApp;",
           "to send you an automatic confirmation that we received your message;",
           "to keep the website and the form secure;",
-          "with your consent, to understand how the site is used and improve it.",
+          "with your consent, to understand how the site is used and improve it;",
+          "to create and run your account, if you sign up.",
         ],
         after: [
-          "We rely on the consent you give in the form and in the cookie banner, on our legitimate interest in keeping the site secure, and on legal obligations where they apply. We do not sell your data or use it for advertising.",
+          "We rely on the consent you give in the inquiry and sign-up forms and in the cookie banner, on our legitimate interest in keeping the site secure, and on legal obligations where they apply. We do not sell your data or use it for advertising.",
         ],
       },
       {
         heading: "Who we share it with",
         body: [
-          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept), Hostinger (our email), Railway (the server that receives the form and the database that stores inquiries) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it.",
+          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept), Hostinger (our email), Railway (the server that receives the forms and the database that stores inquiries and accounts) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it.",
           "Some of these providers process data outside the United Arab Emirates, for example in the United States or the European Union. We use providers that apply recognised safeguards to such transfers.",
         ],
       },
@@ -455,12 +515,14 @@ export const en = {
         heading: "How long we keep it",
         body: [
           "We keep inquiries while we are in contact with you and for up to 24 months after our last contact, then delete them, unless a longer period is required by law or you become a partner, in which case our agreement applies.",
+          "We keep an account until you ask us to delete it; write to hello@dunepr.com.",
         ],
       },
       {
         heading: "Cookies",
         body: [
-          "We do not use advertising cookies. Analytics cookies (Google Analytics) are only set after you select Accept in the cookie banner; if you decline, none are set. Cloudflare may set a strictly necessary security cookie to protect the form. If you choose a language from the menu, a cookie remembers that choice for one year. You can change your choice at any time with “Cookie settings” at the bottom of every page.",
+          "We do not use advertising cookies. Analytics cookies (Google Analytics) are only set after you select Accept in the cookie banner; if you decline, none are set. Cloudflare may set a strictly necessary security cookie to protect our forms. If you choose a language from the menu, a cookie remembers that choice for one year. You can change your choice at any time with “Cookie settings” at the bottom of every page.",
+          "If you log in, two strictly necessary cookies keep you signed in for up to 12 hours.",
         ],
       },
       {
@@ -472,7 +534,7 @@ export const en = {
       {
         heading: "Security",
         body: [
-          "The site is served over an encrypted connection (HTTPS), access to inquiries is limited to our team, and the form is protected against automated abuse. No method of transmission is completely secure, but we take reasonable care to protect your data.",
+          "The site is served over an encrypted connection (HTTPS), access to inquiries and accounts is limited to our team, and the forms are protected against automated abuse. No method of transmission is completely secure, but we take reasonable care to protect your data.",
         ],
       },
       {

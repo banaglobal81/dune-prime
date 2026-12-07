@@ -25,6 +25,15 @@ is public: record no secrets, internal addresses, account names of the panel, or
 
 (Paths without an app prefix are under `packages/core/src/`.)
 
+## Visitor accounts
+
+| Control                                                   | Where                          |
+| --------------------------------------------------------- | ------------------------------ |
+| Only `member` accounts sign in; sign-up cannot set a role | `apps/user/src/server/auth.ts` |
+| Sign-up and log-in attempts limited; Turnstile on sign-up | `apps/user/src/server/auth.ts` |
+| Exact JSON content type on every POST, 8 KB limit         | `apps/user/src/server/auth.ts` |
+| Session cookie is HTTP-only, secure, same-site, host-only | `apps/user/src/server/auth.ts` |
+
 ## Inquiry route
 
 | Control                                                    | Where                               |

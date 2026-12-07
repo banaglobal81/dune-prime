@@ -4,7 +4,7 @@ Next.js app, deployed on Railway, rebuilt from the v4.4 design reference
 (`20261116_Dune Prime 웹사이트_v4.4`) following the Developer Handoff v4.4.
 
 - English at `/`, Korean at `/ko/`, Thai at `/th/`, Chinese at `/zh/`, Japanese at `/ja/` (linked with hreflang)
-- Pages: Home, Story, Portfolio (switched off)
+- Pages: Home, Story, Privacy, Portfolio (switched off), and Log in, Sign up, My account
 - Every public page is pre-rendered to HTML at build time, so all copy is readable by search engines
 - The same server receives the inquiry form; the team panel is [`apps/admin`](../admin/README.md)
 
@@ -61,6 +61,11 @@ With Turnstile on, the payload also carries `turnstileToken`. Any 2xx response c
 success; anything else shows an error to the visitor. While Turnstile is off, a hidden
 honeypot field drops simple bots before sending; with Turnstile on it is left out, because
 browser autofill can fill a hidden field and the inquiry would be dropped unnoticed.
+
+## Visitor accounts
+
+Header link → `/signup/` and `/login/`, handled by `src/server/auth.ts`. See
+[system design](../../docs/system-design.md), section 4a.
 
 ## Switches and placeholders
 

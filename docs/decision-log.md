@@ -46,3 +46,8 @@ Railway keeps two app services and the database: `website`, `admin`, `Postgres`.
 New inquiries only need to appear in the admin panel; nothing is emailed to the team. This removes
 the team alert, the WhatsApp alert and the 24-hour reminder of the Developer Handoff v4.4. The
 confirmation email to the visitor remains.
+
+## D-011: Visitor accounts (2026-12-08, owner)
+
+The website has sign-up and log-in with email and password, linked from the header. This starts the
+visitor accounts of D-006. Google sign-in is still to come.

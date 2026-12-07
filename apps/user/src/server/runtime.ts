@@ -3,6 +3,7 @@ import "server-only";
 import { loadConfig } from "@dune-prime/core/config";
 import { buildContainer, integrationNames } from "@dune-prime/core/container";
 
+import { createAuthHandlers } from "./auth";
 import { createInquiryHandler } from "./inquiries";
 
 async function start() {
@@ -19,6 +20,12 @@ async function start() {
       inquiries: container.inquiries,
       rateLimit: config.rateLimit,
       logger: container.logger,
+    }),
+    accounts: createAuthHandlers({
+      auth: container.auth,
+      spamGuard: container.spamGuard,
+      logger: container.logger,
+      secureCookies: config.env === "production",
     }),
     integrations: integrationNames(container),
   };

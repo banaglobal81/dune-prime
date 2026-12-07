@@ -108,6 +108,13 @@
   }
 }
 
+/* Narrow screens: the account link is in the menu. */
+@media (max-width: 620px) {
+  .bar .account {
+    display: none;
+  }
+}
+
 @media (max-width: 860px) {
   .cta {
     padding: 10px 12px;

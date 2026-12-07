@@ -1,0 +1,65 @@
+.page {
+  min-height: 60vh;
+}
+
+.wrap {
+  max-width: 480px;
+  margin-inline: auto;
+}
+
+.title {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  font-size: clamp(36px, 5vw, 56px);
+}
+
+.lead {
+  margin-top: 14px;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.7;
+}
+
+.form {
+  display: grid;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.other {
+  margin-top: 24px;
+  font-size: 14.5px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.other a {
+  color: #fff;
+  text-underline-offset: 3px;
+}
+
+.details {
+  margin: 0 0 24px;
+}
+
+.details dt {
+  padding-top: 16px;
+  font-size: 12.5px;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.details dd {
+  margin: 0;
+  padding: 8px 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}

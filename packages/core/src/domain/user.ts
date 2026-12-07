@@ -3,8 +3,8 @@ import { z } from "zod";
 import { INQUIRY_STATUSES } from "./inquiry";
 
 /**
- * Accounts. The email address is the login id. `member` is reserved for site visitors who
- * register later; only `admin` can use the team panel today.
+ * Accounts. The email address is the login id. `member` is a site visitor who registered on the
+ * website; only `admin` can use the team panel.
  */
 export const ROLES = ["admin", "member"] as const;
 export type Role = (typeof ROLES)[number];
@@ -41,6 +41,11 @@ export const createUserSchema = z.object({
   email,
   name: z.string().trim().min(1).max(120),
   password: newPassword,
+});
+/** Sign-up on the website. Consent is required; its time is the account's `createdAt`. */
+export const signupSchema = createUserSchema.extend({
+  consent: z.literal(true),
+  turnstileToken: z.string().max(4000).optional(),
 });
 export const updateUserSchema = z.object({
   disabled: z.boolean().optional(),

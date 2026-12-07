@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useId, useRef, useState } from "react";
 
 import { useDismiss } from "@/hooks/useDismiss";
+import { AccountLink, type AccountLinks } from "./AccountLink";
 import type { NavItem } from "./SiteHeader";
 import styles from "./MobileMenu.module.css";
 
@@ -11,13 +12,14 @@ interface MobileMenuProps {
   label: string;
   items: ReadonlyArray<NavItem>;
   cta: NavItem;
+  account: AccountLinks;
 }
 
 /**
  * Menu button and drop-down panel for narrow screens (disclosure pattern).
  * The links stay in the static HTML while closed.
  */
-export function MobileMenu({ label, items, cta }: MobileMenuProps) {
+export function MobileMenu({ label, items, cta, account }: MobileMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -56,6 +58,9 @@ export function MobileMenu({ label, items, cta }: MobileMenuProps) {
               </Link>
             </li>
           ))}
+          <li>
+            <AccountLink links={account} className={styles.link} onClick={close} />
+          </li>
         </ul>
         <Link href={cta.href} className={styles.cta} onClick={close}>
           {cta.label}

@@ -1,11 +1,11 @@
 # System design
 
-Status: describes the code as of 7 December 2026. Owner: backend.
+Status: describes the code as of 8 December 2026. Owner: backend.
 
 ## 1. What the system does
 
-The public website of Dune Prime Holiday Homes (Dubai) in five languages, an inquiry form, and a
-team panel where inquiries are handled.
+The public website of Dune Prime Holiday Homes (Dubai) in five languages, an inquiry form, visitor
+accounts, and a team panel where inquiries are handled.
 
 ## 2. Parts
 
@@ -20,7 +20,7 @@ website ──▶ Cloudflare Turnstile (spam check)
 
 | Part            | Technology                | Responsibility                                     |
 | --------------- | ------------------------- | -------------------------------------------------- |
-| `apps/user`     | Next.js 16, React 19      | Pre-rendered public pages, `POST /api/inquiries/`  |
+| `apps/user`     | Next.js 16, React 19      | Pre-rendered pages, inquiry and account routes     |
 | `apps/admin`    | Next.js 16, server render | Sign-in, inquiries, teammates                      |
 | `packages/core` | TypeScript source package | Domain, database, sign-in, email, abuse protection |
 | PostgreSQL      | Railway database          | Inquiries, accounts, sessions                      |
@@ -38,6 +38,8 @@ refuses to run without a database.
   typed against English.
 - The language menu stores `duneprime_locale`; on English URLs only, a script sends a visitor to
   their language.
+- `/login/`, `/signup/` and `/account/` are pre-rendered too, and not indexed. Their forms call
+  `/api/auth/` (section 4a).
 - Photos are converted to WebP before the build and loaded through a custom image loader.
 - Details: [apps/user/README.md](../apps/user/README.md).
 
@@ -57,6 +59,20 @@ not refresh by itself.
 Inquirer types: `investor`, `owner`, `broker`, `financial_partner`, `other`.
 Status pipeline: `New → Contacted → Meeting → NDA → Materials → Agreement`.
 
+## 4a. Visitor accounts
+
+| Route                    | Does                                                   |
+| ------------------------ | ------------------------------------------------------ |
+| `POST /api/auth/signup/` | Creates a `member` account and signs in                |
+| `POST /api/auth/login/`  | Signs in a `member`; team accounts are refused         |
+| `POST /api/auth/logout/` | Ends the session                                       |
+| `GET /api/auth/session/` | Name and email of the signed-in visitor, otherwise 401 |
+
+The session lasts 12 hours in an HTTP-only cookie. A second, readable cookie only switches the
+header link between "Log in" and "My account". Sign-up checks Turnstile when configured. There is
+no email verification, password reset or self-service deletion, and the panel does not list
+members. A teammate cannot be added with an email that already has a visitor account.
+
 ## 5. Team panel
 
 | Screen     | Does                                                                          |
@@ -69,8 +85,8 @@ Status pipeline: `New → Contacted → Meeting → NDA → Materials → Agreem
 Every operation goes through `apps/admin/src/server/panel.ts`, which checks the session and the
 input itself. The panel's text is Korean.
 
-Accounts have a role, `admin` or `member`. Only `admin` can use the panel; `member` is reserved for
-site visitors who will register later (not built).
+Accounts have a role, `admin` or `member`. Only `admin` can use the panel; `member` is a visitor who
+signed up on the website.
 
 ## 6. Data model
 

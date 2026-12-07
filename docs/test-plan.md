@@ -11,6 +11,7 @@ Owner: qa.
 | `packages/core/tests/security.test.ts`       | Visitor address from proxy headers                                    |
 | `packages/core/tests/postgres.test.ts`       | Migrations, inquiries, accounts, sessions (needs `TEST_DATABASE_URL`) |
 | `apps/user/tests/inquiries.test.ts`          | Inquiry route responses and limits                                    |
+| `apps/user/tests/auth.test.ts`               | Visitor sign-up, log-in, sessions, refusals and limits                |
 | `apps/user/tests/i18n.test.ts`               | Language catalogs and automatic language choice                       |
 | `apps/admin/tests/panel.test.ts`             | Sign-in, limits, sessions, permissions, inquiries, teammates          |
 
@@ -22,6 +23,7 @@ Tests use fakes: no real mail and no production database.
 | ------------ | --------------------------------------------------------------------------------------- |
 | Pages        | All five languages, a narrow screen, keyboard use                                       |
 | Inquiry form | Send on a local production build with a database; it appears in the panel               |
+| Accounts     | Sign up, log out, log in, then Back: no earlier details or stuck form                   |
 | Panel        | Sign in, change status and owner, add and disable a teammate, change password, sign out |
 | Copy         | Same meaning in every language; no promised returns; no figure without a source         |
 

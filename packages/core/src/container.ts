@@ -4,6 +4,7 @@ import { AllowAllGuard, TurnstileGuard } from "./adapters/turnstile";
 import type { AppConfig } from "./config";
 import { createStorage } from "./storage";
 import type { InquiryRepository, Logger, Mailer, SpamGuard } from "./ports";
+import type { AuthService } from "./services/AuthService";
 import { InquiryService } from "./services/InquiryService";
 
 export interface Container {
@@ -13,13 +14,14 @@ export interface Container {
   mailer: Mailer;
   spamGuard: SpamGuard;
   inquiries: InquiryService;
+  auth: AuthService;
 }
 
 /** Wires adapters from configuration: real integrations when configured, logging otherwise. */
 export function buildContainer(config: AppConfig): Container {
   const logger = new ConsoleLogger(config.env === "production");
 
-  const { repository } = createStorage(config, logger);
+  const { repository, auth } = createStorage(config, logger);
 
   const mailer: Mailer = config.mail.resendApiKey
     ? new ResendMailer(config.mail.resendApiKey, config.mail.from)
@@ -48,7 +50,7 @@ export function buildContainer(config: AppConfig): Container {
     if (missing.length) logger.warn("Running without some integrations", { missing });
   }
 
-  return { config, logger, repository, mailer, spamGuard, inquiries };
+  return { config, logger, repository, mailer, spamGuard, inquiries, auth };
 }
 
 export function integrationNames(c: Container): Record<string, string> {

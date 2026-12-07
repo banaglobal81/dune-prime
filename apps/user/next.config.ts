@@ -8,7 +8,7 @@ const siteHeaders = [
 
 /**
  * A Node.js server (`next start`). The public pages are still pre-rendered at build time, so
- * copy is in the HTML (SEO); only the inquiry route runs per request.
+ * copy is in the HTML (SEO); only the inquiry and account routes (and /health) run per request.
  * Images are pre-optimised to WebP by `scripts/optimize-images.mjs`; the custom loader maps
  * each requested width to its generated file.
  */

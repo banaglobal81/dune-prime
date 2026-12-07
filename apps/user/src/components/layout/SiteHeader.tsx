@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { localizedPath, type RouteKey } from "@/lib/i18n/routes";
 import { type LanguageCode } from "@/lib/languages";
 import type { Catalog } from "@/lib/i18n/server";
+import { AccountLink, type AccountLinks } from "./AccountLink";
 import { HeaderFrame } from "./HeaderFrame";
 import { LanguageMenu } from "./LanguageMenu";
 import { MobileMenu } from "./MobileMenu";
@@ -35,6 +36,10 @@ function navItems(locale: LanguageCode, route: RouteKey, dict: Catalog): NavItem
 export function SiteHeader({ locale, route, dict }: SiteHeaderProps) {
   const items = navItems(locale, route, dict);
   const cta: NavItem = { href: localizedPath(locale, "home", "contact"), label: dict.nav.inquiry };
+  const account: AccountLinks = {
+    login: { href: localizedPath(locale, "login"), label: dict.nav.login },
+    account: { href: localizedPath(locale, "account"), label: dict.nav.account },
+  };
 
   return (
     <HeaderFrame className={styles.header}>
@@ -80,10 +85,11 @@ export function SiteHeader({ locale, route, dict }: SiteHeaderProps) {
             label={dict.nav.language}
             soonLabel={dict.nav.languageSoon}
           />
+          <AccountLink links={account} className={`${styles.navLink} ${styles.account}`} />
           <ButtonLink href={cta.href} className={styles.cta}>
             {cta.label}
           </ButtonLink>
-          <MobileMenu label={dict.nav.menu} items={items} cta={cta} />
+          <MobileMenu label={dict.nav.menu} items={items} cta={cta} account={account} />
         </div>
       </div>
     </HeaderFrame>

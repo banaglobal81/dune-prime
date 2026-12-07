@@ -6,6 +6,8 @@ import { clientIp } from "@dune-prime/core/security/client-ip";
 import { RateLimiter } from "@dune-prime/core/security/rateLimit";
 import type { InquiryService } from "@dune-prime/core/services/InquiryService";
 
+import { isJson, readLimited, reply } from "./http";
+
 const MAX_BODY_BYTES = 32 * 1024;
 
 interface Deps {
@@ -31,11 +33,7 @@ export function createInquiryHandler({ inquiries, rateLimit, logger }: Deps) {
       if (retryAfter > 0) {
         return reply(429, { error: "rate_limited" }, { "Retry-After": String(retryAfter) });
       }
-      // Exactly this type: a look-alike such as "text/plain; x=application/json" skips preflight.
-      const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
-      if (type !== "application/json") {
-        return reply(415, { error: "unsupported_media_type" });
-      }
+      if (!isJson(request)) return reply(415, { error: "unsupported_media_type" });
 
       const text = await readLimited(request, MAX_BODY_BYTES);
       if (text === null) return reply(413, { error: "too_large" });
@@ -65,31 +63,6 @@ export function createInquiryHandler({ inquiries, rateLimit, logger }: Deps) {
       return reply(500, { error: "server_error" });
     }
   };
-}
-
-function reply(status: number, body: object, headers: Record<string, string> = {}): Response {
-  return Response.json(
-    { ok: status < 400, ...body },
-    { status, headers: { "Cache-Control": "no-store", ...headers } },
-  );
-}
-
-/** The body as text, or null as soon as it grows past `max` bytes. */
-async function readLimited(request: Request, max: number): Promise<string | null> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  while (reader) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }
 
 function invalidFields(error: z.ZodError): string[] {

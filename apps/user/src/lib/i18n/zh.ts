@@ -25,6 +25,18 @@ export const zh: Catalog = {
       title: "隐私政策",
       description: "Dune Prime Holiday Homes 如何收集、使用和保护您通过本网站提供的个人数据。",
     },
+    login: {
+      title: "登录",
+      description: "登录您的 Dune Prime 账户。",
+    },
+    signup: {
+      title: "注册",
+      description: "创建 Dune Prime 账户。",
+    },
+    account: {
+      title: "我的账户",
+      description: "您的 Dune Prime 账户。",
+    },
     notFound: {
       title: "页面未找到",
       body: "您访问的页面不存在或已移动。",
@@ -33,6 +45,8 @@ export const zh: Catalog = {
   },
 
   nav: {
+    login: "登录",
+    account: "我的账户",
     home: "首页",
     story: "品牌故事",
     about: "关于我们",
@@ -307,6 +321,49 @@ export const zh: Catalog = {
     thanks: { title: "谢谢！", body: "我们已收到您的留言，会尽快回复。" },
   },
 
+  auth: {
+    login: {
+      title: "登录。",
+      lead: "请输入您账户的邮箱地址和密码。",
+      submit: "登录",
+      submitting: "正在登录…",
+      noAccount: "还没有账户？",
+      signupLink: "注册",
+    },
+    signup: {
+      title: "创建账户。",
+      lead: "您的邮箱地址即登录账号。",
+      submit: "注册",
+      submitting: "正在创建账户…",
+      consent: "我同意 Dune Prime 为运营我的账户而保存这些信息。",
+      haveAccount: "已有账户？",
+      loginLink: "登录",
+    },
+    account: {
+      title: "我的账户。",
+      loading: "加载中…",
+      logout: "退出登录",
+    },
+    fields: {
+      name: "姓名",
+      email: "邮箱",
+      password: "密码",
+      passwordHint: "至少 10 个字符。",
+    },
+    privacyLink: "我们如何使用您的数据",
+    errors: {
+      name: "请输入您的姓名。",
+      email: "请输入有效的邮箱地址。",
+      password: "密码至少需要 10 个字符。",
+      consent: "请确认我们可以保存您的信息。",
+      credentials: "邮箱地址或密码不正确。",
+      emailTaken: "无法使用该邮箱地址注册。如果您已有账户，请直接登录。",
+      spam: "安全验证未通过，请重试。",
+      rateLimited: "尝试次数过多，请稍后再试。",
+      failed: "出了点问题，请重试。",
+    },
+  },
+
   story: {
     hero: {
       title: "在城市之上醒来",
@@ -402,7 +459,7 @@ export const zh: Catalog = {
 
   privacy: {
     title: "隐私政策",
-    updated: "最后更新日期：2026 年 12 月 7 日",
+    updated: "最后更新日期：2026 年 12 月 8 日",
     lead: "本政策说明 Dune Prime Holiday Homes 通过本网站收集哪些个人数据、为何收集，以及您拥有哪些选择。",
     sections: [
       {
@@ -421,7 +478,8 @@ export const zh: Catalog = {
           "您同意我们与您联系的时间、您发送咨询时所在的页面，以及您访问本网站的途径（例如链接或营销活动标记）。",
         ],
         after: [
-          "为防止表单收到垃圾信息，Cloudflare Turnstile 会检查每次访问是否存在自动化行为，我们的服务器也会短暂记录 IP 地址，以限制重复提交。如果您接受分析类 Cookie，Google Analytics 还会记录您使用本网站的方式（见下文“Cookie”部分）。",
+          "为防止各类表单收到垃圾信息，Cloudflare Turnstile 会检查每次访问是否存在自动化行为，我们的服务器也会短暂记录 IP 地址，以限制重复提交。如果您接受分析类 Cookie，Google Analytics 还会记录您使用本网站的方式（见下文“Cookie”部分）。",
+          "如果您创建账户，我们还会收到您的姓名、电子邮箱地址、密码（仅以不可逆的哈希形式存储），以及您同意并注册的时间。我们的服务器会短暂记录 IP 地址，以限制重复的注册和登录尝试。",
         ],
       },
       {
@@ -431,16 +489,17 @@ export const zh: Catalog = {
           "回复您的咨询，并继续您发起的沟通，通常通过电子邮件、电话或 WhatsApp；",
           "向您发送自动确认信息，告知我们已收到您的留言；",
           "保障网站和表单的安全；",
-          "在征得您同意的情况下，了解网站的使用情况并加以改进。",
+          "在征得您同意的情况下，了解网站的使用情况并加以改进；",
+          "如您注册，用于创建和运营您的账户。",
         ],
         after: [
-          "我们处理数据的依据是：您在表单和 Cookie 横幅中给予的同意、我们保障网站安全的正当利益，以及适用情况下的法律义务。我们不会出售您的数据，也不会将其用于广告。",
+          "我们处理数据的依据是：您在咨询表单、注册表单和 Cookie 横幅中给予的同意、我们保障网站安全的正当利益，以及适用情况下的法律义务。我们不会出售您的数据，也不会将其用于广告。",
         ],
       },
       {
         heading: "我们与谁共享信息",
         body: [
-          "仅与为我们提供服务、并按我们的指示处理数据的服务提供商共享：Google（如您接受，Google Analytics）、Hostinger（我们的电子邮件）、Railway（接收表单的服务器和存储咨询记录的数据库）和 Cloudflare（网站内容分发与垃圾信息防护）。我们也可能在保密义务下与专业顾问共享数据，或在法律要求时向主管机关提供数据。",
+          "仅与为我们提供服务、并按我们的指示处理数据的服务提供商共享：Google（如您接受，Google Analytics）、Hostinger（我们的电子邮件）、Railway（接收表单的服务器和存储咨询记录和账户信息的数据库）和 Cloudflare（网站内容分发与垃圾信息防护）。我们也可能在保密义务下与专业顾问共享数据，或在法律要求时向主管机关提供数据。",
           "其中部分服务提供商在阿拉伯联合酋长国境外处理数据，例如在美国或欧盟。我们选用对此类数据传输采取公认保障措施的服务提供商。",
         ],
       },
@@ -448,12 +507,14 @@ export const zh: Catalog = {
         heading: "信息保存期限",
         body: [
           "在与您保持联系期间以及最后一次联系后最长 24 个月内，我们会保存咨询记录，之后予以删除；但法律要求更长保存期限，或您成为合作伙伴（此时适用双方协议）的情况除外。",
+          "账户信息会一直保存，直到您要求删除；请发送邮件至 hello@dunepr.com。",
         ],
       },
       {
         heading: "Cookie",
         body: [
-          "我们不使用广告类 Cookie。分析类 Cookie（Google Analytics）仅在您于 Cookie 横幅中选择“接受”后才会设置；如您拒绝，则不会设置任何分析类 Cookie。Cloudflare 可能会设置一个绝对必要的安全 Cookie，以保护表单。如果您在菜单中选择了语言，会有一个 Cookie 将该选择记住一年。您可以随时通过每个页面底部的“Cookie 设置”更改您的选择。",
+          "我们不使用广告类 Cookie。分析类 Cookie（Google Analytics）仅在您于 Cookie 横幅中选择“接受”后才会设置；如您拒绝，则不会设置任何分析类 Cookie。Cloudflare 可能会设置一个绝对必要的安全 Cookie，以保护咨询和注册表单。如果您在菜单中选择了语言，会有一个 Cookie 将该选择记住一年。您可以随时通过每个页面底部的“Cookie 设置”更改您的选择。",
+          "如果您登录，两个绝对必要的 Cookie 会让您保持登录状态，最长 12 小时。",
         ],
       },
       {
@@ -465,7 +526,7 @@ export const zh: Catalog = {
       {
         heading: "安全",
         body: [
-          "本网站通过加密连接（HTTPS）提供访问，咨询记录仅限我们的团队查阅，表单设有防范自动化滥用的保护措施。任何传输方式都无法做到绝对安全，但我们会采取合理措施保护您的数据。",
+          "本网站通过加密连接（HTTPS）提供访问，咨询记录和账户信息仅限我们的团队查阅，表单设有防范自动化滥用的保护措施。任何传输方式都无法做到绝对安全，但我们会采取合理措施保护您的数据。",
         ],
       },
       {
