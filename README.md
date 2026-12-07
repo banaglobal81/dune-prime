@@ -21,18 +21,24 @@ npm run format
 
 ## Deployment (Railway)
 
-Railway project `dune-prime` has three services, all defined in
-[`.railway/railway.ts`](.railway/railway.ts) (Railway Infrastructure as Code):
+Railway project `dune-prime` has three services. They are configured in the Railway dashboard;
+the table records the settings in use.
 
-| Service    | What                                    | Source          |
-| ---------- | --------------------------------------- | --------------- |
-| `website`  | This static site, served by `npm start` | repository root |
-| `api`      | Inquiry API (`api/README.md`)           | `/api`          |
-| `reminder` | Hourly 24-hour follow-up job (cron)     | `/api`          |
+| Setting        | `website`        | `api`           | `reminder`            |
+| -------------- | ---------------- | --------------- | --------------------- |
+| What           | This static site | Inquiry API     | 24-hour follow-up job |
+| Root directory | repository root  | `/api`          | `/api`                |
+| Build command  | `npm run build`  | `npm run build` | `npm run build`       |
+| Start command  | `npm start`      | `npm start`     | `npm run remind`      |
+| Health check   | `/`              | `/health`       | none                  |
+| Restart policy | on failure       | on failure      | never                 |
+| Cron schedule  | none             | none            | `0 * * * *` (hourly)  |
+| Watch paths    | see below        | `/api/**`       | `/api/**`             |
 
-To change services, edit that file and run `railway config plan`, then `railway config apply`
-(the CLI must be linked: `railway link`). Railway reads it only on plan/apply, not on deploy.
-Pushing to `main` deploys the services whose files changed (watch paths).
+Website watch paths: `/src/**`, `/public/**`, `/assets/**`, `/scripts/**`, `/package.json`,
+`/package-lock.json`, `/next.config.ts`, `/tsconfig.json`.
+
+All three deploy from `main`; a push deploys the services whose watch paths changed.
 
 `npm start` serves the static `out/` folder with `serve`; `public/serve.json` configures
 trailing-slash URLs, the 404 page, caching and security headers.
@@ -40,7 +46,7 @@ trailing-slash URLs, the 404 page, caching and security headers.
 Website variables (baked into the HTML at build time, so redeploy after changing them):
 
 - `NEXT_PUBLIC_SITE_URL` = `https://dunepr.com` (canonical URLs, sitemap, share images)
-- `NEXT_PUBLIC_FORM_ENDPOINT` = the API's `/inquiries` URL (set automatically; empty = demo mode)
+- `NEXT_PUBLIC_FORM_ENDPOINT` = `https://${{api.RAILWAY_PUBLIC_DOMAIN}}/inquiries` (empty = demo mode)
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` = Cloudflare Turnstile site key (set in the dashboard; empty = no widget)
 
 API secrets (Google Sheet, Resend, team alerts, Turnstile secret) are set in the dashboard on the

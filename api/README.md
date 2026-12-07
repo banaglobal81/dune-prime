@@ -61,13 +61,13 @@ as a spreadsheet formula.
 
 ## Deploy on Railway
 
-The `api` and `reminder` services are defined in `../.railway/railway.ts` (both build from
-`/api`; the reminder runs `npm run remind` hourly and exits). The website's
-`NEXT_PUBLIC_FORM_ENDPOINT` points at this API's Railway domain automatically.
+The `api` and `reminder` services both build from `/api`; the reminder runs `npm run remind`
+hourly and exits. Their settings are listed in the root [README](../README.md#deployment-railway)
+and managed in the Railway dashboard, as is the website's `NEXT_PUBLIC_FORM_ENDPOINT`.
 
 Set the integration secrets from `.env.example` on the **api** service (dashboard → api →
-Variables). The reminder service references the api's values, so set them once. The config
-file declares them with `preserve()`, so `railway config apply` never overwrites them.
+Variables). The reminder service references the api's values (`${{api.NAME}}`), so set them once.
+Both services also set `NODE_ENV=production` and `MAIL_FROM`, and the api sets `ALLOWED_ORIGINS`.
 
 ## Notes
 
