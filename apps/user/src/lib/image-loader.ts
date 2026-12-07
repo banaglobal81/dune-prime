@@ -1,3 +1,5 @@
+import { cdnUrl } from "./cdn";
+
 /**
  * Custom next/image loader for the pre-optimised photos.
  *
@@ -8,5 +10,5 @@
 export default function imageLoader({ src, width }: { src: string; width: number }): string {
   if (!src.startsWith("/images/")) return src;
   const base = src.replace(/\.(jpe?g|png|webp)$/i, "");
-  return `${base}-${width}.webp`;
+  return cdnUrl(`${base}-${width}.webp`);
 }

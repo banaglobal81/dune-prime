@@ -70,3 +70,7 @@ email.
 ## D-014: Google sign-in (2026-12-08, owner)
 
 Built following vel-seed (its D-129).
+
+## D-015: Images on a CDN (2026-12-08, owner)
+
+Images are stored in the R2 bucket `dune-prime` and served from `cdn.dunepr.com`.

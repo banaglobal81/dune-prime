@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { cdnUrl } from "@/lib/cdn";
 import { siteConfig } from "@/config/site";
 import { localizedPath } from "@/lib/i18n/routes";
 import { type LanguageCode } from "@/lib/languages";
@@ -18,7 +19,7 @@ export function SiteFooter({ locale, dict }: { locale: LanguageCode; dict: Catal
         <div>
           <Link href={home()} className={styles.logo} aria-label={dict.nav.homeLink}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-full-ivory.svg" alt="" width={170} height={144} />
+            <img src={cdnUrl("/brand/logo-full-ivory.svg")} alt="" width={170} height={144} />
           </Link>
           <p className={styles.about}>{dict.footer.about}</p>
         </div>

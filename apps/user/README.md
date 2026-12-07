@@ -105,3 +105,8 @@ folder is needed. To add a language:
 responsive WebP files in `public/images/` and share images in `public/og/`. Both folders are
 generated and not committed. To add a photo: put the JPG in `assets/photos/` and register it
 in `src/content/photos.ts` with its pixel size.
+
+With `NEXT_PUBLIC_CDN_URL` set at build time, images are loaded from that origin (an R2 bucket)
+instead of the site. After adding or changing an image, run `npm run images:upload` before the
+change is deployed; the `R2_*` values it needs are listed in `.env.example`. Files are cached for
+30 days, so give a replaced photo a new name.

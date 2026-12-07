@@ -3,6 +3,7 @@ import "@/styles/globals.css";
 
 import type { Metadata } from "next";
 
+import { cdnUrl } from "@/lib/cdn";
 import { CATALOGS } from "@/lib/i18n/catalogs";
 import { en } from "@/lib/i18n/en";
 import { localizedPath } from "@/lib/i18n/routes";
@@ -22,7 +23,12 @@ export default function GlobalNotFound() {
       <body>
         <main className={styles.page}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-mark.svg" alt="Dune Prime Holiday Homes" width={54} height={48} />
+          <img
+            src={cdnUrl("/brand/logo-mark.svg")}
+            alt="Dune Prime Holiday Homes"
+            width={54}
+            height={48}
+          />
           <p className={styles.code}>404</p>
           <h1 className={styles.title}>{en.meta.notFound.title}</h1>
           <p className={styles.body}>{en.meta.notFound.body}</p>

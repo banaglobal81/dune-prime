@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { cdnUrl } from "@/lib/cdn";
 import { ButtonLink } from "@/components/ui/Button";
 import { localizedPath, type RouteKey } from "@/lib/i18n/routes";
 import { type LanguageCode } from "@/lib/languages";
@@ -51,11 +52,17 @@ export function SiteHeader({ locale, route, dict }: SiteHeaderProps) {
         >
           {/* Plain <img>: tiny vector files that need no optimisation. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={styles.mark} src="/brand/logo-mark.svg" alt="" width={43} height={38} />
+          <img
+            className={styles.mark}
+            src={cdnUrl("/brand/logo-mark.svg")}
+            alt=""
+            width={43}
+            height={38}
+          />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             className={styles.wordmark}
-            src="/brand/logo-wordmark.svg"
+            src={cdnUrl("/brand/logo-wordmark.svg")}
             alt=""
             width={131}
             height={29}

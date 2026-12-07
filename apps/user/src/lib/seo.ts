@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { cdnUrl } from "@/lib/cdn";
 import { siteConfig } from "@/config/site";
 import { localizedPath, UNLISTED_ROUTES, type RouteKey } from "@/lib/i18n/routes";
 import { DEFAULT_LANGUAGE, languageByCode, LANGUAGES, type LanguageCode } from "@/lib/languages";
@@ -13,6 +14,11 @@ const OG_IMAGE: Partial<Record<RouteKey, string>> = {
 /** Absolute URL for a site path. */
 export function absoluteUrl(path: string): string {
   return `${siteConfig.url}${path}`;
+}
+
+/** Absolute URL for an image, which may be on the CDN. */
+function absoluteImageUrl(path: string): string {
+  return new URL(cdnUrl(path), siteConfig.url).toString();
 }
 
 /** hreflang map for one route: every locale plus x-default (English). */
@@ -46,7 +52,7 @@ export function buildLayoutMetadata(locale: LanguageCode, dict: Catalog): Metada
 export function buildPageMetadata(locale: LanguageCode, route: RouteKey, dict: Catalog): Metadata {
   const page = dict.meta[route];
   const url = absoluteUrl(localizedPath(locale, route));
-  const image = OG_IMAGE[route] ?? OG_IMAGE.home!;
+  const image = cdnUrl(OG_IMAGE[route] ?? OG_IMAGE.home!);
   const isHome = route === "home";
 
   return {
@@ -87,8 +93,8 @@ export function organizationJsonLd(locale: LanguageCode, dict: Catalog) {
         name: siteConfig.legalName,
         alternateName: siteConfig.name,
         url: siteConfig.url,
-        logo: absoluteUrl("/brand/icon-512.png"),
-        image: absoluteUrl("/og/home.jpg"),
+        logo: absoluteImageUrl("/brand/icon-512.png"),
+        image: absoluteImageUrl("/og/home.jpg"),
         description: dict.meta.home.description,
         address: {
           "@type": "PostalAddress",
