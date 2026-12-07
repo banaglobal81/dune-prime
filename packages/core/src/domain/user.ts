@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { INQUIRY_STATUSES } from "./inquiry";
+import { INQUIRY_STATUSES, SUPPORTED_LOCALES } from "./inquiry";
 
 /**
  * Accounts. The email address is the login id. `member` is a site visitor who registered on the
@@ -17,6 +17,8 @@ export interface User {
   /** Absent for accounts that only sign in through an outside provider (Google, later). */
   passwordHash?: string;
   disabledAt?: string;
+  /** When a visitor proved they receive mail at `email`. */
+  emailVerifiedAt?: string;
   createdAt: string;
 }
 
@@ -28,6 +30,9 @@ export function toPublicUser({ passwordHash: _, ...user }: User): PublicUser {
 }
 
 export const PASSWORD_MIN_LENGTH = 10;
+
+/** What an emailed link is for. */
+export type TokenPurpose = "verify" | "reset";
 
 const email = z.string().trim().toLowerCase().pipe(z.email().max(200));
 const newPassword = z.string().min(PASSWORD_MIN_LENGTH).max(200);
@@ -42,10 +47,23 @@ export const createUserSchema = z.object({
   name: z.string().trim().min(1).max(120),
   password: newPassword,
 });
-/** Sign-up on the website. Consent is required; its time is the account's `createdAt`. */
+/* The website's forms. `locale` picks the language of the email that follows. */
+const locale = z.enum(SUPPORTED_LOCALES).default("en");
+const turnstileToken = z.string().max(4000).optional();
+const emailToken = z.string().min(1).max(200);
+
+/** Sign-up. Consent is required; its time is the account's `createdAt`. */
 export const signupSchema = createUserSchema.extend({
   consent: z.literal(true),
-  turnstileToken: z.string().max(4000).optional(),
+  locale,
+  turnstileToken,
+});
+export const memberLoginSchema = loginSchema.extend({ locale });
+export const forgotPasswordSchema = z.object({ email, locale, turnstileToken });
+export const resetPasswordSchema = z.object({ token: emailToken, password: newPassword });
+export const verifyEmailSchema = z.object({
+  token: emailToken,
+  password: z.string().min(1).max(200),
 });
 export const updateUserSchema = z.object({
   disabled: z.boolean().optional(),

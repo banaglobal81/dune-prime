@@ -64,7 +64,9 @@ browser autofill can fill a hidden field and the inquiry would be dropped unnoti
 
 ## Visitor accounts
 
-Header link → `/signup/` and `/login/`, handled by `src/server/auth.ts`. See
+Header link → `/signup/` and `/login/`, with email confirmation and password reset, handled by
+`src/server/auth.ts`. To follow emailed links locally, set `NEXT_PUBLIC_SITE_URL=http://localhost:3000`
+and an SMTP test server (without a mail provider, emails are only logged, without their text). See
 [system design](../../docs/system-design.md), section 4a.
 
 ## Switches and placeholders

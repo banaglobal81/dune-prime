@@ -38,7 +38,9 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
   beforeAll(async () => {
     admin = new pg.Client({ connectionString: url });
     await admin.connect();
-    await admin.query("DROP TABLE IF EXISTS sessions, users, inquiries, schema_migrations");
+    await admin.query(
+      "DROP TABLE IF EXISTS email_tokens, sessions, users, inquiries, schema_migrations",
+    );
     repository = new PostgresInquiryRepository(url!, silentLogger);
   });
 
@@ -51,7 +53,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     await Promise.all([repository.init(), repository.init()]);
     await repository.init();
     const { rows } = await admin.query("SELECT version FROM schema_migrations ORDER BY version");
-    expect(rows).toEqual([{ version: 1 }, { version: 2 }]);
+    expect(rows).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }]);
   });
 
   it("stores an inquiry and reads it back unchanged", async () => {
@@ -116,6 +118,34 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     const later = new Date("2030-01-01");
     expect(await users.createSession("stale", second!.id, later, before)).toBe(false);
     expect(await auth.login("boss@example.com", "first-password")).not.toBeNull();
+  });
+
+  it("confirms addresses and resets passwords with single-use links", async () => {
+    const auth = new AuthService(new PostgresUserRepository(repository.pool), silentLogger);
+    const input = { email: "visitor@example.com", name: "Visitor", password: "visitor-password" };
+    const first = await auth.register(input);
+    const second = await auth.register({ ...input, name: "Again" });
+    if (first?.kind !== "verify" || second?.kind !== "verify") throw new Error("not created");
+
+    expect(await auth.confirmEmail(first.token, input.password)).toBeNull();
+    // A confirmation does not apply once the password it checked has been replaced.
+    const users = new PostgresUserRepository(repository.pool);
+    expect(await users.confirmAddress(second.user.id, "an older hash", new Date())).toBe(false);
+    expect(await auth.confirmEmail(second.token, "wrong-password")).toBe("bad_password");
+    const session = await auth.confirmEmail(second.token, input.password);
+    expect(session).toMatchObject({ user: { name: "Again" } });
+    expect(await auth.confirmEmail(second.token, input.password)).toBeNull();
+    expect((await auth.register(input))?.kind).toBe("exists");
+    expect(await users.replaceUnconfirmed(second.user.id, "Intruder", "hash")).toBe(false);
+
+    const { token } = (await auth.requestPasswordReset(input.email))!;
+    const both = await Promise.all([
+      auth.resetPassword(token, "next-password-1"),
+      auth.resetPassword(token, "next-password-2"),
+    ]);
+    expect(both.filter(Boolean)).toHaveLength(1);
+    expect(await auth.authenticate((session as { token: string }).token)).toBeNull();
+    expect(await auth.loginMember(input.email, input.password)).toBeNull();
   });
 
   it("rejects a status outside the pipeline", async () => {

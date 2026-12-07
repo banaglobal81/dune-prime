@@ -36,6 +36,7 @@ production:
 | `website` | `DATABASE_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `MAIL_FROM`, `MAIL_REPLY_TO`, `RESEND_API_KEY`, `INQUIRY_OWNERS` |
 | `admin`   | `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                                                                                                    |
 
+- Account emails link to `NEXT_PUBLIC_SITE_URL`.
 - Email is sent through Resend, with a sending-only key; the domain's Resend DNS records are on
   Cloudflare. `SMTP_*` values, if still set, are used only when `RESEND_API_KEY` is removed.
 - `DATABASE_URL` is the reference `${{Postgres.DATABASE_URL}}`.

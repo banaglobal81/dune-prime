@@ -37,6 +37,18 @@ export const zh: Catalog = {
       title: "我的账户",
       description: "您的 Dune Prime 账户。",
     },
+    forgot: {
+      title: "忘记密码",
+      description: "获取用于设置新密码的链接。",
+    },
+    reset: {
+      title: "设置新密码",
+      description: "为您的 Dune Prime 账户设置新密码。",
+    },
+    verify: {
+      title: "验证邮箱",
+      description: "完成您的 Dune Prime 账户创建。",
+    },
     notFound: {
       title: "页面未找到",
       body: "您访问的页面不存在或已移动。",
@@ -329,6 +341,7 @@ export const zh: Catalog = {
       submitting: "正在登录…",
       noAccount: "还没有账户？",
       signupLink: "注册",
+      forgotLink: "忘记密码？",
     },
     signup: {
       title: "创建账户。",
@@ -338,6 +351,28 @@ export const zh: Catalog = {
       consent: "我同意 Dune Prime 为运营我的账户而保存这些信息。",
       haveAccount: "已有账户？",
       loginLink: "登录",
+      sent: "请查看您的邮箱，我们已发送后续步骤。邮件可能需要几分钟送达，也请查看垃圾邮件箱。",
+    },
+    forgot: {
+      title: "忘记密码。",
+      lead: "输入您的邮箱地址，我们会发送设置新密码的链接。",
+      submit: "发送链接",
+      submitting: "正在发送…",
+      sent: "如果该地址已有账户，链接正在发送中。也请查看垃圾邮件箱。",
+      back: "返回登录",
+    },
+    reset: {
+      title: "设置新密码。",
+      lead: "为您的账户设置新密码。",
+      submit: "保存并登录",
+      submitting: "正在保存…",
+      again: "重新获取链接",
+    },
+    verify: {
+      title: "验证邮箱。",
+      lead: "请输入您注册时设置的密码。",
+      submit: "验证",
+      submitting: "正在验证…",
     },
     account: {
       title: "我的账户。",
@@ -356,8 +391,10 @@ export const zh: Catalog = {
       email: "请输入有效的邮箱地址。",
       password: "密码至少需要 10 个字符。",
       consent: "请确认我们可以保存您的信息。",
-      credentials: "邮箱地址或密码不正确。",
-      emailTaken: "无法使用该邮箱地址注册。如果您已有账户，请直接登录。",
+      credentials: "邮箱地址或密码不正确。如果您尚未验证邮箱，请查看收件箱。",
+      wrongPassword:
+        "这不是注册时设置的密码。如果密码并非您本人设置，请通过“忘记密码？”设置您自己的密码。",
+      expired: "该链接已过期或已被使用，请重新获取。",
       spam: "安全验证未通过，请重试。",
       rateLimited: "尝试次数过多，请稍后再试。",
       failed: "出了点问题，请重试。",
@@ -479,7 +516,7 @@ export const zh: Catalog = {
         ],
         after: [
           "为防止各类表单收到垃圾信息，Cloudflare Turnstile 会检查每次访问是否存在自动化行为，我们的服务器也会短暂记录 IP 地址，以限制重复提交。如果您接受分析类 Cookie，Google Analytics 还会记录您使用本网站的方式（见下文“Cookie”部分）。",
-          "如果您创建账户，我们还会收到您的姓名、电子邮箱地址、密码（仅以不可逆的哈希形式存储），以及您同意并注册的时间。我们的服务器会短暂记录 IP 地址，以限制重复的注册和登录尝试。",
+          "如果您创建账户，我们还会收到您的姓名、电子邮箱地址、密码（仅以不可逆的哈希形式存储），以及您同意并注册的时间。我们的服务器会短暂记录 IP 地址，以限制重复的注册、登录和密码重置尝试。",
         ],
       },
       {
@@ -490,7 +527,7 @@ export const zh: Catalog = {
           "向您发送自动确认信息，告知我们已收到您的留言；",
           "保障网站和表单的安全；",
           "在征得您同意的情况下，了解网站的使用情况并加以改进；",
-          "如您注册，用于创建和运营您的账户。",
+          "如您注册，用于创建和运营您的账户，包括发送邮箱验证和密码重置邮件。",
         ],
         after: [
           "我们处理数据的依据是：您在咨询表单、注册表单和 Cookie 横幅中给予的同意、我们保障网站安全的正当利益，以及适用情况下的法律义务。我们不会出售您的数据，也不会将其用于广告。",

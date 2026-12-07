@@ -8,9 +8,9 @@ import { Section } from "@/components/ui/Section";
 import { getStrings } from "@/lib/i18n/server";
 import type { LanguageCode } from "@/lib/languages";
 
-type AccountRoute = "login" | "signup" | "account";
+type AccountRoute = "login" | "signup" | "account" | "forgot" | "reset" | "verify";
 
-/** The sign-in, sign-up and account pages: static shells whose forms call `/api/auth/`. */
+/** The account pages: static shells whose forms call `/api/auth/`. */
 export function AccountPage({ locale, route }: { locale: LanguageCode; route: AccountRoute }) {
   const dict = getStrings(locale);
   const copy = dict.auth;

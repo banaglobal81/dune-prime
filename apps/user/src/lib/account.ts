@@ -8,6 +8,9 @@ export const ACCOUNT_API = {
   login: "/api/auth/login/",
   logout: "/api/auth/logout/",
   session: "/api/auth/session/",
+  verify: "/api/auth/verify/",
+  forgot: "/api/auth/forgot/",
+  reset: "/api/auth/reset/",
 } as const;
 
 /** Must match `PASSWORD_MIN_LENGTH` in `packages/core` (checked by a test). */

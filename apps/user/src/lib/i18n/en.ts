@@ -44,6 +44,18 @@ export const en = {
       title: "My account",
       description: "Your Dune Prime account.",
     },
+    forgot: {
+      title: "Forgot password",
+      description: "Get a link to set a new password.",
+    },
+    reset: {
+      title: "Set a new password",
+      description: "Choose a new password for your Dune Prime account.",
+    },
+    verify: {
+      title: "Confirm your email",
+      description: "Finish creating your Dune Prime account.",
+    },
     notFound: {
       title: "Page not found",
       body: "The page you are looking for does not exist or has moved.",
@@ -336,6 +348,7 @@ export const en = {
       submitting: "Logging in…",
       noAccount: "No account yet?",
       signupLink: "Sign up",
+      forgotLink: "Forgot your password?",
     },
     signup: {
       title: "Create an account.",
@@ -345,6 +358,28 @@ export const en = {
       consent: "I agree that Dune Prime may store these details to run my account.",
       haveAccount: "Already have an account?",
       loginLink: "Log in",
+      sent: "Check your email. We have sent you what you need to continue. It can take a few minutes; look in your spam folder too.",
+    },
+    forgot: {
+      title: "Forgot your password?",
+      lead: "Enter your email address and we will send you a link to set a new one.",
+      submit: "Send the link",
+      submitting: "Sending…",
+      sent: "If this address has an account, a link is on its way. Look in your spam folder too.",
+      back: "Back to log in",
+    },
+    reset: {
+      title: "Set a new password.",
+      lead: "Choose a new password for your account.",
+      submit: "Save and log in",
+      submitting: "Saving…",
+      again: "Ask for a new link",
+    },
+    verify: {
+      title: "Confirm your email.",
+      lead: "Enter the password you chose when you signed up.",
+      submit: "Confirm",
+      submitting: "Confirming…",
     },
     account: {
       title: "My account.",
@@ -363,9 +398,11 @@ export const en = {
       email: "Please enter a valid email address.",
       password: "Please enter a password of at least 10 characters.",
       consent: "Please confirm we may store your details.",
-      credentials: "The email address or password is not correct.",
-      emailTaken:
-        "This email address cannot be used to sign up. If you already have an account, log in.",
+      credentials:
+        "The email address or password is not correct. If you have not confirmed your email yet, check your inbox.",
+      wrongPassword:
+        "That is not the password chosen for this sign-up. If you did not choose it, use “Forgot your password?” to set your own.",
+      expired: "This link has expired or was already used. Please ask for a new one.",
       spam: "The security check failed. Please try again.",
       rateLimited: "Too many attempts. Please try again later.",
       failed: "Something went wrong. Please try again.",
@@ -487,7 +524,7 @@ export const en = {
         ],
         after: [
           "To keep our forms free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
-          "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up and log-in attempts.",
+          "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up, log-in and password-reset attempts.",
         ],
       },
       {
@@ -498,7 +535,7 @@ export const en = {
           "to send you an automatic confirmation that we received your message;",
           "to keep the website and the form secure;",
           "with your consent, to understand how the site is used and improve it;",
-          "to create and run your account, if you sign up.",
+          "to create and run your account, if you sign up, including emails to confirm your address and reset your password.",
         ],
         after: [
           "We rely on the consent you give in the inquiry and sign-up forms and in the cookie banner, on our legitimate interest in keeping the site secure, and on legal obligations where they apply. We do not sell your data or use it for advertising.",

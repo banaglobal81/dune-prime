@@ -33,7 +33,7 @@ are set (see `apps/user/.env.example`), the server logs instead of sending.
 
 ## Database
 
-PostgreSQL: `inquiries`, `users`, `sessions`. The tables are created and updated on first use
+PostgreSQL: `inquiries`, `users`, `sessions`, `email_tokens`. The tables are created and updated on first use
 (`src/adapters/schema.ts`; add a new entry for every change, never edit a released one).
 
 The team moves **status** along `New → Contacted → Meeting → NDA → Materials → Agreement` and

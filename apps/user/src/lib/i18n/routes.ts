@@ -16,11 +16,21 @@ export const ROUTES = {
   login: "/login/",
   signup: "/signup/",
   account: "/account/",
+  forgot: "/forgot-password/",
+  reset: "/reset-password/",
+  verify: "/verify-email/",
 } as const;
 export type RouteKey = keyof typeof ROUTES;
 
 /** Pages kept out of search results and the sitemap. */
-export const UNLISTED_ROUTES: readonly RouteKey[] = ["login", "signup", "account"];
+export const UNLISTED_ROUTES: readonly RouteKey[] = [
+  "login",
+  "signup",
+  "account",
+  "forgot",
+  "reset",
+  "verify",
+];
 
 /** Builds a language-aware path, e.g. ("ko", "story") → "/ko/story/", ("en", "home", "contact") → "/#contact". */
 export function localizedPath(locale: LanguageCode, route: RouteKey, hash?: string): string {

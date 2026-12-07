@@ -24,5 +24,4 @@ Owner: pm. Open items as of 8 December 2026. "Owner" means the project owner mus
 ## Not started
 
 - Member features: a signed-in visitor sees only their name and email (D-011).
-- Email verification and password reset for visitor accounts.
 - Google sign-in.

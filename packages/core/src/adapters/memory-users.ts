@@ -1,10 +1,15 @@
-import type { Role, User } from "../domain/user";
+import type { Role, TokenPurpose, User } from "../domain/user";
 import type { UserChange, UserRepository } from "../ports";
 
 /** Keeps accounts in memory: for tests and local runs without a database. */
 export class MemoryUserRepository implements UserRepository {
   private readonly users = new Map<string, User>();
   private readonly sessions = new Map<string, { userId: string; expiresAt: Date }>();
+
+  private readonly emailTokens = new Map<
+    string,
+    { userId: string; purpose: TokenPurpose; expiresAt: Date }
+  >();
 
   async findByEmail(email: string): Promise<User | null> {
     return [...this.users.values()].find((u) => u.email === email) ?? null;
@@ -29,6 +34,7 @@ export class MemoryUserRepository implements UserRepository {
     if (!user) return;
     if (change.passwordHash) user.passwordHash = change.passwordHash;
     if (change.disabledAt === null) user.disabledAt = undefined;
+    if (change.emailVerifiedAt) user.emailVerifiedAt = change.emailVerifiedAt;
   }
 
   async disable(id: string, actorId: string, at: Date): Promise<boolean> {
@@ -63,6 +69,54 @@ export class MemoryUserRepository implements UserRepository {
   async deleteUserSessions(userId: string, exceptTokenHash?: string): Promise<void> {
     for (const [hash, session] of this.sessions) {
       if (session.userId === userId && hash !== exceptTokenHash) this.sessions.delete(hash);
+    }
+  }
+
+  async replaceUnconfirmed(id: string, name: string, passwordHash: string): Promise<boolean> {
+    const user = this.users.get(id);
+    if (!user || user.emailVerifiedAt) return false;
+    Object.assign(user, { name, passwordHash });
+    return true;
+  }
+
+  async confirmAddress(id: string, passwordHash: string, at: Date): Promise<boolean> {
+    const user = this.users.get(id);
+    if (user?.passwordHash !== passwordHash) return false;
+    user.emailVerifiedAt = at.toISOString();
+    return true;
+  }
+
+  async saveEmailToken(
+    tokenHash: string,
+    userId: string,
+    purpose: TokenPurpose,
+    expiresAt: Date,
+  ): Promise<void> {
+    for (const [hash, token] of this.emailTokens) {
+      if (token.userId === userId && token.purpose === purpose) this.emailTokens.delete(hash);
+    }
+    this.emailTokens.set(tokenHash, { userId, purpose, expiresAt });
+  }
+
+  async findByEmailToken(
+    tokenHash: string,
+    purpose: TokenPurpose,
+    now: Date,
+  ): Promise<User | null> {
+    const token = this.emailTokens.get(tokenHash);
+    return token?.purpose === purpose && token.expiresAt > now ? this.findById(token.userId) : null;
+  }
+
+  async takeEmailToken(tokenHash: string, purpose: TokenPurpose, now: Date): Promise<User | null> {
+    const token = this.emailTokens.get(tokenHash);
+    if (token?.purpose !== purpose || token.expiresAt <= now) return null;
+    this.emailTokens.delete(tokenHash);
+    return this.findById(token.userId);
+  }
+
+  async deleteEmailTokens(userId: string): Promise<void> {
+    for (const [hash, token] of this.emailTokens) {
+      if (token.userId === userId) this.emailTokens.delete(hash);
     }
   }
 }

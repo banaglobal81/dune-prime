@@ -61,3 +61,8 @@ not adopted: the whole check takes seconds.
 ## D-012: Email provider (2026-12-08, owner)
 
 Automatic emails are sent through Resend. The Hostinger mailbox still receives mail.
+
+## D-013: Email confirmation and password reset (2026-12-08, owner)
+
+Visitors confirm their email address before they can sign in, and can reset a forgotten password by
+email.

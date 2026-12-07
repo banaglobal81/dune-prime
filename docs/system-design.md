@@ -14,7 +14,7 @@ visitor ──▶ Cloudflare ──▶ website (apps/user) ──┐
                                                   ├──▶ PostgreSQL
 team ───────────────────▶ admin   (apps/admin) ──┘
                           both import packages/core
-website ──▶ email provider (confirmation to the visitor)
+website ──▶ email provider (confirmation and account emails)
 website ──▶ Cloudflare Turnstile (spam check)
 ```
 
@@ -61,17 +61,31 @@ Status pipeline: `New → Contacted → Meeting → NDA → Materials → Agreem
 
 ## 4a. Visitor accounts
 
-| Route                    | Does                                                   |
-| ------------------------ | ------------------------------------------------------ |
-| `POST /api/auth/signup/` | Creates a `member` account and signs in                |
-| `POST /api/auth/login/`  | Signs in a `member`; team accounts are refused         |
-| `POST /api/auth/logout/` | Ends the session                                       |
-| `GET /api/auth/session/` | Name and email of the signed-in visitor, otherwise 401 |
+| Route                    | Does                                                              |
+| ------------------------ | ----------------------------------------------------------------- |
+| `POST /api/auth/signup/` | Creates an unconfirmed `member` account and emails a link         |
+| `POST /api/auth/verify/` | Link plus password: confirms the address and signs in             |
+| `POST /api/auth/login/`  | Signs in a confirmed `member`; an unconfirmed one gets a new link |
+| `POST /api/auth/forgot/` | Emails a link to set a new password                               |
+| `POST /api/auth/reset/`  | Sets the password, ends every session and signs in                |
+| `POST /api/auth/logout/` | Ends the session                                                  |
+| `GET /api/auth/session/` | Name and email of the signed-in visitor, otherwise 401            |
 
-The session lasts 12 hours in an HTTP-only cookie. A second, readable cookie only switches the
-header link between "Log in" and "My account". Sign-up checks Turnstile when configured. There is
-no email verification, password reset or self-service deletion, and the panel does not list
-members. A teammate cannot be added with an email that already has a visitor account.
+- Team accounts are refused by every one of these.
+- Sign-up and forgot answer 202 whether or not the address has an account. An address that already
+  has one gets a note by email.
+- Links are single-use, only their hash is stored, and a newer one replaces the older: confirmation
+  24 hours, reset 1 hour. The token follows `#`, so it is not sent to servers; the page removes it
+  from the address bar. Links start with `NEXT_PUBLIC_SITE_URL`.
+- Confirming needs the password too, so opening a link for an account somebody else created does not
+  activate it. Signing up again before confirming replaces the name and password.
+- An unconfirmed log-in answers like a wrong password. Account emails repeat nothing typed into a
+  form. At most 3 an hour go to one address; beyond that, earlier links stay valid. Emails are sent after the answer; a failure is
+  only logged, and the visitor can ask again.
+- The session lasts 12 hours in an HTTP-only cookie. A second, readable cookie only switches the
+  header link between "Log in" and "My account". Sign-up and forgot check Turnstile when configured.
+- There is no self-service deletion, and the panel does not list members. A teammate cannot be added
+  with an email that already has a visitor account.
 
 ## 5. Team panel
 
@@ -93,8 +107,9 @@ signed up on the website.
 | Table               | Columns                                                                                                                                                             |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `inquiries`         | `id`, `received_at`, `name`, `email`, `type`, `phone`, `message`, `locale`, `consent_at`, `page`, `referrer`, `utm`, `status`, `owner`, `reminder_sent_at` (unused) |
-| `users`             | `id`, `email` (unique, lower case), `name`, `role`, `password_hash` (nullable), `disabled_at`, `created_at`                                                         |
+| `users`             | `id`, `email` (unique, lower case), `name`, `role`, `password_hash` (nullable), `disabled_at`, `email_verified_at`, `created_at`                                    |
 | `sessions`          | `token_hash`, `user_id`, `expires_at`                                                                                                                               |
+| `email_tokens`      | `token_hash`, `user_id`, `purpose`, `expires_at`                                                                                                                    |
 | `schema_migrations` | `version`, `applied_at`                                                                                                                                             |
 
 Both apps apply pending migrations on first use, under a database lock. Add a new entry in

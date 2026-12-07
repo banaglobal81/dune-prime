@@ -1,5 +1,5 @@
 import type { InquiryRecord, InquiryStatus } from "./domain/inquiry";
-import type { Role, User } from "./domain/user";
+import type { Role, TokenPurpose, User } from "./domain/user";
 
 /**
  * Interfaces the application depends on. Each has a real adapter (PostgreSQL,
@@ -27,6 +27,7 @@ export interface InquiryQuery {
 
 export interface UserChange {
   passwordHash?: string;
+  emailVerifiedAt?: string;
   /** Null enables a disabled account again. */
   disabledAt?: null;
 }
@@ -53,6 +54,26 @@ export interface UserRepository {
   findBySession(tokenHash: string, now: Date): Promise<User | null>;
   deleteSession(tokenHash: string): Promise<void>;
   deleteUserSessions(userId: string, exceptTokenHash?: string): Promise<void>;
+  /*
+   * The next two are single conditional writes, so that a sign-up and a confirmation arriving
+   * together cannot leave a confirmed account with the other person's password.
+   */
+  /** New name and password, only while the address is unconfirmed. */
+  replaceUnconfirmed(id: string, name: string, passwordHash: string): Promise<boolean>;
+  /** Marks the address confirmed, only while `passwordHash` is still the password. */
+  confirmAddress(id: string, passwordHash: string, at: Date): Promise<boolean>;
+  /** Replaces the user's earlier link of the same purpose. */
+  saveEmailToken(
+    tokenHash: string,
+    userId: string,
+    purpose: TokenPurpose,
+    expiresAt: Date,
+  ): Promise<void>;
+  /** The owner of an unexpired link, leaving it usable. */
+  findByEmailToken(tokenHash: string, purpose: TokenPurpose, now: Date): Promise<User | null>;
+  /** The same, but the link is used up: of two simultaneous calls only one gets the user. */
+  takeEmailToken(tokenHash: string, purpose: TokenPurpose, now: Date): Promise<User | null>;
+  deleteEmailTokens(userId: string): Promise<void>;
 }
 
 export interface EmailMessage {

@@ -1,10 +1,12 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import { hashPassword, verifyPassword } from "./password";
-import type { Role, User } from "../domain/user";
+import type { Role, TokenPurpose, User } from "../domain/user";
 import type { Logger, UserRepository } from "../ports";
 
 export const SESSION_HOURS = 12;
+/** How long an emailed link works. */
+export const EMAIL_LINK_HOURS: Record<TokenPurpose, number> = { verify: 24, reset: 1 };
 
 interface NewAccount {
   email: string;
@@ -17,6 +19,10 @@ export interface Session {
   expiresAt: Date;
   user: User;
 }
+
+/** What a sign-up leads to: a confirmation link, or a note to someone who already has an account. */
+export type Registration =
+  { kind: "verify"; user: User; token: string } | { kind: "exists"; user: User };
 
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
@@ -31,16 +37,31 @@ export class AuthService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  /** Null for a wrong email, wrong password or disabled account: callers cannot tell which. */
+  async login(email: string, password: string): Promise<Session | null> {
+    const user = await this.checkPassword(email, password);
+    return user ? this.startSession(user) : null;
+  }
+
   /**
-   * Null for a wrong email, wrong password, disabled account or, when `role` is given, another
-   * role: callers cannot tell which.
+   * Visitor sign-in: team accounts fail like a wrong password. An address that is not confirmed
+   * yet gets no session; the caller sends it a new link.
    */
-  async login(email: string, password: string, role?: Role): Promise<Session | null> {
+  async loginMember(
+    email: string,
+    password: string,
+  ): Promise<{ session: Session } | { unverified: User } | null> {
+    const user = await this.checkPassword(email, password);
+    if (user?.role !== "member") return null;
+    if (!user.emailVerifiedAt) return { unverified: user };
+    const session = await this.startSession(user);
+    return session ? { session } : null;
+  }
+
+  private async checkPassword(email: string, password: string): Promise<User | null> {
     const user = await this.users.findByEmail(email);
     const matches = await verifyPassword(password, user?.passwordHash ?? (await this.decoyHash));
-    if (!user?.passwordHash || !matches || user.disabledAt) return null;
-    if (role && user.role !== role) return null;
-    return this.startSession(user);
+    return user?.passwordHash && matches && !user.disabledAt ? user : null;
   }
 
   /** Creates a session for an already verified user. Null if the account changed meanwhile. */
@@ -77,10 +98,78 @@ export class AuthService {
     return this.users.list("admin");
   }
 
-  /** Creates a visitor account and signs it in. Null when the email already has an account. */
-  async register(input: NewAccount): Promise<Session | null> {
-    const user = await this.create(input, "member");
-    return user ? this.startSession(user) : null;
+  /**
+   * Creates an unconfirmed visitor account. Signing up again before confirming replaces the name
+   * and password, so whoever signed up last with that address is not locked out by an earlier try.
+   */
+  async register(input: NewAccount): Promise<Registration | null> {
+    // Hashed once whatever happens next, so a taken address does not answer faster or slower.
+    const passwordHash = await hashPassword(input.password);
+    const created = this.newUser(input, "member", passwordHash);
+    if (await this.users.create(created)) return this.verification(created);
+    const user = await this.users.findByEmail(input.email);
+    if (!user) return null;
+    const replaced =
+      user.role === "member" &&
+      !user.disabledAt &&
+      (await this.users.replaceUnconfirmed(user.id, input.name, passwordHash));
+    if (!replaced) return { kind: "exists", user };
+    await this.users.deleteUserSessions(user.id);
+    return this.verification({ ...user, name: input.name, passwordHash });
+  }
+
+  /** A new confirmation link; earlier ones stop working. */
+  async verification(user: User): Promise<Registration & { kind: "verify" }> {
+    return { kind: "verify", user, token: await this.emailLink(user, "verify") };
+  }
+
+  /**
+   * Confirms the address and signs in. The password is asked as well as the link, so that opening
+   * a link for an account somebody else created cannot activate it.
+   */
+  async confirmEmail(token: string, password: string): Promise<Session | "bad_password" | null> {
+    const hash = tokenHash(token);
+    const user = await this.users.findByEmailToken(hash, "verify", this.now());
+    if (!user?.passwordHash || user.disabledAt) return null;
+    if (!(await verifyPassword(password, user.passwordHash))) return "bad_password";
+    if (!(await this.users.takeEmailToken(hash, "verify", this.now()))) return null;
+    // Fails if somebody signed up again with this address while the password was being checked.
+    if (!(await this.users.confirmAddress(user.id, user.passwordHash, this.now()))) return null;
+    return this.startSession(user);
+  }
+
+  /** A link to set a new password, for a visitor account only. Null for anyone else. */
+  async requestPasswordReset(email: string): Promise<{ user: User; token: string } | null> {
+    const user = await this.users.findByEmail(email);
+    if (user?.role !== "member" || user.disabledAt) return null;
+    return { user, token: await this.emailLink(user, "reset") };
+  }
+
+  /**
+   * Sets a new password from an emailed link, ends every session and signs in. Receiving the
+   * link also confirms the address.
+   */
+  async resetPassword(token: string, password: string): Promise<Session | null> {
+    const hash = tokenHash(token);
+    if (!(await this.users.findByEmailToken(hash, "reset", this.now()))) return null;
+    // Hashed before the link is used up: if the server is too busy, the link still works.
+    const passwordHash = await hashPassword(password);
+    const user = await this.users.takeEmailToken(hash, "reset", this.now());
+    if (!user || user.role !== "member" || user.disabledAt) return null;
+    await this.users.update(user.id, {
+      passwordHash,
+      emailVerifiedAt: this.now().toISOString(),
+    });
+    await this.users.deleteUserSessions(user.id);
+    await this.users.deleteEmailTokens(user.id);
+    return this.startSession({ ...user, passwordHash });
+  }
+
+  private async emailLink(user: User, purpose: TokenPurpose): Promise<string> {
+    const token = randomBytes(32).toString("base64url");
+    const expiresAt = new Date(this.now().getTime() + EMAIL_LINK_HOURS[purpose] * 3_600_000);
+    await this.users.saveEmailToken(tokenHash(token), user.id, purpose, expiresAt);
+    return token;
   }
 
   /** Null when the email already has an account. */
@@ -89,15 +178,19 @@ export class AuthService {
   }
 
   private async create(input: NewAccount, role: Role): Promise<User | null> {
-    const user: User = {
+    const user = this.newUser(input, role, await hashPassword(input.password));
+    return (await this.users.create(user)) ? user : null;
+  }
+
+  private newUser(input: NewAccount, role: Role, passwordHash: string): User {
+    return {
       id: randomUUID(),
       email: input.email,
       name: input.name,
       role,
-      passwordHash: await hashPassword(input.password),
+      passwordHash,
       createdAt: this.now().toISOString(),
     };
-    return (await this.users.create(user)) ? user : null;
   }
 
   /**

@@ -27,12 +27,15 @@ is public: record no secrets, internal addresses, account names of the panel, or
 
 ## Visitor accounts
 
-| Control                                                   | Where                          |
-| --------------------------------------------------------- | ------------------------------ |
-| Only `member` accounts sign in; sign-up cannot set a role | `apps/user/src/server/auth.ts` |
-| Sign-up and log-in attempts limited; Turnstile on sign-up | `apps/user/src/server/auth.ts` |
-| Exact JSON content type on every POST, 8 KB limit         | `apps/user/src/server/auth.ts` |
-| Session cookie is HTTP-only, secure, same-site, host-only | `apps/user/src/server/auth.ts` |
+| Control                                                                    | Where                          |
+| -------------------------------------------------------------------------- | ------------------------------ |
+| Only `member` accounts sign in; sign-up cannot set a role                  | `apps/user/src/server/auth.ts` |
+| Sign-up, log-in and link attempts limited; Turnstile on sign-up and forgot | `apps/user/src/server/auth.ts` |
+| Emailed links single-use, expiring, stored as hashes                       | `services/AuthService.ts`      |
+| Link origin from configuration, 3 emails an hour per address               | `apps/user/src/server/auth.ts` |
+| Sign-up and forgot do not reveal whether an account exists                 | `apps/user/src/server/auth.ts` |
+| Exact JSON content type on every POST, 8 KB limit                          | `apps/user/src/server/auth.ts` |
+| Session cookie is HTTP-only, secure, same-site, host-only                  | `apps/user/src/server/auth.ts` |
 
 ## Inquiry route
 
