@@ -1,0 +1,69 @@
+# dune-prime
+
+Website and inquiry system for **Dune Prime Holiday Homes**, a holiday-homes operator in Dubai.
+Live at https://dunepr.com.
+
+## Where things are
+
+- `README.md`: commands and Railway deployment settings.
+- `apps/web`: Next.js static site in five languages (`apps/web/README.md`).
+- `apps/inquiry-api`: inquiry API and reminder job (`apps/inquiry-api/README.md`).
+- `docs/`: specs, research notes and decisions. Created with the first document.
+
+## Agents (`.claude/agents/`)
+
+| Agent        | Use when                                                              |
+| ------------ | --------------------------------------------------------------------- |
+| `pm`         | Scope, priorities, task breakdown; entry point for ambiguous requests |
+| `research`   | Facts with sources: market, competitors, services, technology         |
+| `planning`   | Feature and page specs, content plans, acceptance criteria            |
+| `frontend`   | Pages, components, styles, SEO and the form in `apps/web`             |
+| `backend`    | Inquiry API and reminder job in `apps/inquiry-api`                    |
+| `translator` | Korean, Thai, Chinese and Japanese copy, following English            |
+| `qa`         | Review of every deliverable (documents, copy, code) before it is done |
+| `devops`     | Commit and push on request, Railway deployments, live checks          |
+
+Typical sequence: research → planning → frontend / backend → translator → qa → devops, with pm
+coordinating. Skip stages a task does not need; do small fixes directly.
+
+## Accounts: use `banaglobal81`
+
+This project's GitHub repository and Railway project belong to the `banaglobal81` account. Other
+accounts are also logged in on this machine, so check before any GitHub or Railway work (including
+push) and switch if needed.
+
+- **GitHub:** check with `gh auth status`; switch with `gh auth switch --user banaglobal81`.
+- **Railway:** switch with an account token, not with `railway login`. The shell sets
+  `RAILWAY_API_TOKEN` to another account by default, and it overrides any login.
+  - Agents (each command is a fresh shell, so prefix every one):
+    `RAILWAY_API_TOKEN="$RAILWAY_TOKEN_BANA" railway <command>`
+  - In your own terminal (lasts until the terminal is closed): `railway-switch bana`, and
+    `railway-switch rian` to switch back. Both are defined in `~/.zshrc`.
+  - Check: `railway list` must include `dune-prime`.
+  - For a folder not yet linked:
+    `railway link --project cd0fda2c-f429-4cb7-97d4-0e4f47796eb9 --environment production --service api`
+  - Never print token or variable values. From `~/.zshrc` or `railway variables`, show names only.
+
+Railway service settings are managed in the dashboard, not as files in this repository.
+
+## Next.js
+
+This Next.js version has breaking changes from older ones. Before changing `apps/web`, read the
+relevant guide in `node_modules/next/dist/docs/`.
+
+## Language
+
+- Written artifacts (docs, specs, agent files, code comments, commits) are English. Site copy is
+  written in each site language.
+- Replies to the user use the language of their latest message (Korean in, Korean out).
+
+## Project rules
+
+- Commit or push only when asked. A push to `main` deploys production.
+- Before reporting work as done, run `npm run typecheck`, `npm run lint`, `npm test` and
+  `npm run build` at the root.
+- Site and email copy promises no returns and states no figure without a source. AI-generated
+  images stay labelled as illustrative.
+- A change to site copy applies to every language catalog.
+- Flag investor wording, projections, consent and privacy text for the owner's review.
+- Keep this file short: detail goes to `docs/`, a README or an agent file.

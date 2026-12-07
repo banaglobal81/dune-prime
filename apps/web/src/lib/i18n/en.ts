@@ -409,7 +409,7 @@ export const en = {
 
   privacy: {
     title: "Privacy policy.",
-    updated: "Last updated: 2 December 2026",
+    updated: "Last updated: 7 December 2026",
     lead: "This policy explains what personal data Dune Prime Holiday Homes collects through this website, why, and the choices you have.",
     sections: [
       {
@@ -447,7 +447,7 @@ export const en = {
       {
         heading: "Who we share it with",
         body: [
-          "Only with service providers that work for us and process data on our instructions: Google (the inquiry sheet and, if you accept, Google Analytics), Hostinger (our email), Railway (the server that receives the form) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it.",
+          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept), Hostinger (our email), Railway (the server that receives the form and the database that stores inquiries) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it.",
           "Some of these providers process data outside the United Arab Emirates, for example in the United States or the European Union. We use providers that apply recognised safeguards to such transfers.",
         ],
       },

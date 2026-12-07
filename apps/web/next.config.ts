@@ -7,6 +7,8 @@ import type { NextConfig } from "next";
  *   loader maps each requested width to its generated file.
  */
 const nextConfig: NextConfig = {
+  // Project instructions for AI agents live in the root CLAUDE.md; keep `next dev` from adding its own file.
+  agentRules: false,
   output: "export",
   trailingSlash: true,
   images: {

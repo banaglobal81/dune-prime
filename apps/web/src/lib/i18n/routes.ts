@@ -3,7 +3,7 @@
  * its own prefix ("/ko/"), so each version is a static page that search engines can index.
  *
  * To add a language: add it to `lib/languages.ts`, add a catalog here in `lib/i18n/`,
- * add a flag in `components/layout/Flag.tsx`, and a route folder mirroring `src/app/ko/`.
+ * and add a flag in `components/layout/Flag.tsx`. The pages in `app/[locale]/` follow the list.
  */
 import { DEFAULT_LANGUAGE, type LanguageCode } from "../languages";
 

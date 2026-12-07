@@ -2,7 +2,7 @@
  * Inquiry contract shared by the website and the back end.
  *
  * The website POSTs an `InquiryPayload` as JSON to NEXT_PUBLIC_FORM_ENDPOINT
- * (Cloudflare Worker). Fields map to the inquiry sheet columns in the
+ * (apps/inquiry-api), which stores them in PostgreSQL. Fields follow the
  * Developer Handoff v4.4 (page 6): date, name, email, type, phone (replaced timing in
  * review #1), message,
  * consent time, source (UTM), status, owner. Status and owner are set by the back end.

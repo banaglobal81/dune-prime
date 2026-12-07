@@ -2,10 +2,10 @@
 
 Monorepo (npm workspaces): one lockfile, one `npm install` at the root.
 
-| Folder                           | Contents                             | Railway service   |
-| -------------------------------- | ------------------------------------ | ----------------- |
-| [`apps/web`](apps/web/README.md) | Website (Next.js static export)      | `website`         |
-| [`apps/api`](apps/api/README.md) | Inquiry API (Node, Hono, TypeScript) | `api`, `reminder` |
+| Folder                                           | Contents                             | Railway service   |
+| ------------------------------------------------ | ------------------------------------ | ----------------- |
+| [`apps/web`](apps/web/README.md)                 | Website (Next.js static export)      | `website`         |
+| [`apps/inquiry-api`](apps/inquiry-api/README.md) | Inquiry API (Node, Hono, TypeScript) | `api`, `reminder` |
 
 ## Commands (run at the root)
 
@@ -25,16 +25,16 @@ npm run format
 Railway project `dune-prime` has three services. They are configured in the Railway dashboard;
 the table records the settings in use.
 
-| Setting        | `website`                   | `api`                       | `reminder`                   |
-| -------------- | --------------------------- | --------------------------- | ---------------------------- |
-| What           | Static site                 | Inquiry API                 | 24-hour follow-up job        |
-| Root directory | repository root             | repository root             | repository root              |
-| Build command  | `npm run build -w apps/web` | `npm run build -w apps/api` | `npm run build -w apps/api`  |
-| Start command  | `npm start -w apps/web`     | `npm start -w apps/api`     | `npm run remind -w apps/api` |
-| Health check   | `/`                         | `/health`                   | none                         |
-| Restart policy | on failure                  | on failure                  | never                        |
-| Cron schedule  | none                        | none                        | `0 * * * *` (hourly)         |
-| Watch paths    | `/apps/web/**`              | `/apps/api/**`              | `/apps/api/**`               |
+| Setting        | `website`                   | `api`                               | `reminder`                           |
+| -------------- | --------------------------- | ----------------------------------- | ------------------------------------ |
+| What           | Static site                 | Inquiry API                         | 24-hour follow-up job                |
+| Root directory | repository root             | repository root                     | repository root                      |
+| Build command  | `npm run build -w apps/web` | `npm run build -w apps/inquiry-api` | `npm run build -w apps/inquiry-api`  |
+| Start command  | `npm start -w apps/web`     | `npm start -w apps/inquiry-api`     | `npm run remind -w apps/inquiry-api` |
+| Health check   | `/`                         | `/health`                           | none                                 |
+| Restart policy | on failure                  | on failure                          | never                                |
+| Cron schedule  | none                        | none                                | `0 * * * *` (hourly)                 |
+| Watch paths    | `/apps/web/**`              | `/apps/inquiry-api/**`              | `/apps/inquiry-api/**`               |
 
 Every service also watches `/package.json` and `/package-lock.json`.
 
@@ -50,8 +50,8 @@ Website variables (baked into the HTML at build time, so redeploy after changing
 - `NEXT_PUBLIC_FORM_ENDPOINT` = `https://${{api.RAILWAY_PUBLIC_DOMAIN}}/inquiries` (empty = demo mode)
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` = Cloudflare Turnstile site key (set in the dashboard; empty = no widget)
 
-API secrets (Google Sheet, Resend, team alerts, Turnstile secret) are set in the dashboard on the
-`api` service; the `reminder` service references them. See `apps/api/.env.example`.
+API secrets (database URL, email, team alerts, Turnstile secret) are set in the dashboard on the
+`api` service; the `reminder` service references them. See `apps/inquiry-api/.env.example`.
 
 Custom domain `dunepr.com` is attached to the `website` service. DNS is on Cloudflare (proxied);
 Railway detects the proxy. `www.dunepr.com` should redirect to `dunepr.com` with a Cloudflare
