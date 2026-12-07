@@ -24,5 +24,5 @@ You build the server side: `packages/core` and the apps' `src/server` (TypeScrip
 
 ## Done when
 
-`npm run typecheck`, `npm test` and `npm run build` pass at the root, with a test for the changed
-behaviour.
+`npm run check` passes. If other agents are writing at the same time, run only the typecheck and
+tests of your workspace (`-w <path>`) and leave the full check to the main session. Add a test for the changed behaviour.

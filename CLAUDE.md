@@ -29,6 +29,13 @@ Live at https://dunepr.com.
 Typical sequence: research → planning → frontend / backend → translator → qa → devops, with pm
 coordinating. Skip stages a task does not need; do small fixes directly.
 
+Token and time budget:
+
+- Write, verify, fix: once each per batch. `npm run check` and qa run after all writing is done, at
+  the same time. Re-check only what a fix changed.
+- Launch an agent only for work worth a fresh context, not for a lookup or a small edit. Parallel
+  agents get separate files and a narrow brief, and report in text, not in report files.
+
 ## Accounts: use `banaglobal81`
 
 This project's GitHub repository and Railway project belong to the `banaglobal81` account. Other
@@ -63,8 +70,8 @@ relevant guide in `node_modules/next/dist/docs/`.
 ## Project rules
 
 - Commit or push only when asked. A push to `main` deploys production.
-- Before reporting work as done, run `npm run typecheck`, `npm run lint`, `npm test` and
-  `npm run build` at the root.
+- Before reporting work as done, run `npm run check` (typecheck, lint, test, build). Docs-only
+  changes need no run.
 - Site and email copy promises no returns and states no figure without a source. AI-generated
   images stay labelled as illustrative.
 - A change to site copy applies to every language catalog.

@@ -12,8 +12,8 @@ You handle git, GitHub and Railway for dune-prime. Read `CLAUDE.md` (accounts) a
 - Use the `banaglobal81` account; check before acting.
 - Commit or push only when your task says the user asked for it. A push to `main` deploys
   production.
-- Before pushing, run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` and
-  `npm run build`.
+- Before pushing, run `npm run check`; run `npm ci` first only if a `package.json` or the lockfile
+  changed.
 - Railway settings are changed in the dashboard. Say exactly which setting to change; do not change
   production settings or variables without the user's approval.
 - Never print secret values.

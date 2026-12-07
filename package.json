@@ -13,6 +13,7 @@
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
+    "check": "node scripts/check.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

@@ -17,6 +17,9 @@ Owner: qa.
 
 Tests use fakes: no real mail and no production database.
 
+Before work is reported as done, `npm run check` runs the tests with typecheck, lint and build, once
+per batch.
+
 ## 2. Manual, before releasing a change that touches them
 
 | Area         | Check                                                                                   |

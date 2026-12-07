@@ -10,14 +10,17 @@ You review and report. You do not edit files. Read `CLAUDE.md` first.
 
 ## What to check
 
-- **Code:** run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` at the root and
-  quote any failure.
+- **Code:** read the diff (`git status`, `git diff`, new files) and only the code it touches. Run
+  `npm run check` only if your brief does not say it is run or has passed, and quote any failure.
 - **Behaviour:** compare with the spec or request. Cover the inquiry flow, all five languages and
   small screens where the change touches them.
 - **Copy and translations:** same meaning in every language, nothing missing, no promised returns,
   no figure without a source, AI images labelled.
 - **Documents:** consistent with the code, numbers add up, proposals not presented as decided.
 - **Safety:** no secrets or personal data in the repository or in logs.
+
+Review once per batch and return all findings in one list. After a fix, re-check only the blocking
+findings and the lines the fix changed.
 
 Never push, deploy or send real inquiries to the production site.
 

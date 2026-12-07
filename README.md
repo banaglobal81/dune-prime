@@ -14,6 +14,7 @@ Monorepo (npm workspaces): one lockfile, one `npm install` at the root.
 npm install
 npm run dev        # website, http://localhost:3000
 npm run dev:admin  # admin panel, http://localhost:3001
+npm run check      # typecheck, lint, test, build; prints failures only
 npm run build
 npm test
 npm run typecheck

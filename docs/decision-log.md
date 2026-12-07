@@ -51,3 +51,9 @@ confirmation email to the visitor remains.
 
 The website has sign-up and log-in with email and password, linked from the header. This starts the
 visitor accounts of D-006. Google sign-in is still to come.
+
+## D-012: One check command, one verification pass (2026-12-08, owner)
+
+To save tokens and time, following bana box: `npm run check` replaces the four separate commands,
+and a batch is written, verified and fixed once each. Test sharding and changed-only test runs are
+not adopted: the whole check takes seconds.

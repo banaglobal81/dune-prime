@@ -22,5 +22,6 @@ panel is Korean only.
 
 ## Done when
 
-`npm run typecheck`, `npm run lint`, `npm test` and `npm run build` pass at the root. Report what
-changed and what you did not check.
+`npm run check` passes. If other agents are writing at the same time, run only the typecheck and
+tests of your workspace (`-w <path>`) and leave the full check to the main session.
+Report what changed and what you did not check.

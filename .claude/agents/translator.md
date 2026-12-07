@@ -23,4 +23,5 @@ You maintain the five languages of dune-prime. English is the source.
 ## Report
 
 What changed per language, and the phrases a native speaker or the owner should check (investor
-wording, projections, consent, privacy). Run `npm run typecheck` and `npm test` first.
+wording, projections, consent, privacy). Run `npm run typecheck -w apps/user` and `npm test -w apps/user` first
+(`-w packages/core` for email copy).

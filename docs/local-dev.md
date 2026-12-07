@@ -37,10 +37,7 @@ Tables are created automatically.
 ## 4. Checks
 
 ```bash
-npm run typecheck
-npm run lint
-npm test
-npm run build
+npm run check          # typecheck, lint and test together, then build
 npm run format:check
 ```
 
