@@ -1,6 +1,7 @@
 import type { InquiryRecord } from "../domain/inquiry.js";
 import type {
   EmailMessage,
+  InquiryQuery,
   InquiryRepository,
   Logger,
   Mailer,
@@ -34,6 +35,22 @@ export class FakeRepository implements InquiryRepository {
 
   async markReminded(inquiry: StoredInquiry, at: Date): Promise<void> {
     inquiry.reminderSentAt = at.toISOString();
+  }
+
+  async list({ status, limit, offset }: InquiryQuery) {
+    const matching = this.rows.map((r) => r.record).filter((r) => !status || r.status === status);
+    return {
+      inquiries: matching.reverse().slice(offset, offset + limit),
+      total: matching.length,
+    };
+  }
+
+  async update(id: string, change: { status?: InquiryRecord["status"]; owner?: string }) {
+    const record = this.rows.find((r) => r.record.id === id)?.record;
+    if (!record) return false;
+    if (change.status) record.status = change.status;
+    if (change.owner) record.owner = { name: change.owner };
+    return true;
   }
 }
 

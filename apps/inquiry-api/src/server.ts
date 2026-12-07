@@ -11,9 +11,13 @@ const { logger } = container;
 
 // Fail the start-up (and so the deployment) when the database cannot be prepared.
 await container.repository.init?.();
+await container.auth.bootstrapAdmin(config.firstAdmin);
 
 const app = createApp({
   inquiries: container.inquiries,
+  auth: container.auth,
+  inquiryStore: container.repository,
+  panelSecret: config.panelSecret,
   allowedOrigins: config.allowedOrigins,
   rateLimit: config.rateLimit,
   logger,

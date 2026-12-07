@@ -2,6 +2,8 @@
  * Fixed-window rate limiter kept in memory. Enough for one API instance; if the API is
  * ever scaled to several replicas, move this to a shared store (e.g. Redis).
  */
+const MAX_KEYS = 10_000;
+
 export class RateLimiter {
   private readonly hits = new Map<string, { count: number; resetAt: number }>();
 
@@ -24,8 +26,13 @@ export class RateLimiter {
     return entry.count > this.max ? Math.ceil((entry.resetAt - time) / 1000) : 0;
   }
 
+  /** Keeps memory bounded: expired entries go first, then the oldest. */
   private sweep(time: number): void {
-    if (this.hits.size < 5_000) return;
+    if (this.hits.size < MAX_KEYS) return;
     for (const [key, entry] of this.hits) if (entry.resetAt <= time) this.hits.delete(key);
+    for (const key of this.hits.keys()) {
+      if (this.hits.size < MAX_KEYS * 0.9) break;
+      this.hits.delete(key);
+    }
   }
 }

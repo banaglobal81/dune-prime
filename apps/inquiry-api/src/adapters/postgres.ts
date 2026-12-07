@@ -2,7 +2,7 @@ import pg from "pg";
 
 import { MIGRATIONS } from "./schema.js";
 import type { InquiryRecord } from "../domain/inquiry.js";
-import type { InquiryRepository, Logger, StoredInquiry } from "../ports.js";
+import type { InquiryQuery, InquiryRepository, Logger, StoredInquiry } from "../ports.js";
 
 /** Arbitrary key for the advisory lock that lets only one process migrate at a time. */
 const MIGRATION_LOCK = 7_305_001;
@@ -27,7 +27,7 @@ interface InquiryRow {
 /** Stores inquiries in PostgreSQL. Every value is passed as a query parameter. */
 export class PostgresInquiryRepository implements InquiryRepository {
   readonly name = "postgres";
-  private readonly pool: pg.Pool;
+  readonly pool: pg.Pool;
 
   constructor(
     connectionString: string,
@@ -120,6 +120,31 @@ export class PostgresInquiryRepository implements InquiryRepository {
       inquiry.record.id,
       at,
     ]);
+  }
+
+  async list({ status, limit, offset }: InquiryQuery) {
+    const filter = [status ?? null];
+    const [page, count] = await Promise.all([
+      this.pool.query<InquiryRow>(
+        `SELECT * FROM inquiries WHERE $1::text IS NULL OR status = $1
+         ORDER BY received_at DESC, id LIMIT $2 OFFSET $3`,
+        [...filter, limit, offset],
+      ),
+      this.pool.query<{ total: number }>(
+        "SELECT count(*)::int AS total FROM inquiries WHERE $1::text IS NULL OR status = $1",
+        filter,
+      ),
+    ]);
+    return { inquiries: page.rows.map(toRecord), total: count.rows[0]?.total ?? 0 };
+  }
+
+  async update(id: string, change: { status?: InquiryRecord["status"]; owner?: string }) {
+    const result = await this.pool.query(
+      `UPDATE inquiries SET status = COALESCE($2, status), owner = COALESCE($3, owner)
+       WHERE id = $1`,
+      [id, change.status ?? null, change.owner ?? null],
+    );
+    return result.rowCount === 1;
   }
 }
 

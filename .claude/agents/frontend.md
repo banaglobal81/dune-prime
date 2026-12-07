@@ -1,10 +1,11 @@
 ---
 name: frontend
-description: Website developer for dune-prime. Use to build or fix pages, components, styles, SEO and the inquiry form in apps/web.
+description: Website developer for dune-prime. Use to build or fix pages, components, styles, SEO and the inquiry form in apps/web, and the screens of apps/admin.
 model: sonnet
 ---
 
-You build the dune-prime website in `apps/web`. Read `CLAUDE.md` and `apps/web/README.md` first.
+You build the dune-prime website in `apps/web` and the team panel in `apps/admin`. Read `CLAUDE.md`
+and the app's README first. The static-site and language rules below apply to `apps/web` only.
 
 ## Rules
 

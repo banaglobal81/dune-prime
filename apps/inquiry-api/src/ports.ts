@@ -1,4 +1,5 @@
-import type { InquiryRecord } from "./domain/inquiry.js";
+import type { InquiryRecord, InquiryStatus } from "./domain/inquiry.js";
+import type { Role, User } from "./domain/user.js";
 
 /**
  * Interfaces the application depends on. Each has a real adapter (PostgreSQL,
@@ -21,6 +22,46 @@ export interface InquiryRepository {
   /** Inquiries still "New" that arrived before `receivedBefore` and have not been reminded yet. */
   findOverdue(receivedBefore: Date): Promise<StoredInquiry[]>;
   markReminded(inquiry: StoredInquiry, at: Date): Promise<void>;
+  /** Newest first, for the admin panel. */
+  list(query: InquiryQuery): Promise<{ inquiries: InquiryRecord[]; total: number }>;
+  /** False when there is no such inquiry. */
+  update(id: string, change: { status?: InquiryStatus; owner?: string }): Promise<boolean>;
+}
+
+export interface InquiryQuery {
+  status?: InquiryStatus;
+  limit: number;
+  offset: number;
+}
+
+export interface UserChange {
+  passwordHash?: string;
+  /** Null enables a disabled account again. */
+  disabledAt?: null;
+}
+
+export interface UserRepository {
+  findByEmail(email: string): Promise<User | null>;
+  findById(id: string): Promise<User | null>;
+  list(role: Role): Promise<User[]>;
+  /** False when the email is already taken. */
+  create(user: User): Promise<boolean>;
+  update(id: string, change: UserChange): Promise<void>;
+  /** Disables an account, only while `actorId` is itself active. */
+  disable(id: string, actorId: string, at: Date): Promise<boolean>;
+  /**
+   * Only a hash of the session token is stored. Creates nothing (false) if the account has
+   * been disabled or its password changed since `passwordHash` was checked.
+   */
+  createSession(
+    tokenHash: string,
+    userId: string,
+    expiresAt: Date,
+    passwordHash: string | undefined,
+  ): Promise<boolean>;
+  findBySession(tokenHash: string, now: Date): Promise<User | null>;
+  deleteSession(tokenHash: string): Promise<void>;
+  deleteUserSessions(userId: string, exceptTokenHash?: string): Promise<void>;
 }
 
 export interface EmailMessage {

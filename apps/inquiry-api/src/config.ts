@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { INQUIRER_TYPES, type InquirerType, type Owner } from "./domain/inquiry.js";
+import { PASSWORD_MIN_LENGTH } from "./domain/user.js";
 
 /**
  * Environment configuration. Every integration is optional: when its variables are
@@ -78,6 +79,13 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(10),
 
+  // First admin account, created at start-up while no admin exists.
+  ADMIN_EMAIL: z.string().trim().toLowerCase().pipe(z.email()).optional(),
+  ADMIN_PASSWORD: z.string().min(PASSWORD_MIN_LENGTH).optional(),
+
+  // Shared with apps/admin so sign-in limits apply to the panel's visitor, not the panel.
+  PANEL_SECRET: z.string().min(32).optional(),
+
   // Follow-up reminder job
   REMINDER_AFTER_HOURS: z.coerce.number().positive().default(24),
 });
@@ -87,6 +95,8 @@ export interface AppConfig {
   port: number;
   allowedOrigins: string[];
   databaseUrl?: string;
+  firstAdmin?: { email: string; password: string };
+  panelSecret?: string;
   mail: {
     from: string;
     replyTo?: string;
@@ -146,6 +156,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): AppConfig {
     port: env.PORT,
     allowedOrigins,
     databaseUrl: env.DATABASE_URL,
+    panelSecret: env.PANEL_SECRET,
+    firstAdmin:
+      env.ADMIN_EMAIL && env.ADMIN_PASSWORD
+        ? { email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD }
+        : undefined,
     mail: {
       from: env.MAIL_FROM,
       replyTo: env.MAIL_REPLY_TO,

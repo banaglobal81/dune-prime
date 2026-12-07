@@ -8,6 +8,7 @@ Live at https://dunepr.com.
 - `README.md`: commands and Railway deployment settings.
 - `apps/web`: Next.js static site in five languages (`apps/web/README.md`).
 - `apps/inquiry-api`: inquiry API and reminder job (`apps/inquiry-api/README.md`).
+- `apps/admin`: team panel with email sign-in (`apps/admin/README.md`).
 - `docs/`: specs, research notes and decisions. Created with the first document.
 
 ## Agents (`.claude/agents/`)

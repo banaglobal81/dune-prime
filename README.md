@@ -6,6 +6,7 @@ Monorepo (npm workspaces): one lockfile, one `npm install` at the root.
 | ------------------------------------------------ | ------------------------------------ | ----------------- |
 | [`apps/web`](apps/web/README.md)                 | Website (Next.js static export)      | `website`         |
 | [`apps/inquiry-api`](apps/inquiry-api/README.md) | Inquiry API (Node, Hono, TypeScript) | `api`, `reminder` |
+| [`apps/admin`](apps/admin/README.md)             | Team admin panel (Next.js server)    | `admin`           |
 
 ## Commands (run at the root)
 
@@ -13,7 +14,8 @@ Monorepo (npm workspaces): one lockfile, one `npm install` at the root.
 npm install
 npm run dev        # website, http://localhost:3000
 npm run dev:api    # inquiry API, http://localhost:4000
-npm run build      # build both apps
+npm run dev:admin  # admin panel, http://localhost:3001
+npm run build      # build every app
 npm test           # web and API tests
 npm run typecheck
 npm run lint
@@ -36,7 +38,13 @@ the table records the settings in use.
 | Cron schedule  | none                        | none                                | `0 * * * *` (hourly)                 |
 | Watch paths    | `/apps/web/**`              | `/apps/inquiry-api/**`              | `/apps/inquiry-api/**`               |
 
-Every service also watches `/package.json` and `/package-lock.json`.
+Every service also watches `/package.json` and `/package-lock.json`. The project also has a
+`Postgres` database service.
+
+The `admin` service: root directory is the repository root, build `npm run build -w apps/admin`,
+start `npm start -w apps/admin`, health check `/login`, watch path `/apps/admin/**`, variable
+`API_URL` = `https://${{api.RAILWAY_PUBLIC_DOMAIN}}`, and `PANEL_SECRET` (the same random value on
+`admin` and `api`).
 
 All three deploy from `main`; a push deploys the services whose watch paths changed.
 

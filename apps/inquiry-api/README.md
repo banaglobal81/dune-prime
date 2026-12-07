@@ -25,6 +25,12 @@ which integrations are live.
 
 Request body: see `src/domain/inquiry.ts` (matches `InquiryPayload` in the website).
 
+Sign-in and admin routes (`/auth/*`, `/admin/*`) are listed in `src/http/admin.ts` and used by
+[`apps/admin`](../admin/README.md). The email address is the login id; passwords are hashed with
+scrypt, sessions last 12 hours and only a hash of each token is stored. Sign-in is limited in 15 minutes to 10
+attempts for one account from one address, 30 per address and 100 per account. The panel reports
+its visitor's address with `PANEL_SECRET`.
+
 ## Commands
 
 ```bash
@@ -56,7 +62,7 @@ PostgreSQL, table `inquiries`. The service creates and updates the tables when i
 (`src/adapters/schema.ts`; add a new entry for every change, never edit a released one).
 
 The team moves **status** along `New → Contacted → Meeting → NDA → Materials → Agreement` and
-sets **owner** by hand, in the Railway database view or with SQL:
+sets **owner** in the admin panel. With SQL:
 
 ```sql
 SELECT received_at, name, email, type, status, owner, id FROM inquiries ORDER BY received_at DESC;

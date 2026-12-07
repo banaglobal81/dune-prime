@@ -1,4 +1,5 @@
 import { INQUIRER_TYPES, INQUIRY_STATUSES, SUPPORTED_LOCALES } from "../domain/inquiry.js";
+import { ROLES } from "../domain/user.js";
 
 const quoted = (values: readonly string[]) => values.map((value) => `'${value}'`).join(", ");
 
@@ -30,4 +31,20 @@ export const MIGRATIONS: readonly string[] = [
    CREATE INDEX inquiries_received_at ON inquiries (received_at DESC);
    CREATE INDEX inquiries_awaiting_reminder ON inquiries (received_at)
      WHERE status = 'New' AND reminder_sent_at IS NULL;`,
+  // password_hash is nullable for accounts that will sign in with Google.
+  `CREATE TABLE users (
+     id            uuid        PRIMARY KEY,
+     email         text        NOT NULL UNIQUE CHECK (email = lower(email)),
+     name          text        NOT NULL,
+     role          text        NOT NULL CHECK (role IN (${quoted(ROLES)})),
+     password_hash text,
+     disabled_at   timestamptz,
+     created_at    timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE sessions (
+     token_hash text        PRIMARY KEY,
+     user_id    uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     expires_at timestamptz NOT NULL
+   );
+   CREATE INDEX sessions_user_id ON sessions (user_id);`,
 ];

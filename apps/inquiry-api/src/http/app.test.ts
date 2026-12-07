@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { MemoryUserRepository } from "../adapters/memory-users.js";
+import { AuthService } from "../services/AuthService.js";
 import { InquiryService } from "../services/InquiryService.js";
 import { TeamNotifier } from "../services/TeamNotifier.js";
 import {
@@ -33,6 +35,8 @@ function setup(options: { allow?: boolean; max?: number } = {}) {
   });
   const app = createApp({
     inquiries,
+    auth: new AuthService(new MemoryUserRepository(), silentLogger),
+    inquiryStore: repository,
     allowedOrigins: [ORIGIN],
     rateLimit: { max: options.max ?? 5, windowMs: 60_000 },
     logger: silentLogger,

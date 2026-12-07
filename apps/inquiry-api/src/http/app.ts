@@ -5,12 +5,19 @@ import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod";
 
 import { inquirySubmissionSchema } from "../domain/inquiry.js";
-import type { Logger } from "../ports.js";
+import type { InquiryRepository, Logger } from "../ports.js";
+import type { AuthService } from "../services/AuthService.js";
 import type { InquiryService } from "../services/InquiryService.js";
+import { adminRoutes } from "./admin.js";
+import { clientIp, panelClientIp } from "./client-ip.js";
 import { RateLimiter } from "./rateLimit.js";
 
 interface AppDeps {
   inquiries: InquiryService;
+  auth: AuthService;
+  inquiryStore: InquiryRepository;
+  /** Shared with apps/admin; lets it report its visitor's address. */
+  panelSecret?: string;
   allowedOrigins: string[];
   rateLimit: { max: number; windowMs: number };
   logger: Logger;
@@ -27,6 +34,7 @@ interface AppDeps {
  *                      400 { ok:false, error:"invalid", fields:[...] }
  *                      403 { ok:false, error:"spam" }
  *                      413 / 415 / 429 / 503
+ * Sign-in and admin routes: see ./admin.ts
  */
 export function createApp(deps: AppDeps) {
   const app = new Hono();
@@ -82,6 +90,16 @@ export function createApp(deps: AppDeps) {
     },
   );
 
+  app.route(
+    "/",
+    adminRoutes({
+      auth: deps.auth,
+      inquiryStore: deps.inquiryStore,
+      clientIp: (c) => panelClientIp(c, deps.panelSecret) ?? deps.remoteAddress?.(c),
+      logger: deps.logger,
+    }),
+  );
+
   app.notFound((c) => c.json({ ok: false, error: "not_found" }, 404));
   app.onError((error, c) => {
     deps.logger.error("Unhandled error", { error: error.message, path: c.req.path });
@@ -89,12 +107,6 @@ export function createApp(deps: AppDeps) {
   });
 
   return app;
-}
-
-/** First address in X-Forwarded-For (set by Railway's proxy). */
-function clientIp(c: Context): string | undefined {
-  const forwarded = c.req.header("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || c.req.header("x-real-ip") || undefined;
 }
 
 function invalidFields(error: z.ZodError): string[] {

@@ -2,10 +2,13 @@ import { ConsoleLogger } from "./adapters/logger.js";
 import { LogMailer, ResendMailer, SmtpMailer } from "./adapters/mail.js";
 import { LogInquiryRepository } from "./adapters/log-repository.js";
 import { PostgresInquiryRepository } from "./adapters/postgres.js";
+import { MemoryUserRepository } from "./adapters/memory-users.js";
+import { PostgresUserRepository } from "./adapters/postgres-users.js";
 import { AllowAllGuard, TurnstileGuard } from "./adapters/turnstile.js";
 import { LogWhatsAppSender, WhatsAppCloudSender } from "./adapters/whatsapp.js";
 import type { AppConfig } from "./config.js";
 import type { InquiryRepository, Logger, Mailer, SpamGuard, WhatsAppSender } from "./ports.js";
+import { AuthService } from "./services/AuthService.js";
 import { InquiryService } from "./services/InquiryService.js";
 import { ReminderService } from "./services/ReminderService.js";
 import { TeamNotifier } from "./services/TeamNotifier.js";
@@ -20,6 +23,7 @@ export interface Container {
   notifier: TeamNotifier;
   inquiries: InquiryService;
   reminders: ReminderService;
+  auth: AuthService;
 }
 
 /** Wires adapters from configuration: real integrations when configured, logging otherwise. */
@@ -29,6 +33,12 @@ export function buildContainer(config: AppConfig): Container {
   const repository: InquiryRepository = config.databaseUrl
     ? new PostgresInquiryRepository(config.databaseUrl, logger)
     : new LogInquiryRepository(logger);
+
+  const users =
+    repository instanceof PostgresInquiryRepository
+      ? new PostgresUserRepository(repository.pool)
+      : new MemoryUserRepository();
+  const auth = new AuthService(users, logger);
 
   const mailer: Mailer = config.mail.resendApiKey
     ? new ResendMailer(config.mail.resendApiKey, config.mail.from)
@@ -76,6 +86,7 @@ export function buildContainer(config: AppConfig): Container {
     notifier,
     inquiries,
     reminders,
+    auth,
   };
 }
 
