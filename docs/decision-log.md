@@ -180,3 +180,9 @@ unless `--write`, never sending from a refund page).
 The website server deletes form inquiries, with the emails sent for them, 24 months after the last
 contact: receipt, a save in the panel or an email from the panel. `Agreement` counts as the privacy
 policy's partner exception. The period is counted for each inquiry, not for each person. One-to-one inquiries stay with their account.
+
+## D-036: Stay cards on partner platforms (2026-12-08, owner)
+
+A partner platform can use a stay card through the partner API (`partner-api.md`). It takes the whole
+remaining balance, the buyer confirms with an emailed 6-digit code, the system approves
+automatically, and a card used this way can never be refunded.

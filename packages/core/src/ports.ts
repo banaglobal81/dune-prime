@@ -120,6 +120,34 @@ export interface VoucherQuery {
   offset: number;
 }
 
+/** A redemption as the partner who started it sees it. */
+export interface RedemptionRecord {
+  id: string;
+  orderId: string;
+  serial: string;
+  partner: string;
+  /** The balance when started; once approved, what was moved. */
+  amount: number;
+  createdAt: string;
+  expiresAt: string;
+  /** These two are set together, on approval. */
+  reference?: string;
+  approvedAt?: string;
+}
+
+export interface NewRedemption {
+  id: string;
+  orderId: string;
+  partner: string;
+  /** The emailed code is never stored itself. */
+  codeHash: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export type ApprovalResult =
+  "approved" | "not_found" | "wrong_code" | "too_many" | "expired" | "unavailable";
+
 export interface VoucherRepository {
   /** In the order they were created. */
   listProducts(): Promise<Product[]>;
@@ -208,6 +236,32 @@ export interface VoucherRepository {
    */
   holdRefund(orderId: string, refunded: number, amount: number, at: Date): Promise<boolean>;
   releaseRefundHold(orderId: string): Promise<void>;
+  /*
+   * Partner redemptions. `startRedemption` and `approveRedemption` check and write in one step,
+   * holding the card like the stay and refund methods above. A card that has been redeemed can no
+   * longer be claimed for the policy refund or held for another refund.
+   */
+  findOrderBySerial(serial: string): Promise<string | null>;
+  /**
+   * Ends the card's earlier codes. "unavailable" for a card that cannot be used, is past its
+   * validity at `createdAt` or has no balance; "too_many" at the hourly limit of starts.
+   */
+  startRedemption(
+    redemption: NewRedemption,
+  ): Promise<{ amount: number } | "unavailable" | "too_many">;
+  /** Ends a pending code at `at`. */
+  expireRedemption(id: string, at: Date): Promise<void>;
+  /**
+   * Moves the whole balance to the partner and cancels the card's waiting date requests. Wrong
+   * codes are counted. An approved redemption answers "approved" again for the same code and
+   * changes nothing.
+   */
+  approveRedemption(
+    attempt: { id: string; partner: string; codeHash: string; reference: string },
+    at: Date,
+  ): Promise<ApprovalResult>;
+  /** Null unless this partner started it. */
+  findRedemption(id: string, partner: string): Promise<RedemptionRecord | null>;
 }
 
 export type PaymentEvent =

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { addStay, decideStay } from "@/app/actions";
 import { ActionForm } from "@/app/ActionForm";
 import { Emails } from "@/app/Emails";
+import { ExternalUses } from "@/app/ExternalUses";
 import { when } from "@/lib/format";
 import { strings } from "@/lib/strings";
 import { PAGE_SIZE } from "@/server/panel";
@@ -177,6 +178,9 @@ export default async function VouchersPage({
             <p>
               {textFor(voucher.texts, "ko").name} · {usd(voucher.value)}
               {usedAmount(voucher.stays) ? ` · ${t.used} ${usd(usedAmount(voucher.stays))}` : ""}
+              {voucher.externalAmount
+                ? ` · ${strings.external.total} ${usd(voucher.externalAmount)}`
+                : ""}
               {voucher.refunded ? ` · ${t.refunded} ${usd(voucher.refunded)}` : ""}
             </p>
             {voucher.policyRefundedAt ? (
@@ -196,11 +200,17 @@ export default async function VouchersPage({
                 {t.payment}
               </a>
             </p>
+            <ExternalUses uses={voucher.redemptions} />
+            {voucher.externalAmount > 0 ? (
+              <p className="error">{strings.external.noRefund}</p>
+            ) : null}
             {/* Also for a refunded voucher: a refund can fail after it was recorded. */}
             {data.canRefund && !voucher.disputedAt ? (
               <p>
                 <Link href={`/vouchers/${voucher.id}/refund`} prefetch={false}>
-                  {voucher.refunded < voucher.value && !voucher.policyRefundedAt
+                  {voucher.refunded < voucher.value &&
+                  !voucher.policyRefundedAt &&
+                  !voucher.externalAmount
                     ? strings.refund.open
                     : strings.refund.check}
                 </Link>

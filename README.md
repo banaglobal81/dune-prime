@@ -31,5 +31,6 @@ npm run format
 | [Local development](docs/local-dev.md)           | Running and checking on your machine |
 | [Hosting runbook](docs/hosting-runbook.md)       | Railway settings, deploy, recovery   |
 | [Security checklist](docs/security-checklist.md) | Controls to keep                     |
+| [Partner API](docs/partner-api.md)               | Stay card use on partner platforms   |
 | [Test plan](docs/test-plan.md)                   | What is tested, and how              |
 | [Go-live readiness](docs/go-live-readiness.md)   | What is still open                   |

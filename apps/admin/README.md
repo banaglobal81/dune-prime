@@ -22,7 +22,8 @@ Variables are listed in [`.env.example`](.env.example); both groups are optional
   cancelling or recording a stay emails the guest in the order's language, and the team can write to
   an inquiry sender or a card buyer. Replies go to `MAIL_REPLY_TO`, otherwise hello@dunepr.com.
   Each attempt is recorded with sender and time. A failed email never undoes a decision.
-- **Refunds** (`STRIPE_REFUND_KEY`): full or partial, up to the unused balance, after a confirmation step. Without the key the
+- **Refunds** (`STRIPE_REFUND_KEY`): full or partial, up to the unused balance, after a confirmation step. A card used on a partner
+  platform gets no refund of any kind. Without the key the
   panel points to Stripe's dashboard.
 
 ## Accounts

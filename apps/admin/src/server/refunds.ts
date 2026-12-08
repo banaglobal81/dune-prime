@@ -13,6 +13,7 @@ export type RefundError =
   | "not_available"
   | "not_eligible"
   | "closed"
+  | "external"
   | "too_soon"
   | "changed"
   | "too_much"
@@ -25,7 +26,7 @@ export interface RefundState {
   refunded: number;
   /** Deducted for confirmed stays. */
   used: number;
-  /** The unused balance: the most that can be refunded here. */
+  /** The most that can be refunded here: the unused balance, or 0 after use at a partner. */
   left: number;
   policy: {
     /** What the policy refund gives back. */
@@ -85,8 +86,9 @@ export class Refunds {
               ? "yes"
               : "wait",
       };
-      // The fee kept on a closed card is not a balance.
-      const left = closed ? 0 : Math.max(0, voucher.value - used - refunded);
+      // The fee kept on a closed card is not a balance, and a card used at a partner gets no refund.
+      const left =
+        closed || voucher.externalAmount > 0 ? 0 : Math.max(0, voucher.value - used - refunded);
       return { voucher, refunded, used, left, policy };
     } catch (error) {
       this.report("Could not read refunds", orderId, error);
@@ -119,6 +121,7 @@ export class Refunds {
       }
       // Refunds made elsewhere and not yet recorded: releasing the hold below must not free them.
       if (refunded > voucher.refunded) await this.vouchers.recordRefund(voucher, refunded);
+      if (voucher.externalAmount > 0) return "external";
       // Takes the amount out of the balance first, so a stay confirmed meanwhile cannot spend it.
       if (amount > left || !(await this.vouchers.holdRefund(orderId, refunded, amount))) {
         return "too_much";
@@ -175,6 +178,7 @@ export class Refunds {
         await this.vouchers.recordRefund(voucher, refunded);
         return "not_eligible";
       }
+      if (voucher.externalAmount > 0) return "external";
       if (!(await this.vouchers.claimPolicyRefund(orderId, policy.requestedOn))) {
         return "not_eligible";
       }

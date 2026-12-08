@@ -102,10 +102,13 @@ export default async function MemberInquiriesPage({
                   · <strong>{strings.vouchers.states[voucherState(card, today)]}</strong> ·{" "}
                   {usd(card.value)} · {strings.vouchers.balance(usd(balanceOf(card)))}
                 </p>
+                {card.externalAmount > 0 ? (
+                  <p className="error">{strings.external.noRefund}</p>
+                ) : null}
                 {data.canRefund && !card.disputedAt ? (
                   <p>
                     <Link href={`/vouchers/${card.id}/refund?requested=${sentOn}`} prefetch={false}>
-                      {t.refund(sentOn)}
+                      {card.externalAmount > 0 ? strings.refund.check : t.refund(sentOn)}
                     </Link>
                   </p>
                 ) : null}

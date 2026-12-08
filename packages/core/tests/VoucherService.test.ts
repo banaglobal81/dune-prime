@@ -353,3 +353,122 @@ describe("validity", () => {
     expect(addMonths("2026-12-31", 2)).toBe("2027-02-28");
   });
 });
+
+describe("partner redemption", () => {
+  const minutes = (n: number) => (clock = new Date(clock.getTime() + n * 60_000));
+
+  async function started() {
+    const { serial } = await mine();
+    const result = await service.startRedemption("Partner", serial!);
+    if (typeof result === "string") throw new Error(result);
+    return result;
+  }
+  const confirm = (id: string, code: string, partner = "Partner") =>
+    service.confirmRedemption(partner, id, code, "order-1");
+  const wrong = (code: string) => (code === "000000" ? "000001" : "000000");
+
+  it("moves the whole balance once, cancels waiting requests and ends refunds", async () => {
+    const orderId = await bought();
+    await record(orderId, 100_000);
+    await service.requestStay(BUYER.id, { orderId, checkIn: "2027-01-10", nights: 1, note: "" });
+    const first = await started();
+    expect(first.amount).toBe(400_000);
+    expect(first.code).toMatch(/^\d{6}$/);
+
+    const result = await confirm(first.id, first.code);
+    expect(result).toMatchObject({ amount: 400_000, reference: "order-1" });
+    // Repeating it answers the same and moves nothing.
+    minutes(60);
+    expect(await confirm(first.id, first.code)).toEqual(result);
+    expect(await confirm(first.id, wrong(first.code))).toBe("wrong_code");
+
+    const card = await mine();
+    expect(card.externalAmount).toBe(400_000);
+    expect(card.redemptions).toMatchObject([{ id: first.id, partner: "Partner" }]);
+    expect(card.stays.map((s) => s.status).sort()).toEqual(["cancelled", "confirmed"]);
+    expect(await balance()).toBe(0);
+    expect(voucherState(card, service.today(), clock)).toBe("used");
+    expect(await service.claimPolicyRefund(orderId, service.today())).toBe(false);
+    expect(await service.holdRefund(orderId, 0, 1)).toBe(false);
+    expect(await service.policyBlocks(card, 0, service.today())).toContain("external");
+    expect(await service.startRedemption("Partner", card.serial!)).toBe("unavailable");
+
+    // A cancelled stay returns its amount, which can be redeemed again but never refunded.
+    const stay = card.stays.find((s) => s.status === "confirmed")!;
+    await service.decideStay(stay.id, "cancelled");
+    expect(await service.holdRefund(orderId, 0, 1)).toBe(false);
+    const again = await started();
+    expect(await confirm(again.id, again.code)).toMatchObject({ amount: 100_000 });
+    expect((await mine()).externalAmount).toBe(500_000);
+  });
+
+  it("allows five attempts, and a newer or older code ends the one before", async () => {
+    await bought();
+    const first = await started();
+    for (let i = 0; i < 5; i += 1) {
+      expect(await confirm(first.id, wrong(first.code))).toBe("wrong_code");
+    }
+    expect(await confirm(first.id, first.code)).toBe("too_many");
+
+    const second = await started();
+    expect(await confirm(first.id, first.code)).toBe("expired");
+    expect(await confirm(second.id, second.code, "Other")).toBe("not_found");
+    expect(await service.findRedemption("Other", second.id)).toBeNull();
+    expect(await service.findRedemption("Partner", second.id)).toMatchObject({ status: "pending" });
+    minutes(10);
+    expect(await confirm(second.id, second.code)).toBe("expired");
+    expect(await service.findRedemption("Partner", second.id)).toMatchObject({ status: "expired" });
+    expect((await mine()).externalAmount).toBe(0);
+  });
+
+  it("accepts five starts an hour per card, under any partner", async () => {
+    await bought();
+    const { serial } = await mine();
+    for (let i = 0; i < 5; i += 1) await started();
+    const typed = serial!.toLowerCase().replaceAll("-", " ");
+    expect(await service.startRedemption("Other", typed)).toBe("too_many");
+    minutes(60);
+    expect(await service.startRedemption("Other", typed)).toHaveProperty("code");
+  });
+
+  it("accepts ten starts a day per card", async () => {
+    await bought();
+    const { serial } = await mine();
+    for (let i = 0; i < 5; i += 1) await started();
+    minutes(60);
+    for (let i = 0; i < 5; i += 1) await started();
+    minutes(60);
+    expect(await service.startRedemption("Partner", serial!)).toBe("too_many");
+    minutes(23 * 60);
+    expect(await service.startRedemption("Partner", serial!)).toHaveProperty("code");
+  });
+
+  it("refuses unknown, disputed, refunded, closed and expired cards", async () => {
+    const orderId = await bought();
+    const { serial } = await mine();
+    const start = () => service.startRedemption("Partner", serial!);
+    expect(await service.startRedemption("Partner", "DP-2222-2222-2222")).toBe("not_found");
+    expect(await service.startRedemption("Partner", "nonsense")).toBe("not_found");
+
+    const pending = await started();
+    await receive({ type: "disputed", paymentIntentId: "pi_1", open: true });
+    expect(await start()).toBe("unavailable");
+    expect(await confirm(pending.id, pending.code)).toBe("unavailable");
+    await receive({ type: "disputed", paymentIntentId: "pi_1", open: false });
+
+    await service.claimPolicyRefund(orderId, service.today());
+    expect(await start()).toBe("unavailable");
+    await service.releasePolicyRefund(orderId);
+
+    // Even a part being refunded keeps the whole card from a partner.
+    await service.holdRefund(orderId, 0, 1);
+    expect(await start()).toBe("unavailable");
+    await service.releaseRefundHold(orderId);
+
+    clock = new Date("2028-01-01T00:00:00Z");
+    expect(await start()).toBe("unavailable");
+    clock = new Date("2026-12-09T00:00:00Z");
+    await receive({ type: "refunded", paymentIntentId: "pi_1", total: 500_000 });
+    expect(await start()).toBe("unavailable");
+  });
+});

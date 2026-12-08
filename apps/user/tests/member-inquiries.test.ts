@@ -52,6 +52,7 @@ beforeEach(async () => {
       locale: "en",
       createdAt: at,
       refunded: 0,
+      externalAmount: 0,
     });
     await cards.markPaid(orderId, `pi_${serial}`, new Date(), "2099-01-01", serial);
     return orderId;

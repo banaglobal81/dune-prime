@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
@@ -13,9 +13,11 @@ import {
   dubaiDate,
   heldAmount,
   newSerial,
+  parseSerial,
   policyRefundAmount,
   POLICY_REOPEN_AFTER_MS,
   policyRefundBlocks,
+  REDEMPTION_CODE_MS,
   textFor,
   usedAmount,
   voucherState,
@@ -27,9 +29,11 @@ import {
   type Voucher,
 } from "../domain/voucher";
 import type {
+  ApprovalResult,
   Logger,
   PaymentEvent,
   PaymentGateway,
+  RedemptionRecord,
   VoucherQuery,
   VoucherRepository,
 } from "../ports";
@@ -42,6 +46,10 @@ interface StayInput {
   nights: number;
   note: string;
 }
+
+/** Bound to its redemption, so equal codes do not look equal in the database. */
+const codeHash = (redemptionId: string, code: string) =>
+  createHash("sha256").update(`${redemptionId}:${code}`).digest("hex");
 
 /**
  * Stay cards. A voucher exists once the payment provider says the money arrived; a browser
@@ -113,6 +121,7 @@ export class VoucherService {
       locale: request.locale,
       createdAt: now.toISOString(),
       refunded: 0,
+      externalAmount: 0,
     };
     if (!(await this.repository.createOrder(order))) return "limit";
     try {
@@ -213,6 +222,76 @@ export class VoucherService {
     const voucher = await this.repository.findVoucher(orderId);
     if (voucher?.userId !== userId || !voucher.stays.some((s) => s.id === stayId)) return false;
     return this.repository.changeStay(stayId, ["requested"], "cancelled", this.now());
+  }
+
+  /* Partner platforms. */
+
+  /**
+   * Makes the code that will move the card's balance to `partner`. The caller emails it to the
+   * buyer and, if that fails, ends it with `expireRedemption`.
+   */
+  async startRedemption(
+    partner: string,
+    typedSerial: string,
+  ): Promise<
+    | {
+        id: string;
+        code: string;
+        amount: number;
+        expiresAt: string;
+        voucher: Voucher;
+      }
+    | "not_found"
+    | "unavailable"
+    | "too_many"
+  > {
+    const serial = parseSerial(typedSerial);
+    const orderId = serial && (await this.repository.findOrderBySerial(serial));
+    const voucher = orderId ? await this.repository.findVoucher(orderId) : null;
+    if (!voucher) return "not_found";
+    const now = this.now();
+    const id = randomUUID();
+    const code = String(randomInt(1_000_000)).padStart(6, "0");
+    const expiresAt = new Date(now.getTime() + REDEMPTION_CODE_MS).toISOString();
+    const started = await this.repository.startRedemption({
+      id,
+      orderId: voucher.id,
+      partner,
+      codeHash: codeHash(id, code),
+      createdAt: now.toISOString(),
+      expiresAt,
+    });
+    if (typeof started === "string") return started;
+    return { id, code, amount: started.amount, expiresAt, voucher };
+  }
+
+  async expireRedemption(id: string): Promise<void> {
+    return this.repository.expireRedemption(id, this.now());
+  }
+
+  /** The code the buyer received approves at once. See `VoucherRepository`. */
+  async confirmRedemption(
+    partner: string,
+    id: string,
+    code: string,
+    reference: string,
+  ): Promise<RedemptionRecord | Exclude<ApprovalResult, "approved">> {
+    const result = await this.repository.approveRedemption(
+      { id, partner, codeHash: codeHash(id, code), reference },
+      this.now(),
+    );
+    if (result !== "approved") return result;
+    return (await this.repository.findRedemption(id, partner))!;
+  }
+
+  async findRedemption(
+    partner: string,
+    id: string,
+  ): Promise<(RedemptionRecord & { status: "pending" | "approved" | "expired" }) | null> {
+    const found = await this.repository.findRedemption(id, partner);
+    if (!found) return null;
+    const open = found.expiresAt > this.now().toISOString();
+    return { ...found, status: found.approvedAt ? "approved" : open ? "pending" : "expired" };
   }
 
   /* The team. */

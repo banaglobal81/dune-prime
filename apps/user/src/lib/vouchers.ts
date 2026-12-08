@@ -41,6 +41,15 @@ export interface StayView {
   amount: number;
 }
 
+/** Use of the card on a partner platform, which moved its balance there. */
+export interface PartnerUseView {
+  id: string;
+  partner: string;
+  amount: number;
+  /** ISO time of the approval. */
+  approvedAt: string;
+}
+
 export interface VoucherView {
   id: string;
   /** DP-XXXX-XXXX-XXXX */
@@ -56,6 +65,7 @@ export interface VoucherView {
   /** Dates can be requested only while "active". */
   state: "active" | "used" | "expired" | "refunded" | "disputed";
   stays: StayView[];
+  redemptions: PartnerUseView[];
 }
 
 /** The card face's colour, by value range (US cents). */

@@ -277,6 +277,7 @@ async function sold() {
     locale: "ko",
     createdAt: at,
     refunded: 0,
+    externalAmount: 0,
   });
   await vouchers.markPaid(ORDER, "pi_1", clock, "2027-12-07", "DP-ABCD-EFGH-JKMN");
   const request = { id: STAY, orderId: ORDER, checkIn: "2027-01-10", nights: 2, note: "" };
@@ -401,6 +402,29 @@ describe("card balance", () => {
     // Once recorded, the hold is gone and the rest can be spent.
     const rest = await panel.decideStay(token, STAY, "confirmed", "", true, "1000");
     expect(rest).toMatchObject({ ok: true });
+  });
+});
+
+describe("a card used at a partner", () => {
+  it("is not refunded in any way", async () => {
+    await sold();
+    const token = await signIn();
+    const use = { id: randomUUID(), partner: "Partner", codeHash: "hash" };
+    const createdAt = clock.toISOString();
+    const expiresAt = new Date(clock.getTime() + 600_000).toISOString();
+    await vouchers.startRedemption({ ...use, orderId: ORDER, createdAt, expiresAt });
+    expect(await vouchers.approveRedemption({ ...use, reference: "A-1" }, clock)).toBe("approved");
+
+    expect(await panel.refundState(token, ORDER)).toMatchObject({
+      left: 0,
+      policy: { blocks: expect.arrayContaining(["external"]) },
+    });
+    const attempt = randomUUID();
+    const form = { amount: "1", expected: 0, attempt, confirmed: true };
+    expect(await panel.refund(token, ORDER, form)).toMatchObject({ error: "external" });
+    const policy = { requestedOn: "2026-12-07", attempt, confirmed: true };
+    expect(await panel.policyRefund(token, ORDER, policy)).toMatchObject({ error: "external" });
+    expect(stripe.made.size).toBe(0);
   });
 });
 

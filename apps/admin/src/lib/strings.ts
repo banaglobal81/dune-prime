@@ -168,6 +168,13 @@ export const strings = {
     history: "보낸 메일",
     notSent: "발송 실패",
   },
+  external: {
+    title: "외부 파트너 사용 (두바이 시각)",
+    total: "외부 사용",
+    reference: "파트너 참조번호",
+    noRefund:
+      "외부 파트너 플랫폼에서 사용한 카드는 정책 환불과 예외 환불 모두 할 수 없습니다. Stripe 대시보드에서도 환불하지 마세요.",
+  },
   refund: {
     title: "환불",
     open: "환불하기",
@@ -191,6 +198,7 @@ export const strings = {
     policyBlocked: "이 카드는 정책 환불 대상이 아닙니다.",
     policyBlocks: {
       done: "이 카드는 이미 정책 환불로 종료되었습니다.",
+      external: "외부 파트너 플랫폼에서 사용한 카드입니다.",
       bad_date: "요청일은 결제일부터 오늘까지의 날짜여야 합니다.",
       disputed: "결제 이의가 걸려 있습니다.",
       refunded: "이미 환불한 금액이 있습니다.",
@@ -237,6 +245,7 @@ export const strings = {
       changed: "그 사이 환불 금액이 바뀌었습니다. 화면을 새로 고쳐 확인한 뒤 다시 시도해 주세요.",
       not_eligible: "정책 환불 대상이 아닙니다. 화면을 새로 고쳐 사유를 확인해 주세요.",
       closed: "정책 환불로 종료된 카드는 여기서 더 환불할 수 없습니다.",
+      external: "외부 파트너 플랫폼에서 사용한 카드는 환불할 수 없습니다.",
       too_soon: "마지막 시도 후 1시간이 지난 뒤에 다시 시도해 주세요.",
       too_much: "미사용 잔액을 넘습니다. 화면을 새로 고쳐 확인해 주세요.",
       busy: "이 결제의 환불이 처리 중입니다. 잠시 후 확인해 주세요.",

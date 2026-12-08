@@ -171,4 +171,21 @@ export const MIGRATIONS: readonly string[] = [
      WHERE answered_at IS NULL;`,
   // When the team last saved the inquiry in the panel, for the retention period.
   `ALTER TABLE inquiries ADD COLUMN last_contact_at timestamptz;`,
+  // Stay card balances moved to partner platforms: what has left each card, and every code sent.
+  `ALTER TABLE voucher_orders
+     ADD COLUMN external_amount integer NOT NULL DEFAULT 0 CHECK (external_amount >= 0);
+   CREATE TABLE voucher_redemptions (
+     id          uuid        PRIMARY KEY,
+     order_id    uuid        NOT NULL REFERENCES voucher_orders (id),
+     partner     text        NOT NULL,
+     code_hash   text        NOT NULL,
+     attempts    integer     NOT NULL DEFAULT 0,
+     amount      integer     NOT NULL CHECK (amount > 0),
+     created_at  timestamptz NOT NULL,
+     expires_at  timestamptz NOT NULL,
+     reference   text,
+     approved_at timestamptz,
+     CHECK (num_nonnulls(reference, approved_at) IN (0, 2))
+   );
+   CREATE INDEX voucher_redemptions_order_id ON voucher_redemptions (order_id, created_at);`,
 ];

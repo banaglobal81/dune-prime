@@ -4,17 +4,28 @@ import type { SupportedLocale } from "../domain/inquiry";
 import {
   CHECKOUT_HOLD_MS,
   DAILY_CARD_LIMIT,
+  dubaiDate,
   dubaiDayStart,
   policyRefundBlocks,
+  REDEMPTION_CODE_ATTEMPTS,
+  REDEMPTION_STARTS_PER_DAY,
+  REDEMPTION_STARTS_PER_HOUR,
   REFUND_HOLD_MS,
   type Order,
   type Product,
+  type Redemption,
   type Stay,
   type StayStatus,
   type Voucher,
   type VoucherTexts,
 } from "../domain/voucher";
-import type { VoucherQuery, VoucherRepository } from "../ports";
+import type {
+  ApprovalResult,
+  NewRedemption,
+  RedemptionRecord,
+  VoucherQuery,
+  VoucherRepository,
+} from "../ports";
 
 interface ProductRow {
   id: string;
@@ -42,6 +53,7 @@ interface OrderRow {
   valid_until: string | null;
   serial: string | null;
   refunded: number;
+  external_amount: number;
   refund_hold: number;
   refund_hold_until: Date | null;
   disputed_at: Date | null;
@@ -63,9 +75,24 @@ interface StayRow {
   decided_at: Date | null;
 }
 
+interface RedemptionRow {
+  id: string;
+  order_id: string;
+  partner: string;
+  code_hash: string;
+  attempts: number;
+  amount: number;
+  created_at: Date;
+  expires_at: Date;
+  reference: string | null;
+  approved_at: Date | null;
+}
+
 interface LockedCard {
   value: number;
   refunded: number;
+  external: number;
+  validUntil: string | null;
   hold: number;
   holdUntil: Date | null;
   paidAt: Date | null;
@@ -96,7 +123,15 @@ const toStay = (row: StayRow): Stay => ({
   decidedAt: row.decided_at?.toISOString(),
 });
 
-const toVoucher = (row: OrderRow, stays: Stay[]): Voucher => ({
+const toRedemption = (row: RedemptionRow): Redemption => ({
+  id: row.id,
+  partner: row.partner,
+  reference: row.reference!,
+  amount: row.amount,
+  approvedAt: row.approved_at!.toISOString(),
+});
+
+const toVoucher = (row: OrderRow, stays: Stay[], redemptions: Redemption[]): Voucher => ({
   id: row.id,
   userId: row.user_id,
   productId: row.product_id,
@@ -112,12 +147,14 @@ const toVoucher = (row: OrderRow, stays: Stay[]): Voucher => ({
   validUntil: row.valid_until ?? undefined,
   serial: row.serial ?? undefined,
   refunded: row.refunded,
+  externalAmount: row.external_amount,
   refundHold: row.refund_hold || undefined,
   refundHoldUntil: row.refund_hold_until?.toISOString(),
   disputedAt: row.disputed_at?.toISOString(),
   policyRefundedAt: row.policy_refunded_at?.toISOString(),
   policyRequestedOn: row.policy_requested_on ?? undefined,
   stays,
+  redemptions,
   buyer: { name: row.buyer_name, email: row.buyer_email },
 });
 
@@ -263,7 +300,7 @@ export class PostgresVoucherRepository implements VoucherRepository {
   async claimPolicyRefund(orderId: string, at: Date, requestedOn: string) {
     try {
       return await this.locked(orderId, async (client, card) => {
-        if (!card.paidAt) return false;
+        if (!card.paidAt || card.external > 0) return false;
         const close = async (date: string | null) => {
           await client.query(
             `UPDATE voucher_orders SET policy_refunded_at = $2,
@@ -281,6 +318,7 @@ export class PostgresVoucherRepository implements VoucherRepository {
             paidAt: card.paidAt.toISOString(),
             disputedAt: card.disputed ? "yes" : undefined,
             refunded: card.refunded,
+            externalAmount: card.external,
             used: await this.used(client, orderId),
             held: card.holdUntil && card.holdUntil > at ? card.hold : 0,
             accountHadOne: false,
@@ -463,7 +501,9 @@ export class PostgresVoucherRepository implements VoucherRepository {
   async holdRefund(orderId: string, refunded: number, amount: number, at: Date) {
     return this.locked(orderId, async (client, card) => {
       // A fully refunded record may be stale (a refund that failed), so it does not block.
-      if (!card.paidAt || card.disputed || card.policyRefundedAt) return false;
+      if (!card.paidAt || card.disputed || card.policyRefundedAt || card.external > 0) {
+        return false;
+      }
       if ((await this.used(client, orderId)) + refunded + amount > card.value) return false;
       await client.query(
         "UPDATE voucher_orders SET refund_hold = $2, refund_hold_until = $3 WHERE id = $1",
@@ -480,6 +520,140 @@ export class PostgresVoucherRepository implements VoucherRepository {
     );
   }
 
+  async findOrderBySerial(serial: string) {
+    const { rows } = await this.pool.query<{ id: string }>(
+      "SELECT id FROM voucher_orders WHERE serial = $1 AND paid_at IS NOT NULL",
+      [serial],
+    );
+    return rows[0]?.id ?? null;
+  }
+
+  async startRedemption(r: NewRedemption) {
+    const at = new Date(r.createdAt);
+    return this.locked<{ amount: number } | "unavailable" | "too_many">(
+      r.orderId,
+      async (client, card) => {
+        const amount = await this.redeemable(client, r.orderId, card, at);
+        if (!amount) return "unavailable";
+        const { rows } = await client.query<{ hour: number; day: number }>(
+          `SELECT count(*) FILTER (WHERE created_at > $2)::int AS hour, count(*)::int AS day
+           FROM voucher_redemptions WHERE order_id = $1 AND created_at > $3`,
+          [
+            r.orderId,
+            new Date(at.getTime() - 60 * 60_000),
+            new Date(at.getTime() - 24 * 60 * 60_000),
+          ],
+        );
+        const { hour = 0, day = 0 } = rows[0] ?? {};
+        if (hour >= REDEMPTION_STARTS_PER_HOUR || day >= REDEMPTION_STARTS_PER_DAY) {
+          return "too_many";
+        }
+        await client.query(
+          `UPDATE voucher_redemptions SET expires_at = $2
+           WHERE order_id = $1 AND approved_at IS NULL AND expires_at > $2`,
+          [r.orderId, at],
+        );
+        await client.query(
+          `INSERT INTO voucher_redemptions
+             (id, order_id, partner, code_hash, amount, created_at, expires_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [r.id, r.orderId, r.partner, r.codeHash, amount, r.createdAt, r.expiresAt],
+        );
+        return { amount };
+      },
+      "unavailable",
+    );
+  }
+
+  async expireRedemption(id: string, at: Date) {
+    await this.pool.query(
+      `UPDATE voucher_redemptions SET expires_at = $2
+       WHERE id = $1 AND approved_at IS NULL AND expires_at > $2`,
+      [id, at],
+    );
+  }
+
+  async approveRedemption(
+    attempt: { id: string; partner: string; codeHash: string; reference: string },
+    at: Date,
+  ) {
+    const mine = "SELECT * FROM voucher_redemptions WHERE id = $1 AND partner = $2";
+    const found = await this.pool.query<RedemptionRow>(mine, [attempt.id, attempt.partner]);
+    const orderId = found.rows[0]?.order_id;
+    if (!orderId) return "not_found";
+    return this.locked<ApprovalResult>(
+      orderId,
+      async (client, card) => {
+        // Read again now that the card is held: the code, its attempts and approval change only so.
+        const { rows } = await client.query<RedemptionRow>(`${mine} FOR UPDATE`, [
+          attempt.id,
+          attempt.partner,
+        ]);
+        const row = rows[0];
+        if (!row) return "not_found";
+        const right = row.code_hash === attempt.codeHash;
+        if (row.approved_at) return right ? "approved" : "wrong_code";
+        if (row.expires_at <= at) return "expired";
+        if (row.attempts >= REDEMPTION_CODE_ATTEMPTS) return "too_many";
+        if (!right) {
+          await client.query(
+            "UPDATE voucher_redemptions SET attempts = attempts + 1 WHERE id = $1",
+            [row.id],
+          );
+          return "wrong_code";
+        }
+        const amount = await this.redeemable(client, orderId, card, at);
+        if (!amount) return "unavailable";
+        await client.query(
+          "UPDATE voucher_orders SET external_amount = external_amount + $2 WHERE id = $1",
+          [orderId, amount],
+        );
+        await client.query(
+          `UPDATE voucher_stays SET status = 'cancelled', decided_at = $2
+           WHERE order_id = $1 AND status = 'requested'`,
+          [orderId, at],
+        );
+        await client.query(
+          `UPDATE voucher_redemptions SET amount = $2, reference = $3, approved_at = $4
+           WHERE id = $1`,
+          [row.id, amount, attempt.reference, at],
+        );
+        return "approved";
+      },
+      "not_found",
+    );
+  }
+
+  async findRedemption(id: string, partner: string): Promise<RedemptionRecord | null> {
+    const { rows } = await this.pool.query<RedemptionRow & { serial: string }>(
+      `SELECT r.*, o.serial FROM voucher_redemptions r JOIN voucher_orders o ON o.id = r.order_id
+       WHERE r.id = $1 AND r.partner = $2`,
+      [id, partner],
+    );
+    const row = rows[0];
+    return row
+      ? {
+          id: row.id,
+          orderId: row.order_id,
+          serial: row.serial,
+          partner: row.partner,
+          amount: row.amount,
+          createdAt: row.created_at.toISOString(),
+          expiresAt: row.expires_at.toISOString(),
+          reference: row.reference ?? undefined,
+          approvedAt: row.approved_at?.toISOString(),
+        }
+      : null;
+  }
+
+  /** What a partner could take at `at`: the balance of a usable card still valid. */
+  private async redeemable(client: pg.PoolClient, orderId: string, card: LockedCard, at: Date) {
+    if (!card.usable || !card.validUntil || dubaiDate(at) > card.validUntil) return 0;
+    // A card is not both refunded and used outside: wait for a refund in progress.
+    if (card.hold && card.holdUntil && card.holdUntil > at) return 0;
+    return Math.max(0, await this.left(client, orderId, card, at));
+  }
+
   private async used(client: pg.PoolClient, orderId: string) {
     const { rows } = await client.query<{ used: string }>(
       `SELECT COALESCE(sum(amount), 0) AS used FROM voucher_stays
@@ -492,19 +666,23 @@ export class PostgresVoucherRepository implements VoucherRepository {
   /** The balance at `at`, read while the card's row is held. */
   private async left(client: pg.PoolClient, orderId: string, card: LockedCard, at: Date) {
     const held = card.holdUntil && card.holdUntil > at ? card.hold : 0;
-    return card.value - (await this.used(client, orderId)) - card.refunded - held;
+    const used = await this.used(client, orderId);
+    return card.value - used - card.external - card.refunded - held;
   }
 
   /** Runs `work` while holding the order's row, so changes to its balance happen in turn. */
-  private async locked(
+  private async locked<T = boolean>(
     orderId: string,
-    work: (client: pg.PoolClient, card: LockedCard) => Promise<boolean>,
-  ) {
+    work: (client: pg.PoolClient, card: LockedCard) => Promise<T>,
+    /** The answer when there is no such order. */
+    missing = false as T,
+  ): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
       const { rows } = await client.query<LockedCard>(
-        `SELECT value, refunded, refund_hold AS hold, refund_hold_until AS "holdUntil",
+        `SELECT value, refunded, external_amount AS external,
+           valid_until::text AS "validUntil", refund_hold AS hold, refund_hold_until AS "holdUntil",
            paid_at AS "paidAt", disputed_at IS NOT NULL AS disputed,
            policy_refunded_at AS "policyRefundedAt",
            (paid_at IS NOT NULL AND disputed_at IS NULL AND policy_refunded_at IS NULL
@@ -512,7 +690,7 @@ export class PostgresVoucherRepository implements VoucherRepository {
          FROM voucher_orders WHERE id = $1 FOR UPDATE`,
         [orderId],
       );
-      const result = rows[0] ? await work(client, rows[0]) : false;
+      const result = rows[0] ? await work(client, rows[0]) : missing;
       await client.query("COMMIT");
       return result;
     } catch (error) {
@@ -531,8 +709,17 @@ export class PostgresVoucherRepository implements VoucherRepository {
        WHERE order_id = ANY($1) ORDER BY created_at, id`,
       [rows.map((row) => row.id)],
     );
+    const redemptions = await this.pool.query<RedemptionRow>(
+      `SELECT * FROM voucher_redemptions
+       WHERE order_id = ANY($1) AND approved_at IS NOT NULL ORDER BY approved_at, id`,
+      [rows.map((row) => row.id)],
+    );
     return rows.map((row) =>
-      toVoucher(row, stays.rows.filter((s) => s.order_id === row.id).map(toStay)),
+      toVoucher(
+        row,
+        stays.rows.filter((s) => s.order_id === row.id).map(toStay),
+        redemptions.rows.filter((r) => r.order_id === row.id).map(toRedemption),
+      ),
     );
   }
 }

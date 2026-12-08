@@ -2,10 +2,14 @@ import {
   balanceOf,
   CHECKOUT_HOLD_MS,
   DAILY_CARD_LIMIT,
+  dubaiDate,
   dubaiDayStart,
   heldAmount,
   isUsable,
   policyRefundBlocks,
+  REDEMPTION_CODE_ATTEMPTS,
+  REDEMPTION_STARTS_PER_DAY,
+  REDEMPTION_STARTS_PER_HOUR,
   REFUND_HOLD_MS,
   usedAmount,
   type Order,
@@ -14,7 +18,20 @@ import {
   type StayStatus,
   type Voucher,
 } from "../domain/voucher";
-import type { VoucherQuery, VoucherRepository } from "../ports";
+import type {
+  ApprovalResult,
+  NewRedemption,
+  RedemptionRecord,
+  VoucherQuery,
+  VoucherRepository,
+} from "../ports";
+
+type StoredRedemption = NewRedemption & {
+  amount: number;
+  attempts: number;
+  reference?: string;
+  approvedAt?: string;
+};
 
 type Buyer = (userId: string) => Promise<{ name: string; email: string } | null>;
 
@@ -24,6 +41,7 @@ export class MemoryVoucherRepository implements VoucherRepository {
   private readonly deleted = new Set<string>();
   private readonly orders = new Map<string, Order>();
   private readonly stays: Stay[] = [];
+  private readonly redemptions: StoredRedemption[] = [];
 
   constructor(private readonly buyer: Buyer) {}
 
@@ -90,7 +108,7 @@ export class MemoryVoucherRepository implements VoucherRepository {
 
   async claimPolicyRefund(orderId: string, at: Date, requestedOn: string) {
     const order = this.orders.get(orderId);
-    if (!order?.paidAt) return false;
+    if (!order?.paidAt || order.externalAmount > 0) return false;
     if (order.policyRefundedAt) {
       if (order.refunded !== 0 || order.disputedAt) return false;
       order.policyRefundedAt = at.toISOString();
@@ -220,6 +238,7 @@ export class MemoryVoucherRepository implements VoucherRepository {
   async holdRefund(orderId: string, refunded: number, amount: number, at: Date) {
     const order = this.orders.get(orderId);
     if (!order?.paidAt || order.disputedAt || order.policyRefundedAt) return false;
+    if (order.externalAmount > 0) return false;
     if (usedAmount(this.staysOf(orderId)) + refunded + amount > order.value) return false;
     order.refundHold = amount;
     order.refundHoldUntil = new Date(at.getTime() + REFUND_HOLD_MS).toISOString();
@@ -229,6 +248,93 @@ export class MemoryVoucherRepository implements VoucherRepository {
   async releaseRefundHold(orderId: string) {
     const order = this.orders.get(orderId);
     if (order) Object.assign(order, { refundHold: undefined, refundHoldUntil: undefined });
+  }
+
+  async findOrderBySerial(serial: string) {
+    return this.paid().find((o) => o.serial === serial)?.id ?? null;
+  }
+
+  async startRedemption(redemption: NewRedemption) {
+    const at = new Date(redemption.createdAt);
+    const amount = this.redeemable(redemption.orderId, at);
+    if (!amount) return "unavailable";
+    const hourAgo = new Date(at.getTime() - 60 * 60_000).toISOString();
+    const ofCard = this.redemptions.filter((r) => r.orderId === redemption.orderId);
+    const dayAgo = new Date(at.getTime() - 24 * 60 * 60_000).toISOString();
+    const since = (from: string) => ofCard.filter((r) => r.createdAt > from).length;
+    if (
+      since(hourAgo) >= REDEMPTION_STARTS_PER_HOUR ||
+      since(dayAgo) >= REDEMPTION_STARTS_PER_DAY
+    ) {
+      return "too_many";
+    }
+    for (const earlier of ofCard) {
+      if (!earlier.approvedAt && earlier.expiresAt > redemption.createdAt) {
+        earlier.expiresAt = redemption.createdAt;
+      }
+    }
+    this.redemptions.push({ ...redemption, amount, attempts: 0 });
+    return { amount };
+  }
+
+  async expireRedemption(id: string, at: Date) {
+    const found = this.redemptions.find((r) => r.id === id && !r.approvedAt);
+    if (found && found.expiresAt > at.toISOString()) found.expiresAt = at.toISOString();
+  }
+
+  async approveRedemption(
+    attempt: { id: string; partner: string; codeHash: string; reference: string },
+    at: Date,
+  ): Promise<ApprovalResult> {
+    // No await in here, so that nothing else can spend the balance in between.
+    const found = this.redemptions.find(
+      (r) => r.id === attempt.id && r.partner === attempt.partner,
+    );
+    if (!found) return "not_found";
+    const right = found.codeHash === attempt.codeHash;
+    if (found.approvedAt) return right ? "approved" : "wrong_code";
+    if (found.expiresAt <= at.toISOString()) return "expired";
+    if (found.attempts >= REDEMPTION_CODE_ATTEMPTS) return "too_many";
+    if (!right) {
+      found.attempts += 1;
+      return "wrong_code";
+    }
+    const amount = this.redeemable(found.orderId, at);
+    if (!amount) return "unavailable";
+    this.orders.get(found.orderId)!.externalAmount += amount;
+    for (const stay of this.staysOf(found.orderId)) {
+      if (stay.status === "requested") {
+        Object.assign(stay, { status: "cancelled", decidedAt: at.toISOString() });
+      }
+    }
+    Object.assign(found, { amount, reference: attempt.reference, approvedAt: at.toISOString() });
+    return "approved";
+  }
+
+  async findRedemption(id: string, partner: string): Promise<RedemptionRecord | null> {
+    const found = this.redemptions.find((r) => r.id === id && r.partner === partner);
+    if (!found) return null;
+    const { orderId, amount, createdAt, expiresAt, reference, approvedAt } = found;
+    const serial = this.orders.get(orderId)!.serial!;
+    return {
+      id,
+      orderId,
+      serial,
+      partner,
+      amount,
+      createdAt,
+      expiresAt,
+      reference,
+      approvedAt,
+    };
+  }
+
+  /** What a partner could take at `at`: the balance of a card still valid. */
+  private redeemable(orderId: string, at: Date) {
+    const order = this.orders.get(orderId);
+    // A card is not both refunded and used outside: wait for a refund in progress.
+    if (!order?.validUntil || dubaiDate(at) > order.validUntil || heldAmount(order, at)) return 0;
+    return this.left(orderId, at);
   }
 
   /** What can be spent at `at`; nothing on a card that cannot be used. */
@@ -257,6 +363,16 @@ export class MemoryVoucherRepository implements VoucherRepository {
     return {
       ...order,
       stays: this.staysOf(order.id).map((s) => ({ ...s })),
+      redemptions: this.redemptions
+        .filter((r) => r.orderId === order.id && r.approvedAt)
+        .map(({ id, partner, reference, amount, approvedAt }) => ({
+          id,
+          partner,
+          reference: reference!,
+          amount,
+          approvedAt: approvedAt!,
+        }))
+        .sort((a, b) => a.approvedAt.localeCompare(b.approvedAt)),
       buyer: { name: buyer?.name ?? "", email: buyer?.email ?? "" },
     };
   }

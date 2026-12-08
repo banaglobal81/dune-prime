@@ -27,6 +27,10 @@ const send = (url: string, body: object) =>
     body: JSON.stringify(body),
   }).catch(() => null);
 
+/** YYYY-MM-DD in Dubai, written like the other dates on the card. */
+const dubaiDay = (at: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" }).format(new Date(at));
+
 /** The signed-in visitor's stay cards and date requests, shown on the account page. */
 export function MyVouchers({
   locale,
@@ -175,7 +179,7 @@ function VoucherCard({
         <summary className={styles.label}>{copy.terms}</summary>
         <p className={styles.text}>{voucher.terms}</p>
       </details>
-      {voucher.stays.length || voucher.refunded ? (
+      {voucher.stays.length || voucher.redemptions.length || voucher.refunded ? (
         <>
           <h4 className={styles.label}>{t.history}</h4>
           <ul className={styles.stays}>
@@ -200,6 +204,17 @@ function VoucherCard({
                     {t.withdraw}
                   </button>
                 ) : null}
+              </li>
+            ))}
+            {voucher.redemptions.map((use) => (
+              <li key={use.id}>
+                <div>
+                  <span>{fill(t.partnerUse, { partner: use.partner })}</span>
+                  <span className={styles.status}>{dubaiDay(use.approvedAt)}</span>
+                </div>
+                <span className={styles.amount}>
+                  {fill(t.deducted, { amount: formatPrice(locale, use.amount) })}
+                </span>
               </li>
             ))}
             {voucher.refunded ? (

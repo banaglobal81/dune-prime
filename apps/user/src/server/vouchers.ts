@@ -86,6 +86,12 @@ export function createVoucherHandlers(deps: Deps) {
         status,
         amount: status === "confirmed" ? amount : 0,
       })),
+      redemptions: voucher.redemptions.map(({ id, partner, amount, approvedAt }) => ({
+        id,
+        partner,
+        amount,
+        approvedAt,
+      })),
     };
   }
 

@@ -10,6 +10,7 @@ import { createAuthHandlers } from "./auth";
 import { createGoogleHandlers } from "./google";
 import { createInquiryHandler } from "./inquiries";
 import { createMemberInquiryHandlers } from "./member-inquiries";
+import { createPartnerHandlers } from "./partner";
 import { createVoucherHandlers } from "./vouchers";
 
 async function start() {
@@ -58,6 +59,13 @@ async function start() {
       siteUrl: siteConfig.url,
       logger: container.logger,
       secureCookies,
+    }),
+    partner: createPartnerHandlers({
+      keys: config.partnerKeys ?? [],
+      vouchers: container.vouchers,
+      mailer: container.mailer,
+      replyTo: config.mail.replyTo,
+      logger: container.logger,
     }),
     memberInquiries: createMemberInquiryHandlers({
       auth: container.auth,

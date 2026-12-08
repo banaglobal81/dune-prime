@@ -34,7 +34,7 @@ are set (see `apps/user/.env.example`), the server logs instead of sending.
 ## Database
 
 PostgreSQL: `inquiries`, `users`, `sessions`, `email_tokens`, `google_identities`,
-`voucher_products`, `voucher_orders`, `voucher_stays`, `sent_emails`, `member_inquiries`. The tables are created and updated on first use
+`voucher_products`, `voucher_orders`, `voucher_stays`, `voucher_redemptions`, `sent_emails`, `member_inquiries`. The tables are created and updated on first use
 (`src/adapters/schema.ts`; add a new entry for every change, never edit a released one).
 
 The team moves **status** along `New → Contacted → Meeting → NDA → Materials → Agreement` and
@@ -44,6 +44,14 @@ The privacy policy promises deletion 24 months after the last contact. The websi
 when it starts and then daily (D-035). Last contact is the latest of: receipt, a save of status or
 owner in the panel, an email sent from the panel. Inquiries at `Agreement` are kept. Contact by
 phone or from the mailbox is not seen: save the inquiry in the panel to record it.
+
+## Partner redemptions
+
+`VoucherService` moves a stay card's whole balance to a partner platform
+(`docs/partner-api.md`): a start makes a 6-digit code, stored only as a hash, and the code approves
+it. Approval, and the count of starts and attempts, happen while the order's row is locked. The
+website emails the code and checks the partner's key. `PARTNER_API_KEYS` (website only,
+`name:key` pairs separated by commas) is validated in `config.ts`; unset means no partner can call.
 
 ## Notes
 

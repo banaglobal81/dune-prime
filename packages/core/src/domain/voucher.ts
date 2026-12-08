@@ -35,6 +35,12 @@ export const CHECKOUT_HOLD_MS = CHECKOUT_MS + 5 * 60_000;
 /** An open payment page this young is shown again instead of opening another. */
 export const CHECKOUT_REUSE_MS = CHECKOUT_MS - 6 * 60_000;
 
+/** A partner redemption: how long its emailed code works, and the limits on codes. */
+export const REDEMPTION_CODE_MS = 10 * 60_000;
+export const REDEMPTION_CODE_ATTEMPTS = 5;
+export const REDEMPTION_STARTS_PER_HOUR = 5;
+export const REDEMPTION_STARTS_PER_DAY = 10;
+
 /** No 0, O, 1, I or L. */
 const SERIAL_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -47,6 +53,17 @@ export function newSerial(pick: (max: number) => number): string {
 
 /** What was typed into the serial search, without case, spaces and dashes. */
 export const serialSearch = (typed: string) => typed.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** A typed serial as stored: case, spaces and dashes are ignored. Null when it cannot be one. */
+export function parseSerial(typed: string): string | null {
+  const parts = /^DP([0-9A-Z]{4})([0-9A-Z]{4})([0-9A-Z]{4})$/.exec(
+    typed.toUpperCase().replace(/[\s-]/g, ""),
+  );
+  return parts ? `DP-${parts[1]}-${parts[2]}-${parts[3]}` : null;
+}
+
+/** DP-****-****-XXXX, for emails. */
+export const maskSerial = (serial: string) => `DP-****-****-${serial.slice(-4)}`;
 
 /** US cents as shown in emails and the panel. */
 export const usd = (cents: number) =>
@@ -108,6 +125,8 @@ export interface Order {
   /** Last day (Dubai) on which a night can start, as YYYY-MM-DD. */
   validUntil?: string;
   refunded: number;
+  /** Moved to partner platforms. Once above zero the card can never be refunded. */
+  externalAmount: number;
   /** The amount of a panel refund in progress, which cannot be spent until `refundHoldUntil`. */
   refundHold?: number;
   refundHoldUntil?: string;
@@ -132,8 +151,20 @@ export interface Stay {
   decidedAt?: string;
 }
 
+/** An approved move of a card's balance to a partner platform. */
+export interface Redemption {
+  id: string;
+  partner: string;
+  /** The partner's own identifier. */
+  reference: string;
+  amount: number;
+  approvedAt: string;
+}
+
 export interface Voucher extends Order {
   stays: Stay[];
+  /** Approved ones only, oldest first. */
+  redemptions: Redemption[];
   buyer: { name: string; email: string };
 }
 
@@ -153,7 +184,11 @@ export const balanceOf = (voucher: Order & { stays: readonly Stay[] }, now = new
     ? 0
     : Math.max(
         0,
-        voucher.value - usedAmount(voucher.stays) - voucher.refunded - heldAmount(voucher, now),
+        voucher.value -
+          usedAmount(voucher.stays) -
+          voucher.externalAmount -
+          voucher.refunded -
+          heldAmount(voucher, now),
       );
 
 /** Paid, not closed by a refund and not contested. */
@@ -183,6 +218,7 @@ export type PolicyBlock =
   | "disputed"
   | "refunded"
   | "used"
+  | "external"
   | "too_old"
   | "account_had_one"
   | "in_progress";
@@ -197,6 +233,7 @@ export function policyRefundBlocks(
     policyRefundedAt?: string;
     disputedAt?: string;
     refunded: number;
+    externalAmount: number;
     used: number;
     held: number;
     /** Another card of the same account has had the policy refund. */
@@ -212,6 +249,7 @@ export function policyRefundBlocks(
     [Boolean(card.disputedAt), "disputed"],
     [card.refunded > 0, "refunded"],
     [card.used > 0, "used"],
+    [card.externalAmount > 0, "external"],
     [requestedOn > addDays(paidOn, POLICY_REFUND_DAYS), "too_old"],
     [card.accountHadOne, "account_had_one"],
     [card.held > 0, "in_progress"],

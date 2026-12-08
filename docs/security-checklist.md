@@ -79,3 +79,16 @@ is public: record no secrets, internal addresses, account names of the panel, or
 | A card cannot be overspent by simultaneous changes (row lock)    | `adapters/postgres-vouchers.ts`    |
 | Signed-in member, exact JSON type, size and rate limits on POSTs | `apps/user/src/server/vouchers.ts` |
 | One-to-one inquiries: the same checks, own cards only            | `server/member-inquiries.ts`       |
+
+## Partner API (`/api/partner/v1/redemptions/`, `.../{id}/`, `.../{id}/confirm/`)
+
+| Control                                                        | Where                             |
+| -------------------------------------------------------------- | --------------------------------- |
+| Bearer key of 32 characters or more, compared in constant time | `apps/user/src/server/partner.ts` |
+| No keys configured: every route refuses                        | `apps/user/src/server/partner.ts` |
+| Rate limit per partner, exact JSON type, 4 KB limit            | `apps/user/src/server/partner.ts` |
+| A partner sees only its own redemptions                        | `adapters/postgres-vouchers.ts`   |
+| Only the buyer's emailed code approves; stored as a hash       | `services/VoucherService.ts`      |
+| 5 tries a code; 5 starts a card an hour, 10 a day; row lock    | `adapters/postgres-vouchers.ts`   |
+| Balance moved once, under the lock stays and refunds use       | `adapters/postgres-vouchers.ts`   |
+| Code only in the email body; serial masked there               | `domain/emails.ts`                |

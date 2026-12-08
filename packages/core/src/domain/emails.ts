@@ -1,5 +1,5 @@
 import type { InquiryRecord, SupportedLocale } from "./inquiry";
-import { balanceOf, textFor, usd, type Voucher } from "./voucher";
+import { balanceOf, maskSerial, textFor, usd, type Voucher } from "./voucher";
 import type { EmailMessage } from "../ports";
 
 /**
@@ -353,6 +353,97 @@ export function purchaseEmail(voucher: Voucher, link: string, replyTo?: string):
     terms,
     "",
     ACCOUNT[voucher.locale].signature,
+  ];
+  return { to: [voucher.buyer.email], subject: copy.subject, text: text.join("\n"), replyTo };
+}
+
+/* Partner redemption: the code that lets a partner platform take the card's balance. */
+
+const REDEMPTION: Record<
+  SupportedLocale,
+  {
+    subject: string;
+    intro: (partner: string) => string;
+    serial: string;
+    amount: string;
+    code: string;
+    effect: (partner: string) => string;
+    care: string;
+  }
+> = {
+  en: {
+    subject: "Your stay card code · Dune Prime",
+    intro: (partner) => `A request was made to use your stay card at ${partner}.`,
+    serial: "Card number",
+    amount: "Amount",
+    code: "Code",
+    effect: (partner) =>
+      `Entering this code uses the whole balance of your card at ${partner}. The card cannot be refunded after that. Date requests still waiting for our answer are cancelled.`,
+    care: "Do not share this code with anyone else. If you did not ask for it, ignore this email.",
+  },
+  ko: {
+    subject: "숙박 카드 인증 코드 · Dune Prime",
+    intro: (partner) => `${partner}에서 숙박 카드를 사용하려는 요청이 접수되었습니다.`,
+    serial: "카드 번호",
+    amount: "금액",
+    code: "인증 코드",
+    effect: (partner) =>
+      `이 코드를 입력하면 카드의 잔액 전부가 ${partner}에서 사용됩니다. 그 이후에는 카드를 환불받을 수 없습니다. 아직 답변을 기다리는 날짜 요청은 취소됩니다.`,
+    care: "이 코드를 다른 사람에게 알려주지 마세요. 요청하신 적이 없다면 이 메일을 무시해 주세요.",
+  },
+  th: {
+    subject: "รหัสสำหรับบัตรเข้าพักของคุณ · Dune Prime",
+    intro: (partner) => `มีคำขอใช้บัตรเข้าพักของคุณที่ ${partner}`,
+    serial: "หมายเลขบัตร",
+    amount: "จำนวนเงิน",
+    code: "รหัส",
+    effect: (partner) =>
+      `เมื่อกรอกรหัสนี้ ยอดคงเหลือทั้งหมดในบัตรของคุณจะถูกใช้ที่ ${partner} และหลังจากนั้นจะขอคืนเงินบัตรไม่ได้ คำขอวันเข้าพักที่ยังรอคำตอบจากเราจะถูกยกเลิก`,
+    care: "โปรดอย่าบอกรหัสนี้แก่ผู้อื่น หากคุณไม่ได้ขอ โปรดละเว้นอีเมลนี้",
+  },
+  zh: {
+    subject: "您的住宿卡验证码 · Dune Prime",
+    intro: (partner) => `我们收到了在 ${partner} 使用您住宿卡的请求。`,
+    serial: "卡号",
+    amount: "金额",
+    code: "验证码",
+    effect: (partner) =>
+      `输入此验证码后，您卡内的全部余额将在 ${partner} 使用，此后该卡不可退款。尚待我们答复的日期申请将被取消。`,
+    care: "请勿将此验证码告诉他人。如果不是您本人操作，请忽略本邮件。",
+  },
+  ja: {
+    subject: "宿泊カードの認証コード · Dune Prime",
+    intro: (partner) => `${partner} で宿泊カードを利用するリクエストがありました。`,
+    serial: "カード番号",
+    amount: "金額",
+    code: "認証コード",
+    effect: (partner) =>
+      `このコードを入力すると、カードの残高全額が ${partner} で利用されます。その後、カードの返金はできません。当社の回答をお待ちの日程リクエストは取り消されます。`,
+    care: "このコードは他の人に教えないでください。お心当たりがない場合は、このメールを破棄してください。",
+  },
+};
+
+/** The code is in the text only: subjects end up in logs and notification previews. */
+export function redemptionEmail(
+  voucher: Voucher,
+  redemption: { partner: string; amount: number; code: string },
+  replyTo?: string,
+): EmailMessage {
+  const copy = REDEMPTION[voucher.locale];
+  const { partner, amount, code } = redemption;
+  const text = [
+    ACCOUNT[voucher.locale].greeting,
+    "",
+    copy.intro(partner),
+    "",
+    `${copy.serial}: ${maskSerial(voucher.serial ?? "")}`,
+    `${copy.amount}: ${usd(amount)}`,
+    `${copy.code}: ${code}`,
+    "",
+    copy.effect(partner),
+    copy.care,
+    "",
+    ...SIGNATURE[voucher.locale],
   ];
   return { to: [voucher.buyer.email], subject: copy.subject, text: text.join("\n"), replyTo };
 }

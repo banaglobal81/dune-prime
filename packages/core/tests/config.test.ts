@@ -25,6 +25,22 @@ describe("loadConfig", () => {
     expect(config.databaseUrl).toBe("postgres://localhost/dune");
   });
 
+  it("reads partner keys and never repeats a bad one", () => {
+    const key = "k".repeat(32);
+    const config = loadConfig({ PARTNER_API_KEYS: `Partner One:${key}, two:${key}x:y` });
+    expect(config.partnerKeys).toEqual([
+      { name: "Partner One", key },
+      { name: "two", key: `${key}x:y` },
+    ]);
+    expect(loadConfig({}).partnerKeys).toEqual([]);
+    const secret = "s".repeat(31);
+    for (const bad of [`a:${secret}`, key, `a:${key},b:${key}`, `<a>:${key}`]) {
+      const load = () => loadConfig({ PARTNER_API_KEYS: bad });
+      expect(load).toThrow(/PARTNER_API_KEYS/);
+      expect(load).not.toThrow(secret);
+    }
+  });
+
   it("refuses to run in production without a database", () => {
     expect(() => loadConfig({ NODE_ENV: "production", DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
     expect(loadConfig({ NODE_ENV: "development" }).databaseUrl).toBeUndefined();

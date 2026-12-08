@@ -43,7 +43,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     admin = new pg.Client({ connectionString: url });
     await admin.connect();
     await admin.query(
-      "DROP TABLE IF EXISTS member_inquiries, sent_emails, voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
+      "DROP TABLE IF EXISTS member_inquiries, sent_emails, voucher_redemptions, voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
     );
     repository = new PostgresInquiryRepository(url!, silentLogger);
   });
@@ -69,6 +69,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 9 },
       { version: 10 },
       { version: 11 },
+      { version: 12 },
     ]);
   });
 
@@ -250,6 +251,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       locale: "ko",
       createdAt: at,
       refunded: 0,
+      externalAmount: 0,
     });
     await vouchers.setCheckout(id, "cs_1", "https://pay.test/cs_1");
     const stay = (amount: number, status: "requested" | "confirmed") => ({
@@ -367,6 +369,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       locale: "en" as const,
       createdAt,
       refunded: 0,
+      externalAmount: 0,
     });
     const orders = [order(), order(), order(), order()];
     const made = await Promise.all(orders.map((o) => vouchers.createOrder(o)));
@@ -427,6 +430,129 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     expect(await vouchers.claimPolicyRefund(closed.id, now, "2026-12-08")).toBe(false);
     expect(await vouchers.correctRefund(closed.id, 95_000, 0, true)).toBe(true);
     expect(await vouchers.hasPolicyRefund(userId)).toBe(false);
+  });
+
+  it("moves a balance to a partner once, however the calls race", async () => {
+    const vouchers = new PostgresVoucherRepository(repository.pool);
+    const userId = randomUUID();
+    await new PostgresUserRepository(repository.pool).create({
+      id: userId,
+      email: "partner@example.com",
+      name: "Partner guest",
+      role: "member",
+      createdAt: "2026-12-08T00:00:00.000Z",
+    });
+    const at = "2026-12-08T10:00:00.000Z";
+    const now = new Date(at);
+    const texts = { en: { name: "Card", description: "", terms: "Terms" } };
+    const base = { texts, value: 100_000, validMonths: 12 };
+    const product = { ...base, id: randomUUID(), published: true, createdAt: at, updatedAt: at };
+    await vouchers.saveProduct(product);
+    let serials = 0;
+    const card = async () => {
+      const id = randomUUID();
+      serials += 1;
+      // A day each, so that the daily limit of cards does not apply.
+      const createdAt = `2026-12-${10 + serials}T10:00:00.000Z`;
+      await vouchers.createOrder({
+        ...base,
+        id,
+        userId,
+        productId: product.id,
+        locale: "en",
+        createdAt,
+        refunded: 0,
+        externalAmount: 0,
+      });
+      const serial = `DP-CCCC-CCCC-CCC${serials}`;
+      await vouchers.markPaid(id, `pi_partner_${serials}`, now, "2027-12-08", serial);
+      expect(await vouchers.findOrderBySerial(serial)).toBe(id);
+      return id;
+    };
+    const start = async (orderId: string) => {
+      const id = randomUUID();
+      const result = await vouchers.startRedemption({
+        id,
+        orderId,
+        partner: "Partner",
+        codeHash: "right",
+        createdAt: at,
+        expiresAt: "2026-12-08T10:10:00.000Z",
+      });
+      return { id, result };
+    };
+    const approve = (id: string, codeHash = "right", partner = "Partner") =>
+      vouchers.approveRedemption(
+        { id, partner, codeHash, reference: "'); DROP TABLE users; --" },
+        now,
+      );
+    const stay = (orderId: string, status: "requested" | "confirmed", amount: number) => ({
+      id: randomUUID(),
+      orderId,
+      checkIn: "2027-01-10",
+      nights: 1,
+      status,
+      amount,
+      note: "",
+      createdAt: at,
+    });
+
+    const first = await card();
+    await vouchers.addStay(stay(first, "requested", 0));
+    const pending = await start(first);
+    expect(pending.result).toEqual({ amount: 100_000 });
+    expect(await approve(pending.id, "right", "Other")).toBe("not_found");
+    // Wrong codes arriving together are all counted.
+    const wrong = await Promise.all(Array.from({ length: 8 }, () => approve(pending.id, "no")));
+    expect(wrong.filter((r) => r === "wrong_code")).toHaveLength(5);
+    expect(wrong.filter((r) => r === "too_many")).toHaveLength(3);
+    expect(await approve(pending.id)).toBe("too_many");
+
+    const next = await start(first);
+    expect(await approve(pending.id)).toBe("expired");
+    expect(await Promise.all([approve(next.id), approve(next.id)])).toEqual([
+      "approved",
+      "approved",
+    ]);
+    const spent = (await vouchers.findVoucher(first))!;
+    expect(spent.externalAmount).toBe(100_000);
+    expect(spent.stays.map((s) => s.status)).toEqual(["cancelled"]);
+    expect(spent.redemptions).toEqual([
+      {
+        id: next.id,
+        partner: "Partner",
+        reference: "'); DROP TABLE users; --",
+        amount: 100_000,
+        approvedAt: at,
+      },
+    ]);
+    expect(await vouchers.findRedemption(next.id, "Partner")).toMatchObject({
+      serial: "DP-CCCC-CCCC-CCC1",
+      amount: 100_000,
+      approvedAt: at,
+    });
+    expect(await vouchers.findRedemption(next.id, "Other")).toBeNull();
+    expect((await start(first)).result).toBe("unavailable");
+    expect(await vouchers.claimPolicyRefund(first, now, "2026-12-08")).toBe(false);
+    expect(await vouchers.holdRefund(first, 0, 1, now)).toBe(false);
+
+    // Against a stay confirmation, a refund hold and a policy claim: the money goes one way.
+    const rivals = [
+      (id: string) => vouchers.addStay(stay(id, "confirmed", 100_000)),
+      (id: string) => vouchers.holdRefund(id, 0, 100_000, now),
+      (id: string) => vouchers.claimPolicyRefund(id, now, "2026-12-08"),
+    ];
+    for (const rival of rivals) {
+      const id = await card();
+      const redemption = await start(id);
+      const [approval, other] = await Promise.all([approve(redemption.id), rival(id)]);
+      expect([approval === "approved", other].sort()).toEqual([false, true]);
+      await vouchers.releasePolicyRefund(id);
+    }
+
+    const limited = await card();
+    const starts = await Promise.all(Array.from({ length: 7 }, () => start(limited)));
+    expect(starts.filter((s) => s.result === "too_many")).toHaveLength(2);
   });
 
   it("keeps one-to-one inquiries and removes them with their account", async () => {

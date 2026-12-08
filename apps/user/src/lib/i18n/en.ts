@@ -483,7 +483,8 @@ export const en = {
         disputed: "On hold: payment disputed",
       },
       validUntil: "Last night you can book: {date}",
-      history: "Stays and refunds",
+      history: "Stays, partner use and refunds",
+      partnerUse: "Used on a partner platform: {partner}",
       deducted: "Deducted: {amount}",
       refunded: "Refunded to you: {amount}",
       request: "Request dates",
@@ -636,7 +637,7 @@ export const en = {
       {
         heading: "What a stay card is",
         body: [
-          "A stay card is an online card holding a balance in US dollars, paid in advance, for stays in our homes. A card’s value is a whole number of US dollars, shown with the card, and its price equals its value. Each card has its own card number.",
+          "A stay card is an online card holding a balance in US dollars, paid in advance, for stays in our homes. It can also be used on partner platforms, as described below. A card’s value is a whole number of US dollars, shown with the card, and its price equals its value. Each card has its own card number.",
           "Each card shows its value, validity and own terms, including cancellation and homes. If those terms differ from this page, the card’s terms apply, except for the purchase limit and the refund rules on this page. What you agreed to when you paid does not change if we later edit the product.",
           "A stay card is not a booking for particular dates.",
           "The card belongs to the account that bought it. The card number identifies it; requesting dates on this website needs that account.",
@@ -667,12 +668,19 @@ export const en = {
         ],
       },
       {
+        heading: "Use on partner platforms",
+        body: [
+          "A stay card can be used on partner platforms. You enter its card number (serial number) there, then the code that we email to the buyer. This moves the whole remaining balance of the card to that platform. Date requests still waiting for our answer are then cancelled.",
+          "A card used this way, even once, cannot be refunded.",
+        ],
+      },
+      {
         heading: "Refunds and payment disputes",
         body: [
-          "If you ask within 14 days of payment, and nothing has been deducted from the card and nothing of it has been refunded, we refund 95% (a 5% fee is kept) and the card is cancelled. Nothing of a cancelled card can be used.",
+          "If you ask within 14 days of payment, and nothing has been deducted from the card, nothing of it has been refunded and it has not been used on a partner platform, we refund 95% (a 5% fee is kept) and the card is cancelled. Nothing of a cancelled card can be used.",
           "To ask, send a 1:1 inquiry in My account and choose the card. The 14 days end with the 14th day after the payment date, Dubai time. What counts is the day you send the inquiry, not the day we make the refund.",
           "One such refund per account. After it, other cards of that account cannot be refunded under this rule.",
-          "Otherwise we refund only for a problem on our side. Such a refund is no more than the unused balance and reduces it; a card refunded in full can no longer be used. All refunds are returned through Stripe.",
+          "Otherwise we refund only for a problem on our side, and never a card that has been used on a partner platform. Such a refund is no more than the unused balance and reduces it; a card refunded in full can no longer be used. All refunds are returned through Stripe.",
           "While the payment for a card is disputed, the card is on hold. If the dispute is not decided in our favour, the card stays blocked.",
         ],
       },
@@ -706,7 +714,7 @@ export const en = {
         after: [
           "To keep our forms free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
           "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up, log-in and password-reset attempts. If you continue with Google, Google gives us your name, email address and an account identifier; we do not receive your Google password.",
-          "If you buy a stay card, we record what you bought, its card number, the amount, the time you agreed to its terms, the dates and notes you send us, and the amounts deducted or refunded. You pay on Stripe’s page: we give Stripe your email address, Stripe receives your card details, and we do not receive your credit or debit card number.",
+          "If you buy a stay card, we record what you bought, its card number, the amount, the time you agreed to its terms, the dates and notes you send us, and the amounts deducted or refunded. You pay on Stripe’s page: we give Stripe your email address, Stripe receives your card details, and we do not receive your credit or debit card number. If you use a card on a partner platform, we record the platform’s name, its reference number for the transaction, the amount and the time.",
           "We keep a copy of the emails our team sends you about an inquiry or a stay card, for as long as we keep that inquiry or purchase.",
           "If you send a 1:1 inquiry in My account, we store your message, the stay card you chose, the time you sent it and our answer. We keep them until you ask us to delete them or your account.",
         ],
