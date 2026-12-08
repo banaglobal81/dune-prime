@@ -16,22 +16,30 @@ type Buyer = (userId: string) => Promise<{ name: string; email: string } | null>
 /** Vouchers in memory, for tests and local work without a database. */
 export class MemoryVoucherRepository implements VoucherRepository {
   private readonly products = new Map<string, Product>();
+  private readonly deleted = new Set<string>();
   private readonly orders = new Map<string, Order>();
   private readonly stays: Stay[] = [];
 
   constructor(private readonly buyer: Buyer) {}
 
   async listProducts() {
-    return [...this.products.values()];
+    return [...this.products.values()].filter((p) => !this.deleted.has(p.id));
   }
 
   async findProduct(id: string) {
-    return this.products.get(id) ?? null;
+    return this.deleted.has(id) ? null : (this.products.get(id) ?? null);
   }
 
   async saveProduct(product: Product) {
     const createdAt = this.products.get(product.id)?.createdAt ?? product.createdAt;
     this.products.set(product.id, { ...product, createdAt });
+  }
+
+  async deleteProduct(id: string) {
+    if (!(await this.findProduct(id))) return false;
+    if ([...this.orders.values()].some((o) => o.productId === id)) this.deleted.add(id);
+    else this.products.delete(id);
+    return true;
   }
 
   async createOrder(order: Order) {

@@ -5,7 +5,6 @@ import { siteConfig } from "@/config/site";
 import { localizedPath } from "@/lib/i18n/routes";
 import { type LanguageCode } from "@/lib/languages";
 import type { Catalog } from "@/lib/i18n/server";
-import { vouchersOnSale } from "@/lib/vouchers-on-sale";
 import { ContactEmail } from "./ContactLinks";
 import { CookieSettingsButton } from "./CookieConsent";
 import styles from "./SiteFooter.module.css";
@@ -37,11 +36,9 @@ export function SiteFooter({ locale, dict }: { locale: LanguageCode; dict: Catal
             <li>
               <Link href={home("units")}>{dict.nav.homes}</Link>
             </li>
-            {vouchersOnSale() ? (
-              <li>
-                <Link href={localizedPath(locale, "vouchers")}>{dict.nav.vouchers}</Link>
-              </li>
-            ) : null}
+            <li>
+              <Link href={localizedPath(locale, "vouchers")}>{dict.nav.vouchers}</Link>
+            </li>
           </ul>
         </nav>
 
@@ -82,9 +79,7 @@ export function SiteFooter({ locale, dict }: { locale: LanguageCode; dict: Catal
         </p>
         <p className={styles.policies}>
           <Link href={localizedPath(locale, "privacy")}>{dict.footer.privacy}</Link>
-          {vouchersOnSale() ? (
-            <Link href={localizedPath(locale, "terms")}>{dict.footer.terms}</Link>
-          ) : null}
+          <Link href={localizedPath(locale, "terms")}>{dict.footer.terms}</Link>
           <CookieSettingsButton label={dict.footer.cookieSettings} className={styles.textButton} />
         </p>
       </div>

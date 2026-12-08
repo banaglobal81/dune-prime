@@ -40,7 +40,7 @@ export const en = {
     vouchers: {
       title: "Stay cards",
       description:
-        "Buy a stay card in US dollars for our Dubai holiday homes and request your dates later.",
+        "A stay card is a US dollar balance for stays in our Dubai holiday homes, with dates requested later.",
     },
     login: {
       title: "Log in",
@@ -454,6 +454,8 @@ export const en = {
     login: "Log in to buy",
     loading: "Loading…",
     empty: "No stay cards are on sale right now.",
+    closed: "Online purchase is not open yet.",
+    inquire: "Send us an inquiry",
     errors: {
       agree: "Please agree to the terms first.",
       changed: "This card has changed. Please reload the page and check it again.",
@@ -610,7 +612,7 @@ export const en = {
       {
         heading: "What a stay card is",
         body: [
-          "A stay card is an online card holding a balance in US dollars, paid in advance, for stays in our homes. Cards are worth USD 500, 1,000, 5,000 or 10,000, and a card’s price equals its value. Each card has its own card number.",
+          "A stay card is an online card holding a balance in US dollars, paid in advance, for stays in our homes. A card’s value is a whole number of US dollars, shown with the card, and its price equals its value. Each card has its own card number.",
           "Each card shows its value, validity and own terms, including refunds, cancellation and homes. If those terms differ from this page, the card’s terms apply. What you agreed to when you paid does not change if we later edit the product.",
           "A stay card is not a booking for particular dates.",
           "The card belongs to the account that bought it. The card number identifies it; requesting dates on this website needs that account.",

@@ -257,6 +257,14 @@ export class AdminPanel {
     return (await this.vouchers.saveProduct(parsed.data, id)) ? done : fail("not_found");
   }
 
+  /** `confirmed` is the teammate's explicit tick on the confirmation step. */
+  async deleteProduct(token: string | undefined, id: string, confirmed: unknown): Promise<Result> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    if (confirmed !== true) return fail("invalid");
+    const deleted = isId(id) && (await this.vouchers.deleteProduct(id.toLowerCase()));
+    return deleted ? done : fail("not_found");
+  }
+
   async listVouchers(
     token: string | undefined,
     query: unknown,

@@ -217,10 +217,28 @@ describe("voucher products", () => {
     expect(second).toMatchObject({ products: [{ id, published: false }] });
   });
 
-  it("refuses a product without terms, another value, and anyone not signed in", async () => {
+  it("deletes a product only for an admin who confirmed", async () => {
+    const token = await signIn();
+    await panel.saveProduct(token, { ...product, value: "750" });
+    const listed = await panel.listProducts(token);
+    if (!listed.ok) throw new Error(listed.error);
+    const id = listed.products[0]!.id;
+
+    const refused = (error: string) => ({ ok: false, error });
+    expect(await panel.deleteProduct(undefined, id, true)).toEqual(refused("unauthorized"));
+    expect(await panel.deleteProduct(token, id, false)).toEqual(refused("invalid"));
+    expect(await panel.deleteProduct(token, "nonsense", true)).toEqual(refused("not_found"));
+    expect(await panel.listProducts(token)).toMatchObject({ products: [{ value: 75_000 }] });
+
+    expect(await panel.deleteProduct(token, id, true)).toEqual({ ok: true });
+    expect(await panel.listProducts(token)).toMatchObject({ products: [] });
+    expect(await panel.deleteProduct(token, id, true)).toEqual(refused("not_found"));
+  });
+
+  it("refuses a product without terms, a value out of range, and anyone not signed in", async () => {
     const token = await signIn();
     const noTerms = { ...product, texts: { en: { name: "x", description: "", terms: " " } } };
-    for (const bad of [noTerms, { ...product, value: "600" }, { ...product, value: "5,000" }]) {
+    for (const bad of [noTerms, { ...product, value: "99" }, { ...product, value: "5,000" }]) {
       expect(await panel.saveProduct(token, bad)).toEqual({ ok: false, error: "invalid" });
     }
     const denied = { ok: false, error: "unauthorized" };

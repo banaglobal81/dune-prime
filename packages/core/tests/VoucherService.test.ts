@@ -8,6 +8,7 @@ import {
   balanceOf,
   newSerial,
   voucherState,
+  productSchema,
   type ProductInput,
 } from "../src/domain/voucher";
 import {
@@ -128,6 +129,31 @@ describe("buying", () => {
     gateway.payment = paid(id) as Extract<PaymentEvent, { type: "paid" }>;
     expect(await service.confirm("someone-else", id)).toBeNull();
     expect(await service.confirm(BUYER.id, id)).toMatchObject({ id });
+  });
+});
+
+describe("products", () => {
+  it("takes any whole-dollar value within the bounds", () => {
+    const value = (typed: string) => productSchema.safeParse({ ...INPUT, value: typed });
+    expect(value("100").data?.value).toBe(10_000);
+    expect(value("750").data?.value).toBe(75_000);
+    expect(value("100000").data?.value).toBe(10_000_000);
+    for (const bad of ["", "99", "100001", "500.5", "-500", "abc"]) {
+      expect(value(bad).success).toBe(false);
+    }
+  });
+
+  it("deletes a product, leaving the cards sold from it usable", async () => {
+    const id = await bought();
+    const [product] = await service.products();
+    expect(await service.deleteProduct(product!.id)).toBe(true);
+    expect(await service.products()).toEqual([]);
+    expect(await service.deleteProduct(product!.id)).toBe(false);
+    expect(await service.saveProduct(INPUT, product!.id)).toBe(false);
+    const request = { productId: product!.id, version: product!.updatedAt, locale: "en" as const };
+    expect(await service.checkout(BUYER, request, urls)).toBe("changed");
+    expect(await ask(id, 1)).toBe(true);
+    expect(await balance()).toBe(INPUT.value);
   });
 });
 

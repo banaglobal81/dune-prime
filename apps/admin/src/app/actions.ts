@@ -141,6 +141,21 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
   });
 }
 
+export async function deleteProduct(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.deleteProduct(
+      await sessionToken(),
+      field(form, "id"),
+      form.get("confirmed") === "on",
+    );
+    revalidatePath("/products");
+    // The form goes with its product, so the notice is shown on the list.
+    if (result.ok) redirect("/products?deleted=1");
+    return outcome(result, { not_found: strings.products.gone });
+  });
+}
+
 /**
  * Back to the list with a notice at the top: the form itself, and with the "waiting" filter
  * its whole card, is gone once the stay is saved.

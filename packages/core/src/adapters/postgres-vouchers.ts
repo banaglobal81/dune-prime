@@ -124,14 +124,14 @@ export class PostgresVoucherRepository implements VoucherRepository {
 
   async listProducts() {
     const { rows } = await this.pool.query<ProductRow>(
-      "SELECT * FROM voucher_products ORDER BY created_at, id",
+      "SELECT * FROM voucher_products WHERE deleted_at IS NULL ORDER BY created_at, id",
     );
     return rows.map(toProduct);
   }
 
   async findProduct(id: string) {
     const { rows } = await this.pool.query<ProductRow>(
-      "SELECT * FROM voucher_products WHERE id = $1",
+      "SELECT * FROM voucher_products WHERE id = $1 AND deleted_at IS NULL",
       [id],
     );
     return rows[0] ? toProduct(rows[0]) : null;
@@ -146,6 +146,40 @@ export class PostgresVoucherRepository implements VoucherRepository {
          published = $5, updated_at = $7`,
       [p.id, p.value, p.validMonths, p.texts, p.published, p.createdAt, p.updatedAt],
     );
+  }
+
+  async deleteProduct(id: string, at: Date) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      // A new order locks the product it refers to, so none can appear between the check and
+      // the delete.
+      const found = await client.query(
+        "SELECT 1 FROM voucher_products WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+        [id],
+      );
+      if (found.rowCount) {
+        const ordered = await client.query(
+          "SELECT 1 FROM voucher_orders WHERE product_id = $1 LIMIT 1",
+          [id],
+        );
+        if (ordered.rowCount) {
+          await client.query(
+            "UPDATE voucher_products SET deleted_at = $2, published = false WHERE id = $1",
+            [id, at],
+          );
+        } else {
+          await client.query("DELETE FROM voucher_products WHERE id = $1", [id]);
+        }
+      }
+      await client.query("COMMIT");
+      return Boolean(found.rowCount);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async createOrder(o: Order) {

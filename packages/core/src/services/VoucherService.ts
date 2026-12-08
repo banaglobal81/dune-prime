@@ -70,6 +70,11 @@ export class VoucherService {
     return true;
   }
 
+  /** False if there is no such product. */
+  async deleteProduct(id: string): Promise<boolean> {
+    return this.repository.deleteProduct(id, this.now());
+  }
+
   /**
    * Records what is being bought and opens the payment page. "changed" when the product was
    * edited or withdrawn after the buyer saw it.

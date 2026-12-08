@@ -108,14 +108,18 @@ if Google runs the mailbox (Gmail or Workspace); an unconfirmed one never is; te
 
 ## 4b. Stay cards
 
-A stored balance, bought in advance. A product is a face value (USD 500, 1,000, 5,000 or 10,000;
-the price equals the value), a validity in months and its own texts and terms (English required,
-other languages fall back to it). A paid order is the card. Code, tables and routes call it a
-voucher. Money is kept in US cents.
+A stored balance, bought in advance. A product is a face value (any whole number of US dollars from
+100 to 100,000; the price equals the value), a validity in months and its own texts and terms
+(English required, other languages fall back to it). A paid order is the card. Code, tables and
+routes call it a voucher. Money is kept in US cents.
+
+Published products are on the website whether or not Stripe is set. Without Stripe the page offers
+the inquiry form instead of payment, and checkout is refused. Deleting a product removes it; one
+that any order refers to is only marked deleted (`deleted_at`), and its cards are unaffected.
 
 | Route                                | Does                                                    |
 | ------------------------------------ | ------------------------------------------------------- |
-| `GET /api/vouchers/products/`        | Published products; empty without Stripe                |
+| `GET /api/vouchers/products/`        | Published products, and whether they can be bought      |
 | `POST /api/vouchers/checkout/`       | Member agrees to the terms: order, then Stripe Checkout |
 | `POST /api/vouchers/confirm/`        | On return from payment, asks Stripe about the order     |
 | `GET /api/vouchers/mine/`            | The member's paid vouchers and date requests            |
@@ -156,7 +160,7 @@ voucher. Money is kept in US cents.
 | ----------------------- | -------------------------------------------------------------------------- |
 | `/login`                | Email and password sign-in                                                 |
 | `/`                     | Inquiries, newest first, 50 per page, filter by status; edit; email sender |
-| `/products`             | Create and edit card products, put them on sale                            |
+| `/products`             | Create, edit and delete card products, show or hide them on the site       |
 | `/vouchers`             | Sold cards, search by serial; decide requests, deduct, email the buyer     |
 | `/vouchers/[id]/refund` | Full or partial refund, with a confirmation step                           |
 | `/users`                | Add teammates, reset their passwords, disable and enable them              |
@@ -185,7 +189,7 @@ signed up on the website.
 | `sessions`          | `token_hash`, `user_id`, `expires_at`                                                                                                                               |
 | `email_tokens`      | `token_hash`, `user_id`, `purpose`, `expires_at`                                                                                                                    |
 | `google_identities` | `subject`, `user_id`                                                                                                                                                |
-| `voucher_products`  | `id`, `value` (US cents), `valid_months`, `texts`, `published`, `created_at`, `updated_at`                                                                          |
+| `voucher_products`  | `id`, `value` (US cents), `valid_months`, `texts`, `published`, `created_at`, `updated_at`, `deleted_at`                                                            |
 | `voucher_orders`    | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `serial`, `valid_until`, `refunded`, refund hold, `disputed_at`  |
 | `voucher_stays`     | `id`, `order_id`, `check_in`, `nights`, `status`, `amount`, `note`, `created_at`, `decided_at`                                                                      |
 | `sent_emails`       | `id`, `inquiry_id` or `order_id`, `subject`, `message`, `sent_by`, `sent_at`, `failed` (deleted with its inquiry or order)                                          |

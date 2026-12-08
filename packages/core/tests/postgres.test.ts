@@ -64,6 +64,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 5 },
       { version: 6 },
       { version: 7 },
+      { version: 8 },
     ]);
   });
 
@@ -265,6 +266,20 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
 
     expect(await vouchers.countRequests()).toBe(0);
     expect((await vouchers.findByStay(waiting.id))?.id).toBe(id);
+
+    // Deleting: a product with an order is only hidden, one without is removed.
+    const unsold = { ...product, id: randomUUID() };
+    await vouchers.saveProduct(unsold);
+    const rows = async () =>
+      (await repository.pool.query("SELECT 1 FROM voucher_products")).rowCount;
+    expect(await vouchers.deleteProduct(unsold.id, now)).toBe(true);
+    expect(await rows()).toBe(1);
+    expect(await vouchers.deleteProduct(product.id, now)).toBe(true);
+    expect(await vouchers.deleteProduct(product.id, now)).toBe(false);
+    expect(await vouchers.listProducts()).toEqual([]);
+    expect(await vouchers.findProduct(product.id)).toBeNull();
+    expect(await rows()).toBe(1);
+    expect((await vouchers.findVoucher(id))?.productId).toBe(product.id);
 
     const emails = new PostgresSentEmailRepository(repository.pool);
     const email = {

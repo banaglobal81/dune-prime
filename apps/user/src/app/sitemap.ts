@@ -4,7 +4,6 @@ import { siteConfig } from "@/config/site";
 import { ROUTES, UNLISTED_ROUTES, localizedPath, type RouteKey } from "@/lib/i18n/routes";
 import { LANGUAGES } from "@/lib/languages";
 import { absoluteUrl, languageAlternates } from "@/lib/seo";
-import { vouchersOnSale } from "@/lib/vouchers-on-sale";
 
 export const dynamic = "force-static";
 
@@ -12,9 +11,7 @@ export const dynamic = "force-static";
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes = (Object.keys(ROUTES) as RouteKey[]).filter(
     (route) =>
-      !UNLISTED_ROUTES.includes(route) &&
-      (route !== "portfolio" || siteConfig.features.portfolio) &&
-      ((route !== "vouchers" && route !== "terms") || vouchersOnSale()),
+      !UNLISTED_ROUTES.includes(route) && (route !== "portfolio" || siteConfig.features.portfolio),
   );
   const lastModified = new Date();
 

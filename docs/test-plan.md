@@ -15,6 +15,7 @@ Owner: qa.
 | `apps/user/tests/auth.test.ts`               | Sign-up, email confirmation, password reset, sessions and limits      |
 | `apps/user/tests/google.test.ts`             | Google sign-in routes and id_token checks                             |
 | `apps/user/tests/i18n.test.ts`               | Language catalogs and automatic language choice                       |
+| `apps/user/tests/vouchers.test.ts`           | Stay card list without Stripe, card finish by value                   |
 | `apps/admin/tests/panel.test.ts`             | Sign-in, limits, sessions, permissions, inquiries, teammates          |
 
 Tests use fakes: no real mail and no production database.

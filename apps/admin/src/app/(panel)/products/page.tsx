@@ -1,38 +1,24 @@
 import { redirect } from "next/navigation";
 
-import { saveProduct } from "@/app/actions";
+import { deleteProduct, saveProduct } from "@/app/actions";
 import { ActionForm } from "@/app/ActionForm";
 import { strings } from "@/lib/strings";
 import { LOGIN_PATH, requireAdmin } from "@/server/session";
 import { SUPPORTED_LOCALES } from "@dune-prime/core/domain/inquiry";
-import { CARD_VALUES, usd, type Product } from "@dune-prime/core/domain/voucher";
+import { MIN_CARD_VALUE, usd, type Product } from "@dune-prime/core/domain/voucher";
+import { ValueField } from "./ValueField";
 
 const t = strings.products;
 
-/** The product's value as one of the choices; undefined for one made before cards. */
-const cardValue = (product: Product) => CARD_VALUES.find((v) => v * 100 === product.value);
+/** The value in USD; undefined for a product made before cards, which has none yet. */
+const cardValue = (product: Product) =>
+  product.value >= MIN_CARD_VALUE * 100 ? product.value / 100 : undefined;
 
 function ProductForm({ product }: { product?: Product }) {
   return (
     <ActionForm action={saveProduct} className="stack" keepInput>
       <input type="hidden" name="id" value={product?.id ?? ""} />
-      <label>
-        {t.value}
-        <select
-          name="value"
-          defaultValue={product && cardValue(product) ? cardValue(product) : ""}
-          required
-        >
-          <option value="" disabled>
-            {t.chooseValue}
-          </option>
-          {CARD_VALUES.map((value) => (
-            <option key={value} value={value}>
-              {usd(value * 100)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ValueField defaultValue={product && cardValue(product)} />
       <label>
         {t.validMonths}
         <input
@@ -82,7 +68,7 @@ function ProductForm({ product }: { product?: Product }) {
         );
       })}
       <label className="check">
-        <input name="published" type="checkbox" defaultChecked={product?.published ?? false} />
+        <input name="published" type="checkbox" defaultChecked={product?.published ?? true} />
         {t.published}
       </label>
       <button type="submit">{product ? strings.save : t.add}</button>
@@ -90,7 +76,25 @@ function ProductForm({ product }: { product?: Product }) {
   );
 }
 
-export default async function ProductsPage() {
+function DeleteProduct({ id }: { id: string }) {
+  return (
+    <details>
+      <summary>{t.delete}</summary>
+      <ActionForm action={deleteProduct} className="stack">
+        <input type="hidden" name="id" value={id} />
+        <p className="muted">{t.deleteNote}</p>
+        <label className="check">
+          <input name="confirmed" type="checkbox" required />
+          {t.deleteConfirm}
+        </label>
+        <button type="submit">{t.delete}</button>
+      </ActionForm>
+    </details>
+  );
+}
+
+export default async function ProductsPage({ searchParams }: PageProps<"/products">) {
+  const { deleted } = await searchParams;
   const { panel, token } = await requireAdmin();
   const result = await panel.listProducts(token);
   if (!result.ok) redirect(LOGIN_PATH);
@@ -98,6 +102,11 @@ export default async function ProductsPage() {
   return (
     <>
       <h1>{t.title}</h1>
+      {deleted ? (
+        <p role="status" className="done">
+          {t.deleted}
+        </p>
+      ) : null}
       <p className="muted">{t.note}</p>
       {result.products.length === 0 ? <p>{t.empty}</p> : null}
       {result.products.map((product) => (
@@ -106,10 +115,11 @@ export default async function ProductsPage() {
             <strong>{product.texts.ko?.name || product.texts.en.name}</strong>
             <small>
               {cardValue(product) ? usd(product.value) : t.chooseValue} ·{" "}
-              {product.published ? t.onSale : t.hidden}
+              {product.published ? t.shown : t.hidden}
             </small>
           </summary>
           <ProductForm product={product} />
+          <DeleteProduct id={product.id} />
         </details>
       ))}
 

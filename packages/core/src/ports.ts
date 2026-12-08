@@ -98,6 +98,12 @@ export interface VoucherRepository {
   findProduct(id: string): Promise<Product | null>;
   /** Creates the product, or replaces the one with this id (its creation time stays). */
   saveProduct(product: Product): Promise<void>;
+  /**
+   * Removes a product that no order refers to. One with orders is only marked deleted: it is no
+   * longer listed or found, and its cards, which hold their own copy, are untouched.
+   * False if there is no such product.
+   */
+  deleteProduct(id: string, at: Date): Promise<boolean>;
   createOrder(order: Order): Promise<void>;
   setCheckout(orderId: string, checkoutId: string): Promise<void>;
   findVoucher(orderId: string): Promise<Voucher | null>;

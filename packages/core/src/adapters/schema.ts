@@ -143,4 +143,6 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE voucher_stays
      ADD COLUMN amount integer NOT NULL DEFAULT 0 CHECK (amount >= 0),
      ADD CHECK (status <> 'confirmed' OR amount > 0);`,
+  // A deleted product that orders refer to stays in the table, out of every list.
+  `ALTER TABLE voucher_products ADD COLUMN deleted_at timestamptz;`,
 ];

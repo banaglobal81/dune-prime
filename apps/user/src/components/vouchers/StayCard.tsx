@@ -1,15 +1,8 @@
 import type { ReactNode } from "react";
 
 import { cdnUrl } from "@/lib/cdn";
+import { cardFinish } from "@/lib/vouchers";
 import styles from "./StayCard.module.css";
-
-/** One finish per face value (US cents). */
-const FINISHES: Record<number, string | undefined> = {
-  50_000: styles.sand,
-  100_000: styles.clay,
-  500_000: styles.lagoon,
-  1_000_000: styles.night,
-};
 
 /**
  * The face of an online stay card, drawn with CSS, SVG and the brand logo. Children are the
@@ -30,7 +23,7 @@ export function StayCard({
   return (
     <div className={styles.frame}>
       <div
-        className={[styles.card, FINISHES[value] ?? styles.night, muted && styles.muted]
+        className={[styles.card, styles[cardFinish(value)], muted && styles.muted]
           .filter(Boolean)
           .join(" ")}
       >

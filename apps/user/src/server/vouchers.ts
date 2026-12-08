@@ -18,7 +18,7 @@ import type { AuthService } from "@dune-prime/core/services/AuthService";
 import type { VoucherService } from "@dune-prime/core/services/VoucherService";
 
 import { localizedPath } from "../lib/i18n/routes";
-import type { ProductView, VoucherView } from "../lib/vouchers";
+import type { ProductList, ProductView, VoucherView } from "../lib/vouchers";
 import { isJson, readLimited, reply } from "./http";
 import { readCookie, sessionCookies } from "./session-cookies";
 
@@ -136,18 +136,17 @@ export function createVoucherHandlers(deps: Deps) {
     products: (request: Request) =>
       guarded("/api/vouchers/products", async () => {
         const locale = localeOf(request);
-        const listed: ProductView[] = vouchers.selling
-          ? (await vouchers.products())
-              .filter((product) => product.published)
-              .map((product) => ({
-                id: product.id,
-                version: product.updatedAt,
-                value: product.value,
-                validMonths: product.validMonths,
-                ...textFor(product.texts, locale),
-              }))
-          : [];
-        return reply(200, { products: listed });
+        const listed: ProductView[] = (await vouchers.products())
+          .filter((product) => product.published)
+          .map((product) => ({
+            id: product.id,
+            version: product.updatedAt,
+            value: product.value,
+            validMonths: product.validMonths,
+            ...textFor(product.texts, locale),
+          }));
+        const list: ProductList = { products: listed, purchaseOpen: vouchers.selling };
+        return reply(200, list);
       }),
 
     checkout: (request: Request) =>

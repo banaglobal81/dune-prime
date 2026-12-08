@@ -10,7 +10,7 @@ import { ACCOUNT_API } from "@/lib/account";
 import { localizedPath } from "@/lib/i18n/routes";
 import type { Catalog } from "@/lib/i18n/server";
 import type { LanguageCode } from "@/lib/languages";
-import { fill, formatPrice, VOUCHER_API, type ProductView } from "@/lib/vouchers";
+import { fill, formatPrice, VOUCHER_API, type ProductList, type ProductView } from "@/lib/vouchers";
 import { StayCard } from "./StayCard";
 import face from "./StayCard.module.css";
 import styles from "./Vouchers.module.css";
@@ -20,27 +20,30 @@ type Failure = keyof Copy["errors"];
 
 const FAILURES: Record<number, Failure> = { 409: "changed", 429: "rateLimited" };
 
-/** The stay cards on sale. Buying needs an account; payment happens on Stripe's page. */
+/**
+ * The published stay cards. While online purchase is open, buying needs an account and payment
+ * happens on Stripe's page; otherwise visitors are sent to the inquiry form.
+ */
 export function VoucherShop({ locale, copy }: { locale: LanguageCode; copy: Copy }) {
   // The browser's Back button from the payment page must not show a stuck button.
   useReloadOnReturn();
-  const [products, setProducts] = useState<ProductView[] | null>(null);
+  const [list, setList] = useState<ProductList | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [list, session] = await Promise.all([
+      const [response, session] = await Promise.all([
         fetch(`${VOUCHER_API.products}?locale=${locale}`).catch(() => null),
         fetch(ACCOUNT_API.session).catch(() => null),
       ]);
-      const result = list?.ok
-        ? ((await list.json().catch(() => null)) as { products: ProductView[] } | null)
+      const result = response?.ok
+        ? ((await response.json().catch(() => null)) as ProductList | null)
         : null;
       if (!active) return;
       setSignedIn(Boolean(session?.ok));
-      if (result) setProducts(result.products);
+      if (result) setList(result);
       else setFailed(true);
     })();
     return () => {
@@ -55,28 +58,54 @@ export function VoucherShop({ locale, copy }: { locale: LanguageCode; copy: Copy
       </p>
     );
   }
-  if (!products) return <p className={styles.note}>{copy.loading}</p>;
-  if (!products.length) return <p className={styles.note}>{copy.empty}</p>;
+  if (!list) return <p className={styles.note}>{copy.loading}</p>;
+  const { products, purchaseOpen } = list;
   return (
-    <ul className={styles.grid}>
-      {[...products]
-        .sort((a, b) => a.value - b.value)
-        .map((product) => (
-          <li key={product.id} className={styles.card}>
-            <ProductCard product={product} signedIn={signedIn} locale={locale} copy={copy} />
-          </li>
-        ))}
-    </ul>
+    <>
+      {purchaseOpen ? (
+        // How to buy and use a card; its first step is paying online.
+        <ol className={styles.steps}>
+          {copy.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      ) : (
+        <p className={styles.note}>
+          {copy.closed} <Link href={localizedPath(locale, "home", "contact")}>{copy.inquire}</Link>
+        </p>
+      )}
+      {products.length ? (
+        <ul className={styles.grid}>
+          {[...products]
+            .sort((a, b) => a.value - b.value)
+            .map((product) => (
+              <li key={product.id} className={styles.card}>
+                <ProductCard
+                  product={product}
+                  purchaseOpen={purchaseOpen}
+                  signedIn={signedIn}
+                  locale={locale}
+                  copy={copy}
+                />
+              </li>
+            ))}
+        </ul>
+      ) : (
+        <p className={styles.note}>{copy.empty}</p>
+      )}
+    </>
   );
 }
 
 function ProductCard({
   product,
+  purchaseOpen,
   signedIn,
   locale,
   copy,
 }: {
   product: ProductView;
+  purchaseOpen: boolean;
   signedIn: boolean;
   locale: LanguageCode;
   copy: Copy;
@@ -130,7 +159,7 @@ function ProductCard({
       {product.description ? <p className={styles.text}>{product.description}</p> : null}
       <h3 className={styles.label}>{copy.terms}</h3>
       <p className={styles.text}>{product.terms}</p>
-      {signedIn ? (
+      {!purchaseOpen ? null : signedIn ? (
         <form onSubmit={buy} className={styles.buy} noValidate>
           <label className={styles.agree}>
             <input type="checkbox" name="agreed" />

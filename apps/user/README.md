@@ -72,8 +72,8 @@ and an SMTP test server (without a mail provider, emails are only logged, withou
 ## Stay cards
 
 `/vouchers/` lists the card products made in the admin panel; "My account" holds a member's cards
-(serial, balance) and date requests. Payment is Stripe Checkout. The menu link appears when the build has
-`STRIPE_SECRET_KEY`. Locally, use test keys and forward events with
+(serial, balance) and date requests. Payment is Stripe Checkout. Without Stripe the published cards
+are still listed, with a link to the inquiry form instead of payment. Locally, use test keys and forward events with
 `stripe listen --forward-to localhost:3000/api/stripe/webhook/`. Flow and rules:
 [system design](../../docs/system-design.md), section 4b.
 

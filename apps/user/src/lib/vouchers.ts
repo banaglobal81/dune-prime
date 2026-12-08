@@ -23,6 +23,13 @@ export interface ProductView {
   terms: string;
 }
 
+/** The answer of `VOUCHER_API.products`. */
+export interface ProductList {
+  products: ProductView[];
+  /** False while cards cannot be paid for online. */
+  purchaseOpen: boolean;
+}
+
 export interface StayView {
   id: string;
   checkIn: string;
@@ -47,6 +54,13 @@ export interface VoucherView {
   /** Dates can be requested only while "active". */
   state: "active" | "used" | "expired" | "refunded" | "disputed";
   stays: StayView[];
+}
+
+/** The card face's colour, by value range (US cents). */
+export function cardFinish(value: number): "sand" | "clay" | "lagoon" | "night" {
+  if (value >= 1_000_000) return "night";
+  if (value >= 500_000) return "lagoon";
+  return value >= 100_000 ? "clay" : "sand";
 }
 
 export function formatPrice(locale: LanguageCode, cents: number): string {

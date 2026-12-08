@@ -172,6 +172,12 @@ fieldset:disabled button {
   opacity: 0.5;
 }
 
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .badge {
   display: inline-block;
   min-width: 20px;

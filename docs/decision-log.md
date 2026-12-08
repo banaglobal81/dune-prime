@@ -129,3 +129,14 @@ before selling.
 ## D-026: Stay card wording approved (2026-12-08, owner)
 
 The owner approved the stay card terms of sale and privacy wording.
+
+## D-027: Stay card conditions (2026-12-08, owner)
+
+Cards are valid for 12 months from payment. Full refund within 14 days of purchase if nothing has
+been deducted; otherwise no refund. The four cards are registered in the panel, not on sale.
+
+## D-028: Product delete and visibility (2026-12-08, owner)
+
+The panel registers and deletes card products, and the site shows every published product, also while
+online purchase is closed. Any whole-dollar value from USD 100 to 100,000 may be registered, which
+replaces the fixed values of D-025. Once Stripe is set, every published product can be bought.

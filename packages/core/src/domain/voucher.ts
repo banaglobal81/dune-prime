@@ -9,7 +9,10 @@ import { SUPPORTED_LOCALES, type SupportedLocale } from "./inquiry";
  */
 
 export const CURRENCY = "usd";
-/** The face values on sale, in USD. A card costs what it is worth. */
+/** A card is worth any whole number of US dollars in this range, and costs what it is worth. */
+export const MIN_CARD_VALUE = 100;
+export const MAX_CARD_VALUE = 100_000;
+/** Offered in the panel as one-click values. */
 export const CARD_VALUES = [500, 1000, 5000, 10000] as const;
 /** How long a refund being made from the panel keeps its amount out of the balance. */
 export const REFUND_HOLD_MS = 10 * 60_000;
@@ -174,10 +177,12 @@ export const moneySchema = z
   .pipe(z.number().min(1));
 
 export const productSchema = z.object({
-  /** Picked in USD, kept in cents. */
+  /** Typed in whole USD, kept in cents. */
   value: z.coerce
     .number()
-    .refine((value) => (CARD_VALUES as readonly number[]).includes(value))
+    .int()
+    .min(MIN_CARD_VALUE)
+    .max(MAX_CARD_VALUE)
     .transform((value) => value * 100),
   validMonths: z.coerce.number().int().min(1).max(60),
   published: z.boolean(),
