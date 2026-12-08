@@ -63,6 +63,9 @@ not refresh by itself.
 Inquirer types: `investor`, `owner`, `broker`, `financial_partner`, `other`.
 Status pipeline: `New → Contacted → Meeting → NDA → Materials → Agreement`.
 
+Inquiries are deleted 24 months after the last contact, except those at `Agreement` (D-035; rules in
+`packages/core/README.md`).
+
 ## 4a. Visitor accounts
 
 | Route                    | Does                                                              |
@@ -222,7 +225,7 @@ signed up on the website.
 
 | Table               | Columns                                                                                                                                                                                                         |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `inquiries`         | `id`, `received_at`, `name`, `email`, `type`, `phone`, `message`, `locale`, `consent_at`, `page`, `referrer`, `utm`, `status`, `owner`, `reminder_sent_at` (unused)                                             |
+| `inquiries`         | `id`, `received_at`, `name`, `email`, `type`, `phone`, `message`, `locale`, `consent_at`, `page`, `referrer`, `utm`, `status`, `owner`, `last_contact_at`, `reminder_sent_at` (unused)                          |
 | `users`             | `id`, `email` (unique, lower case), `name`, `role`, `password_hash` (nullable), `disabled_at`, `email_verified_at`, `created_at`                                                                                |
 | `sessions`          | `token_hash`, `user_id`, `expires_at`                                                                                                                                                                           |
 | `email_tokens`      | `token_hash`, `user_id`, `purpose`, `expires_at`                                                                                                                                                                |

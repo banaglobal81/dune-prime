@@ -68,6 +68,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 8 },
       { version: 9 },
       { version: 10 },
+      { version: 11 },
     ]);
   });
 
@@ -93,6 +94,48 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     const meetings = await repository.list({ status: "Meeting", limit: 10, offset: 0 });
     expect(meetings.inquiries).toMatchObject([{ id: older.id, owner: { name: "Mina" } }]);
     expect(await repository.update(randomUUID(), { status: "NDA" })).toBe(false);
+  });
+
+  it("deletes inquiries 24 months after the last contact, with their emails", async () => {
+    await admin.query("DELETE FROM inquiries");
+    const emails = new PostgresSentEmailRepository(repository.pool);
+    const now = new Date("2029-01-01T00:00:00.000Z");
+    const old = { receivedAt: "2026-12-31T00:00:00.000Z" };
+    const expired = record(old);
+    const failedEmail = record(old);
+    const recent = record({ receivedAt: "2027-01-02T00:00:00.000Z" });
+    const emailed = record(old);
+    const saved = record(old);
+    const partner = record({ ...old, status: "Agreement" });
+    for (const r of [expired, failedEmail, recent, emailed, saved, partner]) {
+      await repository.save(r);
+    }
+    const email = (targetId: string, failed: boolean) => ({
+      id: randomUUID(),
+      target: "inquiry" as const,
+      targetId,
+      subject: "Hello",
+      message: "",
+      sentBy: "team@example.com",
+      sentAt: "2027-06-01T00:00:00.000Z",
+      failed,
+    });
+    await emails.add(email(failedEmail.id, true));
+    await emails.add(email(emailed.id, false));
+    // A save in the panel records the time; it is then moved to a date inside the period.
+    await repository.update(saved.id, { status: "Contacted" });
+    const touched = await admin.query(
+      "UPDATE inquiries SET last_contact_at = '2027-06-01' WHERE id = $1 AND last_contact_at IS NOT NULL",
+      [saved.id],
+    );
+    expect(touched.rowCount).toBe(1);
+
+    expect(await repository.deleteExpired(now)).toBe(2);
+    const { inquiries } = await repository.list({ limit: 10, offset: 0 });
+    expect(inquiries.map((i) => i.id).sort()).toEqual(
+      [recent.id, emailed.id, saved.id, partner.id].sort(),
+    );
+    expect(await emails.list("inquiry", [failedEmail.id])).toEqual([]);
   });
 
   it("keeps accounts and sessions", async () => {

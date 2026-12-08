@@ -67,6 +67,10 @@ async function start() {
       secureCookies,
     }),
     integrations: integrationNames(container),
+    async deleteExpiredInquiries() {
+      const deleted = await container.repository.deleteExpired(new Date());
+      container.logger.info("Inquiry retention ran", { deleted });
+    },
   };
 }
 

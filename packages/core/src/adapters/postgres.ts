@@ -130,11 +130,28 @@ export class PostgresInquiryRepository implements InquiryRepository {
 
   async update(id: string, change: { status?: InquiryRecord["status"]; owner?: string }) {
     const result = await this.pool.query(
-      `UPDATE inquiries SET status = COALESCE($2, status), owner = COALESCE($3, owner)
+      `UPDATE inquiries SET status = COALESCE($2, status), owner = COALESCE($3, owner),
+         last_contact_at = now()
        WHERE id = $1`,
       [id, change.status ?? null, change.owner ?? null],
     );
     return result.rowCount === 1;
+  }
+
+  async deleteExpired(now: Date) {
+    // GREATEST skips a null last_contact_at. Sent emails go with their inquiry (cascade).
+    const result = await this.pool.query(
+      `DELETE FROM inquiries AS i
+       WHERE i.status <> 'Agreement'
+         AND GREATEST(i.received_at, i.last_contact_at) < $1::timestamptz - interval '24 months'
+         AND NOT EXISTS (
+           SELECT 1 FROM sent_emails AS e
+           WHERE e.inquiry_id = i.id AND NOT e.failed
+             AND e.sent_at >= $1::timestamptz - interval '24 months'
+         )`,
+      [now],
+    );
+    return result.rowCount ?? 0;
   }
 }
 

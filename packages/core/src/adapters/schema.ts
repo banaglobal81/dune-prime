@@ -169,4 +169,6 @@ export const MIGRATIONS: readonly string[] = [
    CREATE INDEX member_inquiries_created_at ON member_inquiries (created_at DESC);
    CREATE INDEX member_inquiries_waiting ON member_inquiries (created_at DESC)
      WHERE answered_at IS NULL;`,
+  // When the team last saved the inquiry in the panel, for the retention period.
+  `ALTER TABLE inquiries ADD COLUMN last_contact_at timestamptz;`,
 ];

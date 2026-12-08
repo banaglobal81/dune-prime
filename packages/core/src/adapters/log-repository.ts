@@ -35,4 +35,9 @@ export class LogInquiryRepository implements InquiryRepository {
     if (change.owner) record.owner = { name: change.owner };
     return true;
   }
+
+  /** Nothing here outlives the process. */
+  async deleteExpired() {
+    return 0;
+  }
 }

@@ -13,17 +13,15 @@ is needed from the project owner.
 
 ## Operations
 
-| Item                                                                                                         | Who     | From the owner             |
-| ------------------------------------------------------------------------------------------------------------ | ------- | -------------------------- |
-| Send one real inquiry and confirm it is stored, shown in the panel and confirmed by email                    | qa      | Approval                   |
-| Deletion of inquiries 24 months after the last contact (promised in the privacy policy): nothing does it yet | backend | Nothing                    |
-| Import old inquiries from the former Google Sheet, or not                                                    | pm      | Yes or no on pm's proposal |
-| Keep the GitHub repository public, or not                                                                    | pm      | Yes or no on pm's proposal |
+| Item                                                                                                    | Who | From the owner             |
+| ------------------------------------------------------------------------------------------------------- | --- | -------------------------- |
+| Send one real inquiry and confirm it is stored, shown in the panel and confirmed by email               | qa  | Approval                   |
+| Import old inquiries from the former Google Sheet, or not (rows past 24 months would be deleted, D-035) | pm  | Yes or no on pm's proposal |
+| Keep the GitHub repository public, or not                                                               | pm  | Yes or no on pm's proposal |
 
 ## Not started
 
 - Member features: a signed-in visitor sees only their name and email (D-011).
-- Google sign-in.
 
 ## Stay cards
 

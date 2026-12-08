@@ -38,9 +38,12 @@ PostgreSQL: `inquiries`, `users`, `sessions`, `email_tokens`, `google_identities
 (`src/adapters/schema.ts`; add a new entry for every change, never edit a released one).
 
 The team moves **status** along `New → Contacted → Meeting → NDA → Materials → Agreement` and
-sets **owner** in the admin panel. (The `reminder_sent_at` column is no longer used.) The
-privacy policy promises deletion 24 months after the last contact; nothing does this
-automatically yet.
+sets **owner** in the admin panel. (The `reminder_sent_at` column is no longer used.)
+
+The privacy policy promises deletion 24 months after the last contact. The website server does it
+when it starts and then daily (D-035). Last contact is the latest of: receipt, a save of status or
+owner in the panel, an email sent from the panel. Inquiries at `Agreement` are kept. Contact by
+phone or from the mailbox is not seen: save the inquiry in the panel to record it.
 
 ## Notes
 

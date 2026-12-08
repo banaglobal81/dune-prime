@@ -21,6 +21,12 @@ export interface InquiryRepository {
   list(query: InquiryQuery): Promise<{ inquiries: InquiryRecord[]; total: number }>;
   /** False when there is no such inquiry. */
   update(id: string, change: { status?: InquiryStatus; owner?: string }): Promise<boolean>;
+  /**
+   * Deletes, with their sent emails, the inquiries whose last contact is more than 24 months
+   * before `now`: receipt, a save in the panel or an email the provider accepted. Those at
+   * `Agreement` (partners) are kept. Returns how many were deleted.
+   */
+  deleteExpired(now: Date): Promise<number>;
 }
 
 export interface InquiryQuery {

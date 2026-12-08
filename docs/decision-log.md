@@ -174,3 +174,9 @@ Agents have their own admin account in the team panel, with its credentials in t
 `apps/admin/.env`, and use it from now on. Approval rules for production writes and money are unchanged.
 They sign in by script, for reading and for screen work (`scripts/agent-browser.mjs`, read-only
 unless `--write`, never sending from a refund page).
+
+## D-035: Inquiry retention (2026-12-08, agents)
+
+The website server deletes form inquiries, with the emails sent for them, 24 months after the last
+contact: receipt, a save in the panel or an email from the panel. `Agreement` counts as the privacy
+policy's partner exception. The period is counted for each inquiry, not for each person. One-to-one inquiries stay with their account.
