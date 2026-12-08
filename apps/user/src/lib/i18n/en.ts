@@ -32,6 +32,11 @@ export const en = {
       description:
         "How Dune Prime Holiday Homes collects, uses and protects the personal data you share through this website.",
     },
+    terms: {
+      title: "Voucher terms of sale",
+      description:
+        "How Dune Prime stay vouchers are bought, how dates are requested and confirmed, and how refunds are recorded.",
+    },
     vouchers: {
       title: "Stay vouchers",
       description: "Buy nights in our Dubai holiday homes in advance and choose your dates later.",
@@ -441,7 +446,8 @@ export const en = {
     nights: "Nights: {count}",
     validity: "Validity from purchase, in months: {months}",
     terms: "Terms",
-    agree: "I have read and agree to these terms.",
+    agree: "I have read and agree to these terms and the terms of sale.",
+    termsLink: "Read the terms of sale",
     buy: "Pay by card",
     buying: "Opening payment…",
     login: "Log in to buy",
@@ -582,6 +588,62 @@ export const en = {
     more: "Privacy policy",
   },
 
+  terms: {
+    title: "Terms of sale.",
+    updated: "Last updated: 8 December 2026",
+    lead: "These terms apply when you buy a stay voucher from Dune Prime Holiday Homes on this website.",
+    sections: [
+      {
+        heading: "Who sells the voucher",
+        body: [
+          "Dune Prime Holiday Homes L.L.C. (“Dune Prime”, “we”), a holiday home operator in Dubai, United Arab Emirates (DET Licence No. 1657365).",
+          "For any question about a voucher, write to hello@dunepr.com.",
+        ],
+      },
+      {
+        heading: "What a voucher is",
+        body: [
+          "A voucher is a number of nights paid in advance. One use of a voucher is one night.",
+          "Each voucher shows its price, number of nights, validity and own terms, including refunds, cancellation and homes. If those terms differ from this page, the voucher’s terms apply. What you agreed to when you paid does not change if we later edit the product.",
+          "A voucher is not a booking for particular dates.",
+        ],
+      },
+      {
+        heading: "Buying and paying",
+        body: [
+          "You need an account to buy. Prices are in UAE dirhams (AED) and are paid by card on Stripe’s payment page.",
+          "Your voucher is issued once Stripe confirms the payment. It then appears in My account and we email you. Your card issuer may apply its own exchange rate or fees.",
+        ],
+      },
+      {
+        heading: "Validity",
+        body: [
+          "Validity runs from the payment date in Dubai for the number of months shown on the voucher. My account shows the last night you can book.",
+          "Every night of a stay must start on or before that day. Nights can no longer be requested after it.",
+        ],
+      },
+      {
+        heading: "Requesting dates",
+        body: [
+          "Request a check-in date and a number of nights in My account. Our team checks availability and contacts you.",
+          "A request is not a booking until we confirm it, and the dates you ask for may not be available. You can withdraw a request that we have not decided yet.",
+          "Nights are deducted when we confirm a stay. If a confirmed stay is cancelled in our records, its nights return to your voucher. To change or cancel a confirmed stay, write to us; the voucher’s terms apply. Nights in a waiting request cannot be requested again.",
+        ],
+      },
+      {
+        heading: "Refunds and payment disputes",
+        body: [
+          "Whether a voucher can be refunded is set out in the voucher’s own terms. Refunds are returned through Stripe.",
+          "A voucher refunded in full can no longer be used. After a partial refund, we may record the refunded nights as used. While a card payment is disputed, the voucher is on hold. If the dispute is not decided in our favour, the voucher stays blocked.",
+        ],
+      },
+      {
+        heading: "Personal data",
+        body: ["Our privacy policy explains what we record when you buy and use a voucher."],
+      },
+    ] as PrivacySection[],
+  },
+
   privacy: {
     title: "Privacy policy.",
     updated: "Last updated: 8 December 2026",
@@ -627,7 +689,7 @@ export const en = {
       {
         heading: "Who we share it with",
         body: [
-          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept,), Hostinger (our mailbox), Resend (sending automatic emails), Stripe (card payments), Railway (the server that receives the forms and the database that stores inquiries and accounts) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it. If you choose to sign in with Google, Google handles that sign-in under its own privacy policy.",
+          "Only with service providers that work for us and process data on our instructions: Google (Google Analytics, if you accept), Hostinger (our mailbox), Resend (sending automatic emails), Stripe (card payments), Railway (the server that receives the forms and the database that stores inquiries and accounts) and Cloudflare (website delivery and spam protection). We may also share data with professional advisers under confidentiality, or with authorities when the law requires it. If you choose to sign in with Google, Google handles that sign-in under its own privacy policy.",
           "Some of these providers process data outside the United Arab Emirates, for example in the United States or the European Union. We use providers that apply recognised safeguards to such transfers.",
         ],
       },
@@ -681,6 +743,7 @@ export const en = {
     licensedBy: "Licensed by the Dubai Department of Economy and Tourism, Vacation Homes Rental",
     rights: "All rights reserved.",
     privacy: "Privacy policy",
+    terms: "Terms of sale",
     cookieSettings: "Cookie settings",
   },
 };

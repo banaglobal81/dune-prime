@@ -56,8 +56,9 @@ production:
    trailing slash matters: without it the site answers 308 and Stripe counts a failure.
 2. Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
    `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`.
-3. Set the secret key and that endpoint's signing secret on `website` and redeploy. `/health/` then
+3. Set the key and that endpoint's signing secret on `website` and redeploy. `/health/` then
    shows `payments: stripe`. Test and live mode have different keys, endpoints and secrets.
+   `STRIPE_SECRET_KEY` takes a restricted live key with Checkout Sessions: Write only (D-019).
 4. Check that Cloudflare does not challenge Stripe's requests (deliveries show 200 in Stripe).
 
 - A paid order with no voucher: resend the event from Stripe's endpoint page.
@@ -97,7 +98,12 @@ Migrations are not reversed.
 - **A teammate lost their password:** another admin sets a new one under "팀원".
 - **No admin can sign in:** remove the admin rows from `users` (a production write, owner's
   approval), set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on `admin`, and redeploy it.
-- **Database restore:** use the backups of the `Postgres` service in the Railway dashboard.
+- **Database restore:** use the backups of the `Postgres` service in the Railway dashboard
+  (Backups tab). A restore replaces the live data, so it needs the owner's approval. Schedules, on
+  since 2026-12-08: daily (kept 6 days), weekly (27 days), monthly (89 days).
+- **Restore test:** run `pg_dump --no-owner --no-privileges` in the service over `railway ssh`, load
+  it into a throwaway local database, compare the tables, then delete the dump (it holds personal
+  data). Passed on 2026-12-08. Restoring a Railway backup itself has not been tried.
 
 ## 7. Deleting a visitor account
 

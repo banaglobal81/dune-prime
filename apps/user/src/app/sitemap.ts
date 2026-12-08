@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     (route) =>
       !UNLISTED_ROUTES.includes(route) &&
       (route !== "portfolio" || siteConfig.features.portfolio) &&
-      (route !== "vouchers" || vouchersOnSale()),
+      ((route !== "vouchers" && route !== "terms") || vouchersOnSale()),
   );
   const lastModified = new Date();
 

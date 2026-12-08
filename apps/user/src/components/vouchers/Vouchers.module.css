@@ -150,3 +150,7 @@ summary.label {
   color-scheme: dark;
   font: inherit;
 }
+
+.termsLink {
+  text-decoration: underline;
+}

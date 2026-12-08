@@ -90,3 +90,17 @@ agent file requires it, approvals. The rule is in `CLAUDE.md`.
 ## D-018: Document scope (2026-12-08, owner)
 
 The second absolute rule in `CLAUDE.md` limits what documents and proposals cover.
+
+## D-019: Restricted Stripe key (2026-12-08)
+
+The live site uses a restricted key with Checkout Sessions: Write only, because the code only
+creates and reads checkout sessions. A new Stripe call in the code needs its permission added.
+
+## D-020: Terms of sale versions (2026-12-08)
+
+Orders copy the product terms but not the `/terms/` page. The version in force at a purchase is
+found from the order time and the repository history; keep the "Last updated" date current.
+
+## D-021: Terms of sale approved (2026-12-08, owner)
+
+The owner approved the voucher terms of sale at `/terms/`.

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
 import formStyles from "@/components/inquiry/InquiryForm.module.css";
@@ -130,6 +131,10 @@ function ProductCard({
             <input type="checkbox" name="agreed" />
             <span>{copy.agree}</span>
           </label>
+          {/* A new tab, so that reading the terms does not lose the page being bought from. */}
+          <Link href={localizedPath(locale, "terms")} target="_blank" className={styles.termsLink}>
+            {copy.termsLink}
+          </Link>
           <Button type="submit" variant="solidOnDark" disabled={sending}>
             {sending ? copy.buying : copy.buy}
           </Button>

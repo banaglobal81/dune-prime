@@ -14,6 +14,7 @@ export const ROUTES = {
   portfolio: "/portfolio/",
   privacy: "/privacy/",
   vouchers: "/vouchers/",
+  terms: "/terms/",
   login: "/login/",
   signup: "/signup/",
   account: "/account/",

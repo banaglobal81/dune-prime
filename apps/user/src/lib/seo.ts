@@ -61,7 +61,8 @@ export function buildPageMetadata(locale: LanguageCode, route: RouteKey, dict: C
     title: isHome ? { absolute: page.title } : page.title,
     description: page.description,
     robots:
-      UNLISTED_ROUTES.includes(route) || (route === "vouchers" && !vouchersOnSale())
+      UNLISTED_ROUTES.includes(route) ||
+      ((route === "vouchers" || route === "terms") && !vouchersOnSale())
         ? { index: false }
         : undefined,
     alternates: { canonical: url, languages: languageAlternates(route) },

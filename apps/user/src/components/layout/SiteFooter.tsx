@@ -83,6 +83,9 @@ export function SiteFooter({ locale, dict }: { locale: LanguageCode; dict: Catal
         </p>
         <p className={styles.policies}>
           <Link href={localizedPath(locale, "privacy")}>{dict.footer.privacy}</Link>
+          {vouchersOnSale() ? (
+            <Link href={localizedPath(locale, "terms")}>{dict.footer.terms}</Link>
+          ) : null}
           <CookieSettingsButton label={dict.footer.cookieSettings} className={styles.textButton} />
         </p>
       </div>
