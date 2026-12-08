@@ -119,4 +119,28 @@ export const MIGRATIONS: readonly string[] = [
    );
    CREATE INDEX sent_emails_inquiry_id ON sent_emails (inquiry_id);
    CREATE INDEX sent_emails_order_id ON sent_emails (order_id);`,
+  // Stay cards: a stored USD balance replaces the number of nights. Amounts become US cents.
+  // No card was sold before this; the guard makes sure an AED payment is never read as USD.
+  // Earlier products are kept but taken off sale, their AED price replaced by one cent, which is
+  // no card value: the team has to pick one.
+  `DO $$ BEGIN
+     IF EXISTS (SELECT 1 FROM voucher_orders WHERE paid_at IS NOT NULL) THEN
+       RAISE EXCEPTION 'Paid night vouchers exist: they cannot be turned into USD cards';
+     END IF;
+   END $$;
+   UPDATE voucher_products
+     SET published = false, price = 1, updated_at = date_trunc('milliseconds', now());
+   ALTER TABLE voucher_products DROP COLUMN nights;
+   ALTER TABLE voucher_products RENAME COLUMN price TO value;
+   ALTER TABLE voucher_orders DROP COLUMN nights;
+   ALTER TABLE voucher_orders RENAME COLUMN price TO value;
+   ALTER TABLE voucher_orders
+     ADD COLUMN serial            text        UNIQUE,
+     ADD COLUMN refund_hold       integer     NOT NULL DEFAULT 0 CHECK (refund_hold >= 0),
+     ADD COLUMN refund_hold_until timestamptz,
+     ADD CHECK (refunded >= 0),
+     ADD CHECK (paid_at IS NULL OR serial IS NOT NULL);
+   ALTER TABLE voucher_stays
+     ADD COLUMN amount integer NOT NULL DEFAULT 0 CHECK (amount >= 0),
+     ADD CHECK (status <> 'confirmed' OR amount > 0);`,
 ];

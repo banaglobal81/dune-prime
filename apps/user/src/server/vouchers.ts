@@ -4,10 +4,9 @@ import { purchaseEmail } from "@dune-prime/core/domain/emails";
 import { SUPPORTED_LOCALES, type SupportedLocale } from "@dune-prime/core/domain/inquiry";
 import type { User } from "@dune-prime/core/domain/user";
 import {
+  balanceOf,
   checkoutSchema,
   dubaiDate,
-  remainingNights,
-  requestedNights,
   stayRequestSchema,
   textFor,
   voucherState,
@@ -115,18 +114,20 @@ export function createVoucherHandlers(deps: Deps) {
     const state = voucherState(voucher, dubaiDate(new Date()));
     return {
       id: voucher.id,
+      serial: voucher.serial ?? "",
       name,
       terms,
-      nights: voucher.nights,
-      remaining: remainingNights(voucher),
-      available: Math.max(0, remainingNights(voucher) - requestedNights(voucher)),
+      value: voucher.value,
+      balance: balanceOf(voucher),
+      refunded: voucher.refunded,
       validUntil: voucher.validUntil ?? "",
       state: state === "pending" ? "active" : state,
-      stays: voucher.stays.map(({ id, checkIn, nights, status }) => ({
+      stays: voucher.stays.map(({ id, checkIn, nights, status, amount }) => ({
         id,
         checkIn,
         nights,
         status,
+        amount: status === "confirmed" ? amount : 0,
       })),
     };
   }
@@ -141,8 +142,7 @@ export function createVoucherHandlers(deps: Deps) {
               .map((product) => ({
                 id: product.id,
                 version: product.updatedAt,
-                nights: product.nights,
-                price: product.price,
+                value: product.value,
                 validMonths: product.validMonths,
                 ...textFor(product.texts, locale),
               }))

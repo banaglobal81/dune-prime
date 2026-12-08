@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/Button";
 import { localizedPath } from "@/lib/i18n/routes";
 import type { Catalog } from "@/lib/i18n/server";
 import type { LanguageCode } from "@/lib/languages";
-import { fill, VOUCHER_API, type VoucherView } from "@/lib/vouchers";
+import { fill, formatPrice, VOUCHER_API, type VoucherView } from "@/lib/vouchers";
+import { StayCard } from "./StayCard";
+import face from "./StayCard.module.css";
 import styles from "./Vouchers.module.css";
 
 type Copy = Catalog["vouchers"];
@@ -25,7 +27,7 @@ const send = (url: string, body: object) =>
     body: JSON.stringify(body),
   }).catch(() => null);
 
-/** The signed-in visitor's vouchers and date requests, shown on the account page. */
+/** The signed-in visitor's stay cards and date requests, shown on the account page. */
 export function MyVouchers({
   locale,
   copy,
@@ -37,7 +39,7 @@ export function MyVouchers({
 }) {
   const [mine, setMine] = useState<Mine | null>(null);
   const [failed, setFailed] = useState(false);
-  /** After returning from payment: is the voucher there yet? */
+  /** After returning from payment: is the card there yet? */
   const [arrival, setArrival] = useState<"bought" | "processing" | null>(null);
 
   const load = useCallback(async () => {
@@ -88,6 +90,7 @@ export function MyVouchers({
           key={voucher.id}
           voucher={voucher}
           today={mine.today}
+          locale={locale}
           copy={copy}
           reload={load}
         />
@@ -99,11 +102,13 @@ export function MyVouchers({
 function VoucherCard({
   voucher,
   today,
+  locale,
   copy,
   reload,
 }: {
   voucher: VoucherView;
   today: string;
+  locale: LanguageCode;
   copy: Copy;
   reload: () => Promise<unknown>;
 }) {
@@ -143,58 +148,79 @@ function VoucherCard({
   };
 
   return (
-    <article className={styles.card}>
-      <h3 className={styles.name}>{voucher.name}</h3>
-      <p className={styles.facts}>
-        {t.states[voucher.state]}
-        <br />
-        {fill(t.remaining, { remaining: voucher.remaining, total: voucher.nights })}
-        <br />
-        {fill(t.validUntil, { date: voucher.validUntil })}
-      </p>
+    <article className={styles.entry} aria-labelledby={`card-${voucher.id}`}>
+      <h3 id={`card-${voucher.id}`} className={styles.entryName}>
+        {voucher.name}
+      </h3>
+      <StayCard value={voucher.value} label={copy.cardName} muted={voucher.state !== "active"}>
+        <div className={face.balanceRow}>
+          <div>
+            <span className={face.label}>{t.balance}</span>
+            <strong className={face.amount}>{formatPrice(locale, voucher.balance)}</strong>
+          </div>
+          <span className={face.state}>{t.states[voucher.state]}</span>
+        </div>
+        <div>
+          <span className="visually-hidden">{t.cardNumber}: </span>
+          <span className={face.serial}>{voucher.serial}</span>
+        </div>
+        <div className={face.facts}>
+          <span>
+            {copy.value}: {formatPrice(locale, voucher.value)}
+          </span>
+          <span>{fill(t.validUntil, { date: voucher.validUntil })}</span>
+        </div>
+      </StayCard>
       <details>
         <summary className={styles.label}>{copy.terms}</summary>
         <p className={styles.text}>{voucher.terms}</p>
       </details>
-      {voucher.stays.length ? (
-        <ul className={styles.stays}>
-          {voucher.stays.map((stay) => (
-            <li key={stay.id}>
-              <span>
-                {fill(t.stay, { date: stay.checkIn, count: stay.nights })} ·{" "}
-                {t.stayStates[stay.status]}
-              </span>
-              {stay.status === "requested" ? (
-                <button
-                  type="button"
-                  className={styles.textButton}
-                  disabled={busy}
-                  onClick={() => withdraw(stay.id)}
-                >
-                  {t.withdraw}
-                </button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+      {voucher.stays.length || voucher.refunded ? (
+        <>
+          <h4 className={styles.label}>{t.history}</h4>
+          <ul className={styles.stays}>
+            {voucher.stays.map((stay) => (
+              <li key={stay.id}>
+                <div>
+                  <span>{fill(t.stay, { date: stay.checkIn, count: stay.nights })}</span>
+                  <span className={styles.status}>{t.stayStates[stay.status]}</span>
+                </div>
+                {stay.amount ? (
+                  <span className={styles.amount}>
+                    {fill(t.deducted, { amount: formatPrice(locale, stay.amount) })}
+                  </span>
+                ) : null}
+                {stay.status === "requested" ? (
+                  <button
+                    type="button"
+                    className={styles.textButton}
+                    disabled={busy}
+                    onClick={() => withdraw(stay.id)}
+                  >
+                    {t.withdraw}
+                  </button>
+                ) : null}
+              </li>
+            ))}
+            {voucher.refunded ? (
+              <li>
+                <span>{fill(t.refunded, { amount: formatPrice(locale, voucher.refunded) })}</span>
+              </li>
+            ) : null}
+          </ul>
+        </>
       ) : null}
-      {voucher.state === "active" && voucher.available > 0 ? (
+      {voucher.state === "active" ? (
         <form onSubmit={request} className={styles.request}>
           <h4 className={styles.label}>{t.request}</h4>
+          <p className={styles.hint}>{t.requestHint}</p>
           <label>
             {t.checkIn}
             <input type="date" name="checkIn" min={today} max={voucher.validUntil} required />
           </label>
           <label>
             {t.nights}
-            <input
-              type="number"
-              name="nights"
-              min={1}
-              max={voucher.available}
-              defaultValue={1}
-              required
-            />
+            <input type="number" name="nights" min={1} max={365} defaultValue={1} required />
           </label>
           <label>
             {t.note}

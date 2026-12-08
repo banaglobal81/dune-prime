@@ -1,5 +1,8 @@
 import {
+  balanceOf,
   isUsable,
+  REFUND_HOLD_MS,
+  usedAmount,
   type Order,
   type Product,
   type Stay,
@@ -55,10 +58,16 @@ export class MemoryVoucherRepository implements VoucherRepository {
       .length;
   }
 
-  async markPaid(orderId: string, paymentIntentId: string, paidAt: Date, validUntil: string) {
+  async markPaid(
+    orderId: string,
+    paymentIntentId: string,
+    paidAt: Date,
+    validUntil: string,
+    serial: string,
+  ) {
     const order = this.orders.get(orderId);
     if (!order || order.paidAt) return false;
-    Object.assign(order, { paymentIntentId, paidAt: paidAt.toISOString(), validUntil });
+    Object.assign(order, { paymentIntentId, paidAt: paidAt.toISOString(), validUntil, serial });
     return true;
   }
 
@@ -91,10 +100,11 @@ export class MemoryVoucherRepository implements VoucherRepository {
     );
   }
 
-  async listPaid({ openRequests, limit, offset }: VoucherQuery) {
+  async listPaid({ openRequests, serial, limit, offset }: VoucherQuery) {
     const matching = this.paid().filter(
       (o) =>
-        !openRequests || this.stays.some((s) => s.orderId === o.id && s.status === "requested"),
+        (!serial || o.serial?.replaceAll("-", "").includes(serial)) &&
+        (!openRequests || this.stays.some((s) => s.orderId === o.id && s.status === "requested")),
     );
     const page = matching.slice(offset, offset + limit);
     return {
@@ -103,27 +113,54 @@ export class MemoryVoucherRepository implements VoucherRepository {
     };
   }
 
-  async addStay(stay: Stay, counted: readonly StayStatus[]) {
-    if (!this.fits(stay, counted)) return false;
+  async addStay(stay: Stay) {
+    const left = this.left(stay.orderId, new Date(stay.createdAt));
+    const enough = stay.status === "confirmed" ? stay.amount > 0 && stay.amount <= left : left > 0;
+    if (!enough) return false;
     this.stays.push({ ...stay });
     return true;
   }
 
-  async changeStay(stayId: string, from: readonly StayStatus[], to: StayStatus, at: Date) {
+  async changeStay(
+    stayId: string,
+    from: readonly StayStatus[],
+    to: StayStatus,
+    at: Date,
+    amount = 0,
+  ) {
     const stay = this.stays.find((s) => s.id === stayId);
     if (!stay || !from.includes(stay.status)) return false;
-    if (to === "confirmed" && !this.fits(stay, ["confirmed"])) return false;
+    if (to === "confirmed") {
+      if (amount <= 0 || amount > this.left(stay.orderId, at)) return false;
+      stay.amount = amount;
+    }
     Object.assign(stay, { status: to, decidedAt: at.toISOString() });
     return true;
   }
 
-  private fits(stay: Stay, counted: readonly StayStatus[]) {
-    const order = this.orders.get(stay.orderId);
-    if (!order || !isUsable(order)) return false;
-    const taken = this.stays
-      .filter((s) => s.orderId === order.id && s.id !== stay.id && counted.includes(s.status))
-      .reduce((sum, s) => sum + s.nights, 0);
-    return taken + stay.nights <= order.nights;
+  async holdRefund(orderId: string, refunded: number, amount: number, at: Date) {
+    const order = this.orders.get(orderId);
+    if (!order?.paidAt || order.disputedAt) return false;
+    if (usedAmount(this.staysOf(orderId)) + refunded + amount > order.value) return false;
+    order.refundHold = amount;
+    order.refundHoldUntil = new Date(at.getTime() + REFUND_HOLD_MS).toISOString();
+    return true;
+  }
+
+  async releaseRefundHold(orderId: string) {
+    const order = this.orders.get(orderId);
+    if (order) Object.assign(order, { refundHold: undefined, refundHoldUntil: undefined });
+  }
+
+  /** What can be spent at `at`; nothing on a card that cannot be used. */
+  private left(orderId: string, at: Date) {
+    const order = this.orders.get(orderId);
+    if (!order || !isUsable(order)) return 0;
+    return balanceOf({ ...order, stays: this.staysOf(orderId) }, at);
+  }
+
+  private staysOf(orderId: string) {
+    return this.stays.filter((s) => s.orderId === orderId);
   }
 
   private byPayment({ paymentIntentId }: { paymentIntentId: string }) {
@@ -140,7 +177,7 @@ export class MemoryVoucherRepository implements VoucherRepository {
     const buyer = await this.buyer(order.userId);
     return {
       ...order,
-      stays: this.stays.filter((s) => s.orderId === order.id).map((s) => ({ ...s })),
+      stays: this.staysOf(order.id).map((s) => ({ ...s })),
       buyer: { name: buyer?.name ?? "", email: buyer?.email ?? "" },
     };
   }

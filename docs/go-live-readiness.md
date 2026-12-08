@@ -26,8 +26,8 @@ Owner: pm. Open items as of 8 December 2026. "Owner" means the project owner mus
 
 ## Before selling stay vouchers
 
-| Item                                                                                  | Who           |
-| ------------------------------------------------------------------------------------- | ------------- |
-| Stripe account for the company; ask Stripe whether prepaid stays are accepted         | Owner         |
-| Set live keys (runbook, section 2a); sandbox purchase and refund passed on 2026-12-08 | Owner, devops |
-| Who checks the panel for date requests, and how often (no notification is sent)       | Owner         |
+| Item                                                                               | Who    |
+| ---------------------------------------------------------------------------------- | ------ |
+| Stripe's yes for stored-value cards in USD (D-025)                                 | Owner  |
+| Sandbox purchase and refund of a stay card (the passed run was for night vouchers) | devops |
+| Set live keys (runbook, section 2a)                                                | devops |

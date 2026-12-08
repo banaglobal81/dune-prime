@@ -1,13 +1,20 @@
 import type pg from "pg";
 
 import type { SupportedLocale } from "../domain/inquiry";
-import type { Order, Product, Stay, StayStatus, Voucher, VoucherTexts } from "../domain/voucher";
+import {
+  REFUND_HOLD_MS,
+  type Order,
+  type Product,
+  type Stay,
+  type StayStatus,
+  type Voucher,
+  type VoucherTexts,
+} from "../domain/voucher";
 import type { VoucherQuery, VoucherRepository } from "../ports";
 
 interface ProductRow {
   id: string;
-  nights: number;
-  price: number;
+  value: number;
   valid_months: number;
   texts: VoucherTexts;
   published: boolean;
@@ -20,8 +27,7 @@ interface OrderRow {
   user_id: string;
   product_id: string;
   texts: VoucherTexts;
-  nights: number;
-  price: number;
+  value: number;
   valid_months: number;
   locale: SupportedLocale;
   created_at: Date;
@@ -29,7 +35,10 @@ interface OrderRow {
   payment_intent_id: string | null;
   paid_at: Date | null;
   valid_until: string | null;
+  serial: string | null;
   refunded: number;
+  refund_hold: number;
+  refund_hold_until: Date | null;
   disputed_at: Date | null;
   buyer_name: string;
   buyer_email: string;
@@ -41,15 +50,25 @@ interface StayRow {
   check_in: string;
   nights: number;
   status: StayStatus;
+  amount: number;
   note: string;
   created_at: Date;
   decided_at: Date | null;
 }
 
+interface LockedCard {
+  value: number;
+  refunded: number;
+  hold: number;
+  holdUntil: Date | null;
+  paid: boolean;
+  disputed: boolean;
+  usable: boolean;
+}
+
 const toProduct = (row: ProductRow): Product => ({
   id: row.id,
-  nights: row.nights,
-  price: row.price,
+  value: row.value,
   validMonths: row.valid_months,
   texts: row.texts,
   published: row.published,
@@ -63,6 +82,7 @@ const toStay = (row: StayRow): Stay => ({
   checkIn: row.check_in,
   nights: row.nights,
   status: row.status,
+  amount: row.amount,
   note: row.note,
   createdAt: row.created_at.toISOString(),
   decidedAt: row.decided_at?.toISOString(),
@@ -73,8 +93,7 @@ const toVoucher = (row: OrderRow, stays: Stay[]): Voucher => ({
   userId: row.user_id,
   productId: row.product_id,
   texts: row.texts,
-  nights: row.nights,
-  price: row.price,
+  value: row.value,
   validMonths: row.valid_months,
   locale: row.locale,
   createdAt: row.created_at.toISOString(),
@@ -82,7 +101,10 @@ const toVoucher = (row: OrderRow, stays: Stay[]): Voucher => ({
   paymentIntentId: row.payment_intent_id ?? undefined,
   paidAt: row.paid_at?.toISOString(),
   validUntil: row.valid_until ?? undefined,
+  serial: row.serial ?? undefined,
   refunded: row.refunded,
+  refundHold: row.refund_hold || undefined,
+  refundHoldUntil: row.refund_hold_until?.toISOString(),
   disputedAt: row.disputed_at?.toISOString(),
   stays,
   buyer: { name: row.buyer_name, email: row.buyer_email },
@@ -96,7 +118,7 @@ const ORDERS = `SELECT o.*, o.valid_until::text AS valid_until,
 const OPEN_REQUEST = `EXISTS (SELECT 1 FROM voucher_stays s
   WHERE s.order_id = o.id AND s.status = 'requested')`;
 
-/** Vouchers in PostgreSQL. Shares the pool of the inquiry repository. */
+/** Stay cards in PostgreSQL. Shares the pool of the inquiry repository. */
 export class PostgresVoucherRepository implements VoucherRepository {
   constructor(private readonly pool: pg.Pool) {}
 
@@ -118,30 +140,20 @@ export class PostgresVoucherRepository implements VoucherRepository {
   async saveProduct(p: Product) {
     await this.pool.query(
       `INSERT INTO voucher_products
-         (id, nights, price, valid_months, texts, published, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (id) DO UPDATE SET nights = $2, price = $3, valid_months = $4, texts = $5,
-         published = $6, updated_at = $8`,
-      [p.id, p.nights, p.price, p.validMonths, p.texts, p.published, p.createdAt, p.updatedAt],
+         (id, value, valid_months, texts, published, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE SET value = $2, valid_months = $3, texts = $4,
+         published = $5, updated_at = $7`,
+      [p.id, p.value, p.validMonths, p.texts, p.published, p.createdAt, p.updatedAt],
     );
   }
 
   async createOrder(o: Order) {
     await this.pool.query(
       `INSERT INTO voucher_orders
-         (id, user_id, product_id, texts, nights, price, valid_months, locale, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [
-        o.id,
-        o.userId,
-        o.productId,
-        o.texts,
-        o.nights,
-        o.price,
-        o.validMonths,
-        o.locale,
-        o.createdAt,
-      ],
+         (id, user_id, product_id, texts, value, valid_months, locale, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [o.id, o.userId, o.productId, o.texts, o.value, o.validMonths, o.locale, o.createdAt],
     );
   }
 
@@ -174,11 +186,17 @@ export class PostgresVoucherRepository implements VoucherRepository {
     return rows[0]?.total ?? 0;
   }
 
-  async markPaid(orderId: string, paymentIntentId: string, paidAt: Date, validUntil: string) {
+  async markPaid(
+    orderId: string,
+    paymentIntentId: string,
+    paidAt: Date,
+    validUntil: string,
+    serial: string,
+  ) {
     const result = await this.pool.query(
-      `UPDATE voucher_orders SET payment_intent_id = $2, paid_at = $3, valid_until = $4
+      `UPDATE voucher_orders SET payment_intent_id = $2, paid_at = $3, valid_until = $4, serial = $5
        WHERE id = $1 AND paid_at IS NULL`,
-      [orderId, paymentIntentId, paidAt, validUntil],
+      [orderId, paymentIntentId, paidAt, validUntil, serial],
     );
     return result.rowCount === 1;
   }
@@ -215,33 +233,44 @@ export class PostgresVoucherRepository implements VoucherRepository {
     );
   }
 
-  async listPaid({ openRequests, limit, offset }: VoucherQuery) {
-    const where = `o.paid_at IS NOT NULL${openRequests ? ` AND ${OPEN_REQUEST}` : ""}`;
+  async listPaid({ openRequests, serial, limit, offset }: VoucherQuery) {
+    const values: unknown[] = [];
+    let where = `o.paid_at IS NOT NULL${openRequests ? ` AND ${OPEN_REQUEST}` : ""}`;
+    if (serial) {
+      values.push(serial);
+      where += ` AND strpos(replace(o.serial, '-', ''), $1) > 0`;
+    }
+    const next = values.length;
     const [vouchers, count] = await Promise.all([
-      this.vouchers(`${ORDERS} WHERE ${where} ORDER BY o.paid_at DESC LIMIT $1 OFFSET $2`, [
-        limit,
-        offset,
-      ]),
+      this.vouchers(
+        `${ORDERS} WHERE ${where} ORDER BY o.paid_at DESC LIMIT $${next + 1} OFFSET $${next + 2}`,
+        [...values, limit, offset],
+      ),
       this.pool.query<{ total: string }>(
         `SELECT count(*) AS total FROM voucher_orders o WHERE ${where}`,
+        values,
       ),
     ]);
     return { vouchers, total: Number(count.rows[0]?.total ?? 0) };
   }
 
-  async addStay(stay: Stay, counted: readonly StayStatus[]) {
-    return this.locked(stay.orderId, async (client, order) => {
-      if (!(await this.fits(client, order, stay, counted))) return false;
+  async addStay(stay: Stay) {
+    return this.locked(stay.orderId, async (client, card) => {
+      const left = await this.left(client, stay.orderId, card, new Date(stay.createdAt));
+      const enough =
+        stay.status === "confirmed" ? stay.amount > 0 && stay.amount <= left : left > 0;
+      if (!card.usable || !enough) return false;
       await client.query(
         `INSERT INTO voucher_stays
-           (id, order_id, check_in, nights, status, note, created_at, decided_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+           (id, order_id, check_in, nights, status, amount, note, created_at, decided_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         [
           stay.id,
           stay.orderId,
           stay.checkIn,
           stay.nights,
           stay.status,
+          stay.amount,
           stay.note,
           stay.createdAt,
           stay.decidedAt ?? null,
@@ -251,58 +280,88 @@ export class PostgresVoucherRepository implements VoucherRepository {
     });
   }
 
-  async changeStay(stayId: string, from: readonly StayStatus[], to: StayStatus, at: Date) {
+  async changeStay(
+    stayId: string,
+    from: readonly StayStatus[],
+    to: StayStatus,
+    at: Date,
+    amount = 0,
+  ) {
     const found = await this.pool.query<{ order_id: string }>(
       "SELECT order_id FROM voucher_stays WHERE id = $1",
       [stayId],
     );
     const orderId = found.rows[0]?.order_id;
     if (!orderId) return false;
-    return this.locked(orderId, async (client, order) => {
-      const { rows } = await client.query<StayRow>(
-        "SELECT *, check_in::text AS check_in FROM voucher_stays WHERE id = $1",
+    return this.locked(orderId, async (client, card) => {
+      const { rows } = await client.query<{ status: StayStatus }>(
+        "SELECT status FROM voucher_stays WHERE id = $1",
         [stayId],
       );
-      const stay = rows[0] && toStay(rows[0]);
-      if (!stay || !from.includes(stay.status)) return false;
-      if (to === "confirmed" && !(await this.fits(client, order, stay, ["confirmed"]))) {
-        return false;
+      const status = rows[0]?.status;
+      if (!status || !from.includes(status)) return false;
+      if (to === "confirmed") {
+        const left = await this.left(client, orderId, card, at);
+        if (!card.usable || amount <= 0 || amount > left) return false;
       }
-      await client.query("UPDATE voucher_stays SET status = $2, decided_at = $3 WHERE id = $1", [
-        stayId,
-        to,
-        at,
-      ]);
+      // A cancelled stay keeps its amount as a record; only confirmed ones are counted.
+      await client.query(
+        `UPDATE voucher_stays SET status = $2, decided_at = $3,
+           amount = CASE WHEN $2 = 'confirmed' THEN $4::integer ELSE amount END
+         WHERE id = $1`,
+        [stayId, to, at, amount],
+      );
       return true;
     });
   }
 
-  private async fits(
-    client: pg.PoolClient,
-    order: { nights: number; usable: boolean },
-    stay: Stay,
-    counted: readonly StayStatus[],
-  ) {
-    if (!order.usable) return false;
-    const { rows } = await client.query<{ taken: string }>(
-      `SELECT COALESCE(sum(nights), 0) AS taken FROM voucher_stays
-       WHERE order_id = $1 AND id <> $2 AND status = ANY($3)`,
-      [stay.orderId, stay.id, counted],
-    );
-    return Number(rows[0]?.taken ?? 0) + stay.nights <= order.nights;
+  async holdRefund(orderId: string, refunded: number, amount: number, at: Date) {
+    return this.locked(orderId, async (client, card) => {
+      // A fully refunded record may be stale (a refund that failed), so it does not block.
+      if (!card.paid || card.disputed) return false;
+      if ((await this.used(client, orderId)) + refunded + amount > card.value) return false;
+      await client.query(
+        "UPDATE voucher_orders SET refund_hold = $2, refund_hold_until = $3 WHERE id = $1",
+        [orderId, amount, new Date(at.getTime() + REFUND_HOLD_MS)],
+      );
+      return true;
+    });
   }
 
-  /** Runs `work` while holding the order's row, so changes to its nights happen in turn. */
+  async releaseRefundHold(orderId: string) {
+    await this.pool.query(
+      "UPDATE voucher_orders SET refund_hold = 0, refund_hold_until = NULL WHERE id = $1",
+      [orderId],
+    );
+  }
+
+  private async used(client: pg.PoolClient, orderId: string) {
+    const { rows } = await client.query<{ used: string }>(
+      `SELECT COALESCE(sum(amount), 0) AS used FROM voucher_stays
+       WHERE order_id = $1 AND status = 'confirmed'`,
+      [orderId],
+    );
+    return Number(rows[0]?.used ?? 0);
+  }
+
+  /** The balance at `at`, read while the card's row is held. */
+  private async left(client: pg.PoolClient, orderId: string, card: LockedCard, at: Date) {
+    const held = card.holdUntil && card.holdUntil > at ? card.hold : 0;
+    return card.value - (await this.used(client, orderId)) - card.refunded - held;
+  }
+
+  /** Runs `work` while holding the order's row, so changes to its balance happen in turn. */
   private async locked(
     orderId: string,
-    work: (client: pg.PoolClient, order: { nights: number; usable: boolean }) => Promise<boolean>,
+    work: (client: pg.PoolClient, card: LockedCard) => Promise<boolean>,
   ) {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const { rows } = await client.query<{ nights: number; usable: boolean }>(
-        `SELECT nights,
-           (paid_at IS NOT NULL AND disputed_at IS NULL AND refunded < price) AS usable
+      const { rows } = await client.query<LockedCard>(
+        `SELECT value, refunded, refund_hold AS hold, refund_hold_until AS "holdUntil",
+           paid_at IS NOT NULL AS paid, disputed_at IS NOT NULL AS disputed,
+           (paid_at IS NOT NULL AND disputed_at IS NULL AND refunded < value) AS usable
          FROM voucher_orders WHERE id = $1 FOR UPDATE`,
         [orderId],
       );

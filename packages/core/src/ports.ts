@@ -86,6 +86,8 @@ export interface UserRepository {
 export interface VoucherQuery {
   /** Only vouchers with a date request waiting for the team. */
   openRequests?: boolean;
+  /** Part of a serial number, already passed through `serialSearch`. */
+  serial?: string;
   limit: number;
   offset: number;
 }
@@ -109,6 +111,7 @@ export interface VoucherRepository {
     paymentIntentId: string,
     paidAt: Date,
     validUntil: string,
+    serial: string,
   ): Promise<boolean>;
   /**
    * `total` is everything refunded so far; a smaller, late report changes nothing. Found by
@@ -127,18 +130,26 @@ export interface VoucherRepository {
   /** Every paid voucher, newest first, for the panel. */
   listPaid(query: VoucherQuery): Promise<{ vouchers: Voucher[]; total: number }>;
   /*
-   * The next two check and write in one step, so simultaneous calls cannot use more nights
-   * than were bought. Both refuse a voucher that is unpaid, refunded or disputed.
+   * The next three check and write in one step, so that simultaneous calls cannot spend or give
+   * back more than the card holds. All refuse a card that is unpaid, refunded or disputed (a
+   * stay may still be declined, withdrawn or cancelled on one).
    */
-  /** `counted`: which stays, besides the new one, must fit in the nights bought. */
-  addStay(stay: Stay, counted: readonly StayStatus[]): Promise<boolean>;
-  /** Moves a stay on from one of `from`. Confirming also needs the nights to still fit. */
+  /** A confirmed stay needs its amount in the balance, a request only a balance above zero. */
+  addStay(stay: Stay): Promise<boolean>;
+  /** Moves a stay on from one of `from`. Confirming deducts `amount`, which must be left. */
   changeStay(
     stayId: string,
     from: readonly StayStatus[],
     to: StayStatus,
     at: Date,
+    amount?: number,
   ): Promise<boolean>;
+  /**
+   * Keeps `amount` out of the balance while it is being refunded, replacing an earlier hold.
+   * False unless it is unused: confirmed deductions + `refunded` + `amount` within the value.
+   */
+  holdRefund(orderId: string, refunded: number, amount: number, at: Date): Promise<boolean>;
+  releaseRefundHold(orderId: string): Promise<void>;
 }
 
 export type PaymentEvent =
@@ -173,11 +184,17 @@ export interface PaymentGateway {
   readEvent(body: string, signature: string): PaymentEvent | null;
 }
 
+/** The provider turned the refund down: no money moved. Any other error leaves that unknown. */
+export class RefundRefusedError extends Error {}
+
 /** Giving money back, from the team panel. */
 export interface RefundGateway {
   /** The money of a payment given back or on its way, as the provider has it now. */
   refunded(paymentIntentId: string): Promise<number>;
-  /** False when the provider reports the refund as failed. The same `key` refunds once. */
+  /**
+   * False when the provider reports the refund as failed; throws `RefundRefusedError` when it
+   * refuses the request. The same `key` refunds once.
+   */
   refund(input: {
     paymentIntentId: string;
     orderId: string;

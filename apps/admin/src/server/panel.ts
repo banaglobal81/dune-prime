@@ -21,7 +21,9 @@ import {
   type User,
 } from "@dune-prime/core/domain/user";
 import {
+  moneySchema,
   productSchema,
+  serialSearch,
   teamStaySchema,
   type Product,
   type Voucher,
@@ -33,7 +35,7 @@ import { BusyError } from "@dune-prime/core/services/password";
 import type { VoucherService } from "@dune-prime/core/services/VoucherService";
 
 import type { Messenger } from "./messages";
-import { amountSchema, type RefundError, type Refunds, type RefundState } from "./refunds";
+import { type RefundError, type Refunds, type RefundState } from "./refunds";
 
 export const PAGE_SIZE = 50;
 const LOGIN_WINDOW_MS = 15 * 60_000;
@@ -60,6 +62,7 @@ const done = { ok: true } as const;
 const isId = (id: string) => z.uuid().safeParse(id).success;
 const listVouchersSchema = z.object({
   openRequests: z.boolean().default(false),
+  serial: z.string().max(40).default("").transform(serialSearch),
   page: z.number().int().min(1).max(10_000).default(1),
 });
 const decisionSchema = z.enum(["confirmed", "declined", "cancelled"]);
@@ -69,7 +72,7 @@ const stayNoticeSchema = z.object({
 });
 const targetSchema = z.enum(["inquiry", "order"]);
 const refundSchema = z.object({
-  amount: amountSchema,
+  amount: moneySchema,
   expected: z.coerce.number().int().min(0),
   attempt: z.uuid(),
   confirmed: z.literal(true),
@@ -270,9 +273,10 @@ export class AdminPanel {
     if (!(await this.admin(token))) return fail("unauthorized");
     const parsed = listVouchersSchema.safeParse(query);
     if (!parsed.success) return fail("invalid");
-    const { openRequests, page } = parsed.data;
+    const { openRequests, serial, page } = parsed.data;
     const result = await this.vouchers.list({
       openRequests,
+      serial,
       limit: PAGE_SIZE,
       offset: (page - 1) * PAGE_SIZE,
     });
@@ -310,6 +314,8 @@ export class AdminPanel {
     message?: unknown,
     /** Only a cancellation can be made without telling the guest. */
     notify: unknown = true,
+    /** What to deduct, in USD; needed to confirm and ignored otherwise. */
+    amount?: unknown,
   ): Promise<Result<{ emailed: boolean | null }>> {
     const user = await this.admin(token);
     if (!user) return fail("unauthorized");
@@ -317,7 +323,9 @@ export class AdminPanel {
     const words = stayMessageSchema.safeParse(message);
     const tell = z.boolean().safeParse(notify);
     if (!parsed.success || !words.success || !tell.success) return fail("invalid");
-    const changed = isId(id) && (await this.vouchers.decideStay(id, parsed.data));
+    const deduction = parsed.data === "confirmed" ? moneySchema.safeParse(amount) : undefined;
+    if (deduction && !deduction.success) return fail("invalid");
+    const changed = isId(id) && (await this.vouchers.decideStay(id, parsed.data, deduction?.data));
     if (!changed) return fail("not_available");
     if (parsed.data === "cancelled" && !tell.data) return { ...done, emailed: null };
     const stayId = id.toLowerCase();
@@ -334,7 +342,10 @@ export class AdminPanel {
     user: User,
     notice: StayNotice,
     message: string,
-    find: () => Promise<{ voucher: Voucher; stay: { checkIn: string; nights: number } } | null>,
+    find: () => Promise<{
+      voucher: Voucher;
+      stay: { checkIn: string; nights: number; amount: number };
+    } | null>,
   ): Promise<boolean> {
     try {
       const found = await find();

@@ -5,7 +5,7 @@ Status: describes the code as of 8 December 2026. Owner: backend.
 ## 1. What the system does
 
 The public website of Dune Prime Holiday Homes (Dubai) in five languages, an inquiry form, visitor
-accounts, prepaid stay vouchers, and a team panel where inquiries and vouchers are handled.
+accounts, prepaid stay cards ("vouchers" in code and routes), and a team panel where inquiries and vouchers are handled.
 
 ## 2. Parts
 
@@ -16,7 +16,7 @@ team ───────────────────▶ admin   (apps/
                           both import packages/core
 website ──▶ email provider (confirmation and account emails)
 website ──▶ Cloudflare Turnstile (spam check)
-website ◀─▶ Stripe (card payments for stay vouchers)
+website ◀─▶ Stripe (card payments for stay cards)
 admin ────▶ email provider (stay notices and messages from the team)
 admin ────▶ Stripe (refunds)
 ```
@@ -106,10 +106,12 @@ Only an address Google has verified is accepted. A confirmed account with the sa
 if Google runs the mailbox (Gmail or Workspace); an unconfirmed one never is; team accounts are refused. A Google account can add a password through
 "forgot password".
 
-## 4b. Stay vouchers
+## 4b. Stay cards
 
-A product is a number of nights at an AED price, with a validity in months and its own texts and
-terms (English required, other languages fall back to it). A paid order is the voucher.
+A stored balance, bought in advance. A product is a face value (USD 500, 1,000, 5,000 or 10,000;
+the price equals the value), a validity in months and its own texts and terms (English required,
+other languages fall back to it). A paid order is the card. Code, tables and routes call it a
+voucher. Money is kept in US cents.
 
 | Route                                | Does                                                    |
 | ------------------------------------ | ------------------------------------------------------- |
@@ -121,22 +123,28 @@ terms (English required, other languages fall back to it). A paid order is the v
 | `POST /api/vouchers/stays/withdraw/` | Withdraws a request not yet decided                     |
 | `POST /api/stripe/webhook/`          | Signed events: payment, refund, dispute                 |
 
-- A voucher is issued only on Stripe's word (webhook, or the confirm call that reads the checkout),
-  once, and only if amount and currency match the order. The buyer then gets an email.
+- A card is issued only on Stripe's word (webhook, or the confirm call that reads the checkout),
+  once, and only if amount and currency match the order. It gets a random serial number
+  (`DP-XXXX-XXXX-XXXX`, without 0, O, 1, I and L), and the buyer gets an email. The serial
+  identifies a card; using it still needs the buyer's sign-in or the team.
 - The order copies the product, so later edits change nothing already sold. A purchase of a product
   edited since the buyer saw it is refused.
 - Validity runs from the payment date in Dubai: every night must start on or before the last day.
-- Nights are deducted when the team confirms a request or records a stay. Waiting requests also
-  count against what a guest can still ask for. Cancelling a confirmed stay returns its nights.
-- A full refund or an open dispute blocks use. A partial refund does not reduce the nights: the team
-  records them as used (without the guest email).
+- A request (check-in date and nights) needs a balance above zero and costs nothing. The team types
+  the amount to deduct when it confirms a request or records a stay. Cancelling a confirmed stay
+  returns its amount.
+- Balance = value − confirmed deductions − refunded, never below zero. Deductions and refund holds
+  are checked and written while the order's row is locked.
+- Every refund reduces the balance. A full refund or an open dispute blocks use. A refund made in
+  Stripe's dashboard may exceed the unused balance; the balance then shows zero.
 - Confirming, declining, cancelling or recording a stay emails the guest in the order's language,
   with an optional message from the team (a cancellation can be made without the email). The
   decision is saved first; if the email fails, the panel
   says so. The team is not emailed about requests (as D-010): the panel shows how many are waiting.
 - Refunds are made in the panel (`STRIPE_REFUND_KEY` on `admin`) or in Stripe's dashboard. The panel
-  first reads from Stripe what has already gone back; the amount must fit in what is left and the
-  confirmation must have been made against that figure, with an idempotency key. It then records the
+  first reads from Stripe what has already gone back; the amount must fit in the unused balance and
+  the confirmation must have been made against that figure, with an idempotency key. Before asking
+  Stripe, it holds the amount so that a stay confirmed meanwhile cannot spend it; the hold ends when the refund is recorded or Stripe clearly refuses it, or after 10 minutes when it is unknown whether money moved (lost answer, server error). A refund made elsewhere is recorded before the hold is taken. It then records the
   new total the same way the `charge.refunded` webhook does (the larger figure wins). Each loaded
   confirmation form has its own key: it refunds once, and a reloaded one can try again. When a
   refund fails after it was recorded, the refund page offers to set the record to Stripe's lower
@@ -148,8 +156,8 @@ terms (English required, other languages fall back to it). A paid order is the v
 | ----------------------- | -------------------------------------------------------------------------- |
 | `/login`                | Email and password sign-in                                                 |
 | `/`                     | Inquiries, newest first, 50 per page, filter by status; edit; email sender |
-| `/products`             | Create and edit voucher products, put them on sale                         |
-| `/vouchers`             | Sold vouchers; decide date requests, record stays, email the buyer         |
+| `/products`             | Create and edit card products, put them on sale                            |
+| `/vouchers`             | Sold cards, search by serial; decide requests, deduct, email the buyer     |
 | `/vouchers/[id]/refund` | Full or partial refund, with a confirmation step                           |
 | `/users`                | Add teammates, reset their passwords, disable and enable them              |
 | `/account`              | Change your own password                                                   |
@@ -177,9 +185,9 @@ signed up on the website.
 | `sessions`          | `token_hash`, `user_id`, `expires_at`                                                                                                                               |
 | `email_tokens`      | `token_hash`, `user_id`, `purpose`, `expires_at`                                                                                                                    |
 | `google_identities` | `subject`, `user_id`                                                                                                                                                |
-| `voucher_products`  | `id`, `nights`, `price` (fils), `valid_months`, `texts`, `published`, `created_at`, `updated_at`                                                                    |
-| `voucher_orders`    | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `valid_until`, `refunded`, `disputed_at`                         |
-| `voucher_stays`     | `id`, `order_id`, `check_in`, `nights`, `status`, `note`, `created_at`, `decided_at`                                                                                |
+| `voucher_products`  | `id`, `value` (US cents), `valid_months`, `texts`, `published`, `created_at`, `updated_at`                                                                          |
+| `voucher_orders`    | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `serial`, `valid_until`, `refunded`, refund hold, `disputed_at`  |
+| `voucher_stays`     | `id`, `order_id`, `check_in`, `nights`, `status`, `amount`, `note`, `created_at`, `decided_at`                                                                      |
 | `sent_emails`       | `id`, `inquiry_id` or `order_id`, `subject`, `message`, `sent_by`, `sent_at`, `failed` (deleted with its inquiry or order)                                          |
 | `schema_migrations` | `version`, `applied_at`                                                                                                                                             |
 

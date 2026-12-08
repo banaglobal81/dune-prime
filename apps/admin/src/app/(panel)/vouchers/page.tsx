@@ -4,15 +4,17 @@ import { redirect } from "next/navigation";
 import { addStay, decideStay } from "@/app/actions";
 import { ActionForm } from "@/app/ActionForm";
 import { Emails } from "@/app/Emails";
-import { aed, when } from "@/lib/format";
+import { when } from "@/lib/format";
 import { strings } from "@/lib/strings";
 import { PAGE_SIZE } from "@/server/panel";
 import { LOGIN_PATH, requireAdmin } from "@/server/session";
 import {
+  balanceOf,
   dubaiDate,
   isUsable,
-  remainingNights,
   textFor,
+  usd,
+  usedAmount,
   voucherState,
   type Stay,
 } from "@dune-prime/core/domain/voucher";
@@ -20,11 +22,25 @@ import {
 const t = strings.vouchers;
 
 /** Which list the form was used on, so the answer comes back to it. */
-function StayFields({ id, requests }: { id: string; requests: boolean }) {
+interface View {
+  requests: boolean;
+  q: string;
+}
+
+function ViewFields({ view }: { view: View }) {
+  return (
+    <>
+      <input type="hidden" name="requests" value={view.requests ? "1" : ""} />
+      <input type="hidden" name="q" value={view.q} />
+    </>
+  );
+}
+
+function StayFields({ id, view }: { id: string; view: View }) {
   return (
     <>
       <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="requests" value={requests ? "1" : ""} />
+      <ViewFields view={view} />
       <label>
         {t.guestMessage}
         <textarea name="message" rows={2} maxLength={1000} />
@@ -33,21 +49,33 @@ function StayFields({ id, requests }: { id: string; requests: boolean }) {
   );
 }
 
-function StayRow({ stay, requests }: { stay: Stay; requests: boolean }) {
+function AmountField({ max }: { max: number }) {
+  return (
+    <label>
+      {t.amount(usd(max))}
+      <input name="amount" inputMode="decimal" pattern="\d{1,7}(\.\d{1,2})?" required />
+    </label>
+  );
+}
+
+function StayRow({ stay, view, balance }: { stay: Stay; view: View; balance: number }) {
   return (
     <div className={stay.status === "requested" ? "stay waiting" : "stay"}>
       <p>
         {t.stay(stay.checkIn, stay.nights)} · <strong>{t.stayStates[stay.status]}</strong>
+        {stay.amount ? ` · ${usd(stay.amount)}` : ""}
         {stay.note ? ` · ${stay.note}` : ""}
       </p>
       {stay.status === "requested" ? (
         <ActionForm action={decideStay} className="stack" keepInput>
-          <StayFields id={stay.id} requests={requests} />
+          <AmountField max={balance} />
+          <StayFields id={stay.id} view={view} />
           <div className="filters">
             <button type="submit" name="decision" value="confirmed">
               {t.confirm}
             </button>
-            <button type="submit" name="decision" value="declined" className="quiet">
+            {/* Declining needs no amount. */}
+            <button type="submit" name="decision" value="declined" className="quiet" formNoValidate>
               {t.decline}
             </button>
           </div>
@@ -57,7 +85,7 @@ function StayRow({ stay, requests }: { stay: Stay; requests: boolean }) {
         <details>
           <summary>{t.cancel}</summary>
           <ActionForm action={decideStay} className="stack" keepInput>
-            <StayFields id={stay.id} requests={requests} />
+            <StayFields id={stay.id} view={view} />
             <label className="check">
               <input name="notify" type="checkbox" defaultChecked />
               {t.notify}
@@ -75,13 +103,16 @@ function StayRow({ stay, requests }: { stay: Stay; requests: boolean }) {
 export default async function VouchersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ requests?: string; page?: string; notice?: string }>;
+  searchParams: Promise<{ requests?: string; q?: string; page?: string; notice?: string }>;
 }) {
   const params = await searchParams;
   const openRequests = params.requests === "1";
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+  // A parameter given twice arrives as a list.
+  const q = typeof params.q === "string" ? params.q.trim().slice(0, 40) : "";
+  const view = { requests: openRequests, q };
   const { panel, token } = await requireAdmin();
-  const data = await panel.listVouchers(token, { openRequests, page });
+  const data = await panel.listVouchers(token, { openRequests, serial: q, page });
   const counts = await panel.counts(token);
   if (!data.ok || !counts.ok) redirect(LOGIN_PATH);
   const notice = (["saved", "sent", "unsent"] as const).find((n) => n === params.notice);
@@ -89,6 +120,7 @@ export default async function VouchersPage({
   const href = (requests: boolean, next = 1) => {
     const search = new URLSearchParams({
       ...(requests ? { requests: "1" } : {}),
+      ...(q ? { q } : {}),
       ...(next > 1 ? { page: String(next) } : {}),
     }).toString();
     return search ? `/vouchers?${search}` : "/vouchers";
@@ -111,6 +143,17 @@ export default async function VouchersPage({
           {counts.openRequests ? <span className="badge">{counts.openRequests}</span> : null}
         </Link>
       </nav>
+      <form method="get" className="filters">
+        {openRequests ? <input type="hidden" name="requests" value="1" /> : null}
+        <label>
+          {t.serial}
+          <input name="q" defaultValue={q} maxLength={40} placeholder="DP-XXXX-XXXX-XXXX" />
+        </label>
+        <button type="submit">{t.search}</button>
+        {q ? (
+          <Link href={openRequests ? "/vouchers?requests=1" : "/vouchers"}>{t.clear}</Link>
+        ) : null}
+      </form>
       <p className="muted">
         {t.total(data.total)} · {t.contactNote}
       </p>
@@ -129,12 +172,16 @@ export default async function VouchersPage({
               </a>
             </p>
             <p>
-              {textFor(voucher.texts, "ko").name} · {aed(voucher.price)}
-              {voucher.refunded ? ` · ${t.refunded} ${aed(voucher.refunded)}` : ""}
+              <strong>{voucher.serial}</strong>
             </p>
             <p>
-              <strong>{t.remaining(remainingNights(voucher), voucher.nights)}</strong> ·{" "}
-              {t.validUntil} {voucher.validUntil}
+              {textFor(voucher.texts, "ko").name} · {usd(voucher.value)}
+              {usedAmount(voucher.stays) ? ` · ${t.used} ${usd(usedAmount(voucher.stays))}` : ""}
+              {voucher.refunded ? ` · ${t.refunded} ${usd(voucher.refunded)}` : ""}
+            </p>
+            <p>
+              <strong>{t.balance(usd(balanceOf(voucher)))}</strong> · {t.validUntil}{" "}
+              {voucher.validUntil}
             </p>
             <p className="muted">
               {t.paid} {when.format(new Date(voucher.paidAt!))} ·{" "}
@@ -146,25 +193,22 @@ export default async function VouchersPage({
                 {t.payment}
               </a>
             </p>
-            {voucher.refunded > 0 && voucher.refunded < voucher.price ? (
-              <p className="error">{t.partialRefund}</p>
-            ) : null}
             {/* Also for a refunded voucher: a refund can fail after it was recorded. */}
             {data.canRefund && !voucher.disputedAt ? (
               <p>
                 <Link href={`/vouchers/${voucher.id}/refund`} prefetch={false}>
-                  {voucher.refunded < voucher.price ? strings.refund.open : strings.refund.check}
+                  {voucher.refunded < voucher.value ? strings.refund.open : strings.refund.check}
                 </Link>
               </p>
             ) : null}
             {voucher.stays.map((stay) => (
-              <StayRow key={stay.id} stay={stay} requests={openRequests} />
+              <StayRow key={stay.id} stay={stay} view={view} balance={balanceOf(voucher)} />
             ))}
             <Emails target="order" id={voucher.id} sent={data.emails} canEmail={data.canEmail} />
           </div>
-          {isUsable(voucher) && remainingNights(voucher) > 0 ? (
+          {isUsable(voucher) && balanceOf(voucher) > 0 ? (
             <ActionForm action={addStay} className="stack" keepInput>
-              <input type="hidden" name="requests" value={openRequests ? "1" : ""} />
+              <ViewFields view={view} />
               <input type="hidden" name="orderId" value={voucher.id} />
               <strong>{t.addStay}</strong>
               {voucherState(voucher, today) === "expired" ? (
@@ -176,15 +220,9 @@ export default async function VouchersPage({
               </label>
               <label>
                 {t.nights}
-                <input
-                  name="nights"
-                  type="number"
-                  min={1}
-                  max={remainingNights(voucher)}
-                  defaultValue={1}
-                  required
-                />
+                <input name="nights" type="number" min={1} max={365} defaultValue={1} required />
               </label>
+              <AmountField max={balanceOf(voucher)} />
               <label>
                 {t.memo}
                 <input name="note" maxLength={500} />

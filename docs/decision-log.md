@@ -110,3 +110,22 @@ The owner approved the voucher terms of sale at `/terms/`.
 The site offers no social or messaging channel: visitors use the inquiry form or
 `hello@dunepr.com`. The team handles inquiries, date requests, guest email and refunds in the admin
 panel. Guests are now emailed about date decisions; the team is still not emailed (D-010).
+
+## D-023: Stripe accepts prepaid stays (2026-12-08, owner)
+
+The owner reports that Stripe answered that prepaid stay vouchers are supported.
+
+## D-024: Panel check (2026-12-08)
+
+Nobody is emailed about new requests (D-010), so the team opens the admin panel at least once a day.
+
+## D-025: Vouchers are balance cards (2026-12-08, owner)
+
+Vouchers are sold as online cards worth USD 500, 1,000, 5,000 or 10,000, each with a serial number.
+The team deducts an amount for each confirmed stay and the card keeps the balance. This replaces the
+nights and AED prices of D-016. Stripe acceptance (D-023) must be confirmed for stored-value cards
+before selling.
+
+## D-026: Stay card wording approved (2026-12-08, owner)
+
+The owner approved the stay card terms of sale and privacy wording.

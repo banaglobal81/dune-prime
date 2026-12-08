@@ -73,8 +73,8 @@ is public: record no secrets, internal addresses, account names of the panel, or
 | ---------------------------------------------------------------- | ---------------------------------- |
 | Card details are typed only on Stripe's page                     | `adapters/stripe.ts`               |
 | Webhook accepted only with a valid Stripe signature              | `adapters/stripe.ts`               |
-| Price and nights come from the database, never from the browser  | `services/VoucherService.ts`       |
+| The card's value comes from the database, never from the browser | `services/VoucherService.ts`       |
 | Issued once, only when amount and currency match                 | `services/VoucherService.ts`       |
 | A member reaches only their own vouchers                         | `services/VoucherService.ts`       |
-| Nights cannot be oversold by simultaneous requests (row lock)    | `adapters/postgres-vouchers.ts`    |
+| A card cannot be overspent by simultaneous changes (row lock)    | `adapters/postgres-vouchers.ts`    |
 | Signed-in member, exact JSON type, size and rate limits on POSTs | `apps/user/src/server/vouchers.ts` |

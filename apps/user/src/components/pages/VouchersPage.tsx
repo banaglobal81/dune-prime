@@ -5,7 +5,7 @@ import styles from "@/components/vouchers/Vouchers.module.css";
 import { getStrings } from "@/lib/i18n/server";
 import type { LanguageCode } from "@/lib/languages";
 
-/** Stay vouchers on sale: a static shell whose list comes from `/api/vouchers/`. */
+/** Stay cards on sale: a static shell whose list comes from `/api/vouchers/`. */
 export function VouchersPage({ locale }: { locale: LanguageCode }) {
   const dict = getStrings(locale);
   const copy = dict.vouchers;

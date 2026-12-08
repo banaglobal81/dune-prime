@@ -1,5 +1,5 @@
 import type { InquiryRecord, SupportedLocale } from "./inquiry";
-import { textFor, type Voucher } from "./voucher";
+import { balanceOf, textFor, usd, type Voucher } from "./voucher";
 import type { EmailMessage } from "../ports";
 
 /**
@@ -271,61 +271,61 @@ export function accountEmail(
   return { to: [to], subject, text: text.join("\n"), replyTo };
 }
 
-/* Voucher purchase. */
+/* Stay card purchase. */
 
 const PURCHASE: Record<
   SupportedLocale,
   {
     subject: string;
     intro: string;
-    nights: string;
-    amount: string;
+    serial: string;
+    value: string;
     until: string;
     terms: string;
     next: string;
   }
 > = {
   en: {
-    subject: "Your stay voucher · Dune Prime",
-    intro: "Thank you. We have received your payment, and your voucher is ready.",
-    nights: "Nights",
-    amount: "Paid",
+    subject: "Your stay card · Dune Prime",
+    intro: "Thank you. We have received your payment, and your stay card is ready.",
+    serial: "Card number",
+    value: "Card value (paid)",
     until: "Nights up to",
     terms: "Terms you agreed to",
     next: "Request your dates in My account. A request is not a booking until our team confirms it.",
   },
   ko: {
-    subject: "숙박권 구매가 완료되었습니다 · Dune Prime",
-    intro: "감사합니다. 결제가 확인되어 숙박권이 발급되었습니다.",
-    nights: "박수",
-    amount: "결제 금액",
+    subject: "숙박 카드 구매가 완료되었습니다 · Dune Prime",
+    intro: "감사합니다. 결제가 확인되어 숙박 카드가 발급되었습니다.",
+    serial: "카드 번호",
+    value: "카드 금액 (결제 금액)",
     until: "숙박 가능 기한",
     terms: "동의하신 이용 조건",
     next: "‘내 계정’에서 원하는 날짜를 요청해 주세요. 팀이 확정하기 전까지는 예약이 아닙니다.",
   },
   th: {
-    subject: "บัตรกำนัลที่พักของคุณ · Dune Prime",
-    intro: "ขอบคุณ เราได้รับการชำระเงินแล้ว บัตรกำนัลของคุณพร้อมใช้งาน",
-    nights: "จำนวนคืน",
-    amount: "ยอดที่ชำระ",
+    subject: "บัตรเข้าพักของคุณ · Dune Prime",
+    intro: "ขอบคุณ เราได้รับการชำระเงินแล้ว บัตรเข้าพักของคุณพร้อมใช้งาน",
+    serial: "หมายเลขบัตร",
+    value: "มูลค่าบัตร (ยอดที่ชำระ)",
     until: "เข้าพักได้ถึงคืนวันที่",
     terms: "ข้อกำหนดที่คุณยอมรับ",
     next: "ขอวันเข้าพักได้ที่ “บัญชีของฉัน” คำขอยังไม่ถือเป็นการจองจนกว่าทีมงานจะยืนยัน",
   },
   zh: {
-    subject: "您的住宿券 · Dune Prime",
-    intro: "感谢您。我们已收到付款，您的住宿券已生效。",
-    nights: "晚数",
-    amount: "支付金额",
+    subject: "您的住宿卡 · Dune Prime",
+    intro: "感谢您。我们已收到付款，您的住宿卡已生效。",
+    serial: "卡号",
+    value: "卡面金额（已支付）",
     until: "最晚可入住日期",
     terms: "您已同意的条款",
     next: "请在“我的账户”中提交入住日期。经我们团队确认后，预订方才成立。",
   },
   ja: {
-    subject: "宿泊券のご購入ありがとうございます · Dune Prime",
-    intro: "お支払いを確認しました。宿泊券をご利用いただけます。",
-    nights: "泊数",
-    amount: "お支払い金額",
+    subject: "宿泊カードのご購入ありがとうございます · Dune Prime",
+    intro: "お支払いを確認しました。宿泊カードをご利用いただけます。",
+    serial: "カード番号",
+    value: "カード金額（お支払い額）",
     until: "ご利用期限（宿泊日）",
     terms: "同意いただいた利用条件",
     next: "「マイアカウント」からご希望の日程をお送りください。担当者が確定するまで予約は成立しません。",
@@ -341,8 +341,8 @@ export function purchaseEmail(voucher: Voucher, link: string, replyTo?: string):
     copy.intro,
     "",
     name,
-    `${copy.nights}: ${voucher.nights}`,
-    `${copy.amount}: AED ${(voucher.price / 100).toFixed(2)}`,
+    `${copy.serial}: ${voucher.serial}`,
+    `${copy.value}: ${usd(voucher.value)}`,
     `${copy.until}: ${voucher.validUntil}`,
     "",
     copy.next,
@@ -376,6 +376,10 @@ export type StayNotice = "confirmed" | "declined" | "cancelled" | "recorded";
 interface StayCopy {
   checkIn: string;
   nights: string;
+  serial: string;
+  deducted: string;
+  returned: string;
+  balance: string;
   message: string;
   reply: string;
   /** Subject and first sentence of each notice. */
@@ -386,117 +390,137 @@ const STAY: Record<SupportedLocale, StayCopy> = {
   en: {
     checkIn: "Check-in",
     nights: "Nights",
+    serial: "Card number",
+    deducted: "Amount deducted",
+    returned: "Amount returned",
+    balance: "Remaining balance",
     message: "Message from our team",
     reply: "If you have a question, simply reply to this email.",
     notices: {
       confirmed: [
         "Your stay is confirmed · Dune Prime",
-        "Your stay below is confirmed. The nights have been deducted from your voucher.",
+        "Your stay below is confirmed. Its amount has been deducted from your stay card.",
       ],
       declined: [
         "We could not confirm your dates · Dune Prime",
-        "We could not confirm the dates below. No nights have been deducted for this request.",
+        "We could not confirm the dates below. Nothing has been deducted for this request.",
       ],
       cancelled: [
         "Your stay has been cancelled · Dune Prime",
-        "The confirmed stay below has been cancelled. Its nights are no longer counted as used.",
+        "The confirmed stay below has been cancelled. Its amount is no longer deducted from your stay card.",
       ],
       recorded: [
-        "A stay was added to your voucher · Dune Prime",
-        "We have recorded the confirmed stay below on your voucher. The nights have been deducted.",
+        "A stay was added to your card · Dune Prime",
+        "We have recorded the confirmed stay below on your stay card. Its amount has been deducted.",
       ],
     },
   },
   ko: {
     checkIn: "체크인",
     nights: "박수",
+    serial: "카드 번호",
+    deducted: "차감 금액",
+    returned: "복원 금액",
+    balance: "남은 잔액",
     message: "담당자 메시지",
     reply: "궁금하신 점은 이 메일에 회신해 주세요.",
     notices: {
       confirmed: [
         "숙박이 확정되었습니다 · Dune Prime",
-        "아래 숙박이 확정되었습니다. 해당 박수는 숙박권에서 차감되었습니다.",
+        "아래 숙박이 확정되었습니다. 해당 금액은 숙박 카드에서 차감되었습니다.",
       ],
       declined: [
         "요청하신 날짜를 확정하지 못했습니다 · Dune Prime",
-        "아래 날짜는 확정해 드리지 못했습니다. 이 요청으로 차감된 박수는 없습니다.",
+        "아래 날짜는 확정해 드리지 못했습니다. 이 요청으로 차감된 금액은 없습니다.",
       ],
       cancelled: [
         "숙박이 취소되었습니다 · Dune Prime",
-        "확정되었던 아래 숙박이 취소되었습니다. 해당 박수는 더 이상 사용한 것으로 계산되지 않습니다.",
+        "확정되었던 아래 숙박이 취소되었습니다. 해당 금액은 더 이상 숙박 카드에서 차감되지 않습니다.",
       ],
       recorded: [
-        "숙박권에 숙박이 등록되었습니다 · Dune Prime",
-        "아래 확정 숙박을 숙박권에 등록했습니다. 해당 박수는 차감되었습니다.",
+        "숙박 카드에 숙박이 등록되었습니다 · Dune Prime",
+        "아래 확정 숙박을 숙박 카드에 등록했습니다. 해당 금액은 차감되었습니다.",
       ],
     },
   },
   th: {
     checkIn: "วันเช็กอิน",
     nights: "จำนวนคืน",
+    serial: "หมายเลขบัตร",
+    deducted: "ยอดที่หัก",
+    returned: "ยอดที่คืนเข้าบัตร",
+    balance: "ยอดคงเหลือ",
     message: "ข้อความจากทีมงาน",
     reply: "หากมีคำถาม สามารถตอบกลับอีเมลฉบับนี้ได้เลย",
     notices: {
       confirmed: [
         "ยืนยันการเข้าพักของคุณแล้ว · Dune Prime",
-        "การเข้าพักด้านล่างได้รับการยืนยันแล้ว และหักจำนวนคืนจากบัตรกำนัลของคุณแล้ว",
+        "การเข้าพักด้านล่างได้รับการยืนยันแล้ว และหักยอดเงินจากบัตรเข้าพักของคุณแล้ว",
       ],
       declined: [
         "เราไม่สามารถยืนยันวันที่คุณขอได้ · Dune Prime",
-        "เราไม่สามารถยืนยันวันเข้าพักด้านล่างได้ ไม่มีการหักจำนวนคืนสำหรับคำขอนี้",
+        "เราไม่สามารถยืนยันวันเข้าพักด้านล่างได้ ไม่มีการหักยอดเงินสำหรับคำขอนี้",
       ],
       cancelled: [
         "การเข้าพักของคุณถูกยกเลิก · Dune Prime",
-        "การเข้าพักด้านล่างที่ยืนยันไว้ถูกยกเลิกแล้ว จำนวนคืนดังกล่าวไม่นับว่าใช้ไปแล้ว",
+        "การเข้าพักด้านล่างที่ยืนยันไว้ถูกยกเลิกแล้ว ยอดดังกล่าวไม่ถูกหักจากบัตรเข้าพักของคุณอีกต่อไป",
       ],
       recorded: [
-        "เพิ่มการเข้าพักในบัตรกำนัลของคุณแล้ว · Dune Prime",
-        "เราได้บันทึกการเข้าพักที่ยืนยันแล้วด้านล่างในบัตรกำนัลของคุณ และหักจำนวนคืนแล้ว",
+        "เพิ่มการเข้าพักในบัตรของคุณแล้ว · Dune Prime",
+        "เราได้บันทึกการเข้าพักที่ยืนยันแล้วด้านล่างในบัตรเข้าพักของคุณ และหักยอดเงินแล้ว",
       ],
     },
   },
   zh: {
     checkIn: "入住日期",
     nights: "晚数",
+    serial: "卡号",
+    deducted: "扣除金额",
+    returned: "返还金额",
+    balance: "剩余余额",
     message: "团队留言",
     reply: "如有疑问，直接回复本邮件即可。",
     notices: {
-      confirmed: ["您的住宿已确认 · Dune Prime", "以下住宿已确认，相应晚数已从您的住宿券中扣除。"],
+      confirmed: ["您的住宿已确认 · Dune Prime", "以下住宿已确认，相应金额已从您的住宿卡中扣除。"],
       declined: [
         "未能确认您申请的日期 · Dune Prime",
-        "我们未能确认以下日期。本次申请未扣除任何晚数。",
+        "我们未能确认以下日期。本次申请未扣除任何金额。",
       ],
       cancelled: [
         "您的住宿已取消 · Dune Prime",
-        "以下已确认的住宿现已取消，相应晚数不再计为已使用。",
+        "以下已确认的住宿现已取消，相应金额不再从您的住宿卡中扣除。",
       ],
       recorded: [
-        "您的住宿券新增了一笔住宿 · Dune Prime",
-        "我们已将以下已确认的住宿记录到您的住宿券中，相应晚数已扣除。",
+        "您的住宿卡新增了一笔住宿 · Dune Prime",
+        "我们已将以下已确认的住宿记录到您的住宿卡中，相应金额已扣除。",
       ],
     },
   },
   ja: {
     checkIn: "チェックイン",
     nights: "泊数",
+    serial: "カード番号",
+    deducted: "差引金額",
+    returned: "返還金額",
+    balance: "残高",
     message: "担当者からのメッセージ",
     reply: "ご不明な点がございましたら、このメールにそのままご返信ください。",
     notices: {
       confirmed: [
         "ご宿泊が確定しました · Dune Prime",
-        "下記のご宿泊が確定しました。該当の泊数は宿泊券から差し引かれました。",
+        "下記のご宿泊が確定しました。該当の金額は宿泊カードから差し引かれました。",
       ],
       declined: [
         "ご希望の日程を確定できませんでした · Dune Prime",
-        "下記の日程は確定できませんでした。このリクエストで差し引かれた泊数はありません。",
+        "下記の日程は確定できませんでした。このリクエストで差し引かれた金額はありません。",
       ],
       cancelled: [
         "ご宿泊がキャンセルされました · Dune Prime",
-        "確定していた下記のご宿泊はキャンセルされました。該当の泊数は使用済みとして数えません。",
+        "確定していた下記のご宿泊はキャンセルされました。該当の金額の宿泊カードからの差し引きは取り消されました。",
       ],
       recorded: [
-        "宿泊券にご宿泊が登録されました · Dune Prime",
-        "下記の確定したご宿泊を宿泊券に登録しました。該当の泊数は差し引かれました。",
+        "宿泊カードにご宿泊が登録されました · Dune Prime",
+        "下記の確定したご宿泊を宿泊カードに登録しました。該当の金額は差し引かれました。",
       ],
     },
   },
@@ -506,7 +530,7 @@ const STAY: Record<SupportedLocale, StayCopy> = {
 export function stayEmail(
   voucher: Voucher,
   notice: StayNotice,
-  stay: { checkIn: string; nights: number },
+  stay: { checkIn: string; nights: number; amount: number },
   message: string,
   replyTo: string,
 ): EmailMessage {
@@ -518,8 +542,14 @@ export function stayEmail(
     intro,
     "",
     textFor(voucher.texts, voucher.locale).name,
+    `${copy.serial}: ${voucher.serial}`,
     `${copy.checkIn}: ${stay.checkIn}`,
     `${copy.nights}: ${stay.nights}`,
+    // A declined request cost nothing.
+    ...(notice === "declined"
+      ? []
+      : [`${notice === "cancelled" ? copy.returned : copy.deducted}: ${usd(stay.amount)}`]),
+    `${copy.balance}: ${usd(balanceOf(voucher))}`,
     "",
     ...(message ? [`${copy.message}:`, message, ""] : []),
     copy.reply,

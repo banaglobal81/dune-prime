@@ -3,10 +3,9 @@ import { redirect } from "next/navigation";
 
 import { correctRefund, refundOrder } from "@/app/actions";
 import { ActionForm } from "@/app/ActionForm";
-import { aed } from "@/lib/format";
 import { strings } from "@/lib/strings";
-import { amountSchema } from "@/server/refunds";
 import { LOGIN_PATH, requireAdmin } from "@/server/session";
+import { moneySchema, usd } from "@dune-prime/core/domain/voucher";
 
 const t = strings.refund;
 
@@ -47,12 +46,10 @@ export default async function RefundPage({
     );
   }
 
-  const { voucher, refunded, left, attempt } = data;
-  const typed = amountSchema.safeParse(query.amount);
+  const { voucher, refunded, used, left, attempt } = data;
+  const typed = moneySchema.safeParse(query.amount);
   const amount = typed.success && typed.data <= left ? typed.data : null;
-  const openStays = voucher.stays.some(
-    (stay) => stay.status === "requested" || stay.status === "confirmed",
-  );
+  const openStays = voucher.stays.some((stay) => stay.status === "requested");
 
   return (
     <>
@@ -61,14 +58,14 @@ export default async function RefundPage({
         {voucher.buyer.name} · {voucher.buyer.email}
       </p>
       <p>
-        {t.price} {aed(voucher.price)} · {t.refunded} {aed(refunded)} ·{" "}
+        {t.price} {usd(voucher.value)} · {t.used} {usd(used)} · {t.refunded} {usd(refunded)} ·{" "}
         <strong>
-          {t.left} {aed(left)}
+          {t.left} {usd(left)}
         </strong>
       </p>
       {voucher.refunded > refunded ? (
         <div className="card stack">
-          <p className="error">{t.mismatch(aed(voucher.refunded), aed(refunded))}</p>
+          <p className="error">{t.mismatch(usd(voucher.refunded), usd(refunded))}</p>
           <ActionForm action={correctRefund} className="stack narrow">
             <input type="hidden" name="id" value={voucher.id} />
             <input type="hidden" name="expected" value={refunded} />
@@ -77,7 +74,7 @@ export default async function RefundPage({
               <input name="confirmed" type="checkbox" required />
               {t.correctConfirm}
             </label>
-            <button type="submit">{t.correct(aed(refunded))}</button>
+            <button type="submit">{t.correct(usd(refunded))}</button>
           </ActionForm>
         </div>
       ) : null}
@@ -100,8 +97,8 @@ export default async function RefundPage({
         </form>
       ) : (
         <div className="card stack">
-          <h2>{t.confirmTitle(aed(amount), voucher.buyer.name)}</h2>
-          <p>{amount === left ? t.full : t.partial}</p>
+          <h2>{t.confirmTitle(usd(amount), voucher.buyer.name)}</h2>
+          <p>{refunded + amount === voucher.value ? t.full : t.partial}</p>
           {openStays ? <p className="error">{t.openStays}</p> : null}
           <p className="muted">{t.noEmail}</p>
           <ActionForm action={refundOrder} className="stack narrow">
@@ -113,7 +110,7 @@ export default async function RefundPage({
               <input name="confirmed" type="checkbox" required />
               {t.irreversible}
             </label>
-            <button type="submit">{t.execute(aed(amount))}</button>
+            <button type="submit">{t.execute(usd(amount))}</button>
           </ActionForm>
           <p>
             <Link href={`/vouchers/${voucher.id}/refund`}>{t.cancel}</Link>

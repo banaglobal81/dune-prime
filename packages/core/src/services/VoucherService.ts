@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
@@ -9,6 +9,7 @@ import {
   addMonths,
   CURRENCY,
   dubaiDate,
+  newSerial,
   textFor,
   voucherState,
   type Order,
@@ -35,7 +36,7 @@ interface StayInput {
 }
 
 /**
- * Stay vouchers. A voucher exists once the payment provider says the money arrived; a browser
+ * Stay cards. A voucher exists once the payment provider says the money arrived; a browser
  * returning from the payment page proves nothing by itself.
  */
 export class VoucherService {
@@ -86,8 +87,7 @@ export class VoucherService {
       userId: buyer.id,
       productId: product.id,
       texts: product.texts,
-      nights: product.nights,
-      price: product.price,
+      value: product.value,
       validMonths: product.validMonths,
       locale: request.locale,
       createdAt: this.now().toISOString(),
@@ -97,7 +97,7 @@ export class VoucherService {
     const checkout = await this.gateway.createCheckout({
       orderId: order.id,
       name: textFor(order.texts, order.locale).name,
-      amount: order.price,
+      amount: order.value,
       currency: CURRENCY,
       email: buyer.email,
       locale: order.locale,
@@ -143,7 +143,7 @@ export class VoucherService {
       this.logger.warn("Payment for an unknown order", { orderId: payment.orderId });
       return null;
     }
-    if (payment.amount !== order.price || payment.currency !== CURRENCY) {
+    if (payment.amount !== order.value || payment.currency !== CURRENCY) {
       this.logger.error("Payment does not match its order; no voucher issued", {
         orderId: order.id,
         paid: `${payment.amount} ${payment.currency}`,
@@ -152,7 +152,14 @@ export class VoucherService {
     }
     const at = this.now();
     const validUntil = addMonths(dubaiDate(at), order.validMonths);
-    const first = await this.repository.markPaid(order.id, payment.paymentIntentId, at, validUntil);
+    // A serial already in use fails the write, and the provider's retry draws another.
+    const first = await this.repository.markPaid(
+      order.id,
+      payment.paymentIntentId,
+      at,
+      validUntil,
+      newSerial(randomInt),
+    );
     return first ? this.repository.findVoucher(order.id) : null;
   }
 
@@ -160,16 +167,17 @@ export class VoucherService {
     return this.repository.listByUser(userId);
   }
 
-  /** A guest asks for dates. The nights must be left and start within the validity. */
+  /** A guest asks for dates. The card needs a balance, and every night must be within validity. */
   async requestStay(userId: string, input: StayInput): Promise<boolean> {
     const voucher = await this.repository.findVoucher(input.orderId);
-    const today = dubaiDate(this.now());
-    if (voucher?.userId !== userId || voucherState(voucher, today) !== "active") return false;
+    const now = this.now();
+    const today = dubaiDate(now);
+    if (voucher?.userId !== userId || voucherState(voucher, today, now) !== "active") return false;
     const lastNight = addDays(input.checkIn, input.nights - 1);
     // The check-in is compared too: the end of a date far in the future does not sort as text.
     const until = voucher.validUntil!;
     if (input.checkIn < today || input.checkIn > until || lastNight > until) return false;
-    return this.repository.addStay(this.stay(input, "requested"), ["requested", "confirmed"]);
+    return this.repository.addStay(this.stay(input, "requested", 0));
   }
 
   /** A guest withdraws a request that the team has not decided yet. */
@@ -208,23 +216,41 @@ export class VoucherService {
     return this.repository.recordRefund(ref, total);
   }
 
-  /** The team records a stay arranged outside the site. */
-  async addStay(input: StayInput): Promise<boolean> {
-    return this.repository.addStay(this.stay(input, "confirmed"), ["confirmed"]);
+  /** Before a panel refund: false unless `amount` is unused. See `VoucherRepository`. */
+  async holdRefund(orderId: string, refunded: number, amount: number): Promise<boolean> {
+    return this.repository.holdRefund(orderId, refunded, amount, this.now());
   }
 
-  /** Confirm or decline a request, or cancel a confirmed stay (its nights come back). */
-  async decideStay(stayId: string, to: "confirmed" | "declined" | "cancelled"): Promise<boolean> {
+  async releaseRefundHold(orderId: string): Promise<void> {
+    return this.repository.releaseRefundHold(orderId);
+  }
+
+  /** The team records a stay arranged outside the site, and deducts its amount. */
+  async addStay(input: StayInput & { amount: number }): Promise<boolean> {
+    return this.repository.addStay(this.stay(input, "confirmed", input.amount));
+  }
+
+  /** Confirm (deducting `amount`) or decline a request, or cancel a confirmed stay. */
+  async decideStay(
+    stayId: string,
+    to: "confirmed" | "declined" | "cancelled",
+    amount?: number,
+  ): Promise<boolean> {
     const from = to === "cancelled" ? (["confirmed"] as const) : (["requested"] as const);
-    return this.repository.changeStay(stayId, from, to, this.now());
+    return this.repository.changeStay(stayId, from, to, this.now(), amount);
   }
 
-  private stay(input: StayInput, status: "requested" | "confirmed"): Stay {
+  private stay(input: StayInput, status: "requested" | "confirmed", amount: number): Stay {
     const at = this.now().toISOString();
+    const { orderId, checkIn, nights, note } = input;
     return {
       id: randomUUID(),
-      ...input,
+      orderId,
+      checkIn,
+      nights,
+      note,
       status,
+      amount,
       createdAt: at,
       decidedAt: status === "confirmed" ? at : undefined,
     };

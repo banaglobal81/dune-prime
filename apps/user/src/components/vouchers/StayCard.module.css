@@ -1,0 +1,144 @@
+/* The frame is the size container, so the face scales with the width it is given. */
+.frame {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 420px;
+}
+
+/* The shape of a bank card; it grows rather than clips when a translation needs more lines. */
+.card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3cqi;
+  aspect-ratio: 1.586;
+  /* Not `hidden`, which would stop the card from growing with its content. */
+  overflow: clip;
+  padding: 6cqi;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4.5cqi;
+  color: #f8efdc;
+  line-height: 1.35;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.sand {
+  background: linear-gradient(135deg, #f8efdc, #e2cfaa);
+  color: #101612;
+}
+
+.clay {
+  background: linear-gradient(135deg, #985030, #62291a);
+}
+
+.lagoon {
+  background: linear-gradient(135deg, #1f4e4b, #0c262b);
+}
+
+.night {
+  background: linear-gradient(135deg, #2b2a2e, #0a0a0c);
+  border-color: rgba(217, 189, 133, 0.65);
+}
+
+.muted {
+  filter: grayscale(0.9);
+}
+
+.dunes {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  width: 100%;
+  height: 62%;
+  fill: currentColor;
+  opacity: 0.07;
+}
+
+.night .dunes {
+  fill: #d9bd85;
+  opacity: 0.12;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 2cqi;
+}
+
+.brand img {
+  width: auto;
+  height: clamp(18px, 7cqi, 28px);
+}
+
+.brand img + img {
+  height: clamp(13px, 5cqi, 20px);
+}
+
+/* The logo files are dark: ivory on the dark finishes. */
+.card:not(.sand) .brand img {
+  filter: brightness(0) invert(1) sepia(0.2);
+}
+
+.label {
+  font-size: clamp(10.5px, 3cqi, 12.5px);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.amount {
+  display: block;
+  font-size: clamp(26px, 10cqi, 42px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.night .amount {
+  color: #e6cc96;
+}
+
+.balanceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.state {
+  margin-bottom: 4px;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: clamp(11px, 3.2cqi, 12.5px);
+}
+
+.serial {
+  display: block;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: clamp(13.5px, 4.8cqi, 19px);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.facts {
+  display: grid;
+  gap: 1px;
+  font-size: clamp(11.5px, 3.3cqi, 13.5px);
+}
+
+:global(html:is([lang="ko"], [lang="zh-Hans"], [lang="ja"], [lang="th"])) .label {
+  letter-spacing: 0;
+}

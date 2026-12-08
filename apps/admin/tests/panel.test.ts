@@ -6,7 +6,7 @@ import { MemorySentEmailRepository } from "@dune-prime/core/adapters/sent-emails
 import { MemoryUserRepository } from "@dune-prime/core/adapters/memory-users";
 import { MemoryVoucherRepository } from "@dune-prime/core/adapters/memory-vouchers";
 import { inquirySubmissionSchema, type InquiryRecord } from "@dune-prime/core/domain/inquiry";
-import type { RefundGateway } from "@dune-prime/core/ports";
+import { RefundRefusedError, type RefundGateway } from "@dune-prime/core/ports";
 import { AuthService } from "@dune-prime/core/services/AuthService";
 import { VoucherService } from "@dune-prime/core/services/VoucherService";
 import {
@@ -195,22 +195,21 @@ describe("admin panel", () => {
 
 describe("voucher products", () => {
   const product = {
-    nights: "10",
-    price: "4500.50",
+    value: "5000",
     validMonths: "12",
     published: true,
     texts: {
-      en: { name: "10 nights", description: "", terms: "No refunds after first use." },
-      ko: { name: "10박", description: "", terms: "" },
+      en: { name: "USD 5,000 card", description: "", terms: "No refunds after first use." },
+      ko: { name: "5,000달러 카드", description: "", terms: "" },
     },
   };
 
-  it("creates and edits a product, keeping the price in fils", async () => {
+  it("creates and edits a product, keeping the value in cents", async () => {
     const token = await signIn();
     expect(await panel.saveProduct(token, product)).toEqual({ ok: true });
     const first = await panel.listProducts(token);
     if (!first.ok) throw new Error(first.error);
-    expect(first.products).toMatchObject([{ nights: 10, price: 450050, published: true }]);
+    expect(first.products).toMatchObject([{ value: 500_000, published: true }]);
 
     const id = first.products[0]!.id;
     await panel.saveProduct(token, { ...product, published: false }, id);
@@ -218,10 +217,10 @@ describe("voucher products", () => {
     expect(second).toMatchObject({ products: [{ id, published: false }] });
   });
 
-  it("refuses a product without terms, a bad price, and anyone not signed in", async () => {
+  it("refuses a product without terms, another value, and anyone not signed in", async () => {
     const token = await signIn();
     const noTerms = { ...product, texts: { en: { name: "x", description: "", terms: " " } } };
-    for (const bad of [noTerms, { ...product, price: "1" }, { ...product, price: "4,500" }]) {
+    for (const bad of [noTerms, { ...product, value: "600" }, { ...product, value: "5,000" }]) {
       expect(await panel.saveProduct(token, bad)).toEqual({ ok: false, error: "invalid" });
     }
     const denied = { ok: false, error: "unauthorized" };
@@ -248,17 +247,16 @@ async function sold() {
     id: ORDER,
     userId: "guest",
     productId: ID,
-    texts: { en: { name: "10 nights", description: "", terms: "Terms" } },
-    nights: 10,
-    price: 500_000,
+    texts: { en: { name: "Card", description: "", terms: "Terms" } },
+    value: 500_000,
     validMonths: 12,
     locale: "ko",
     createdAt: at,
     refunded: 0,
   });
-  await vouchers.markPaid(ORDER, "pi_1", clock, "2027-12-07");
+  await vouchers.markPaid(ORDER, "pi_1", clock, "2027-12-07", "DP-ABCD-EFGH-JKMN");
   const request = { id: STAY, orderId: ORDER, checkIn: "2027-01-10", nights: 2, note: "" };
-  await vouchers.addStay({ ...request, status: "requested", createdAt: at }, ["requested"]);
+  await vouchers.addStay({ ...request, status: "requested", amount: 0, createdAt: at });
 }
 
 const list = async (token: string) => {
@@ -272,7 +270,7 @@ describe("stay notices and emails", () => {
     await sold();
     const token = await signIn();
     // Confirming always tells the guest.
-    await panel.decideStay(token, STAY, "confirmed", "One\r\nTwo", false);
+    await panel.decideStay(token, STAY, "confirmed", "One\r\nTwo", false, "300");
     expect(mailer.sent[0]!.text).toContain("One\nTwo");
     const cancelled = await panel.decideStay(token, STAY, "cancelled", "", false);
     expect(cancelled).toEqual({ ok: true, emailed: null });
@@ -283,12 +281,15 @@ describe("stay notices and emails", () => {
     await sold();
     const token = await signIn();
     expect(await panel.counts(token)).toMatchObject({ newInquiries: 1, openRequests: 1 });
-    const result = await panel.decideStay(token, STAY, "confirmed", "See you soon");
+    const result = await panel.decideStay(token, STAY, "confirmed", "See you soon", true, "1200");
     expect(result).toEqual({ ok: true, emailed: true });
     expect(mailer.sent).toMatchObject([{ to: ["guest@example.com"], replyTo: "hello@dunepr.com" }]);
     expect(mailer.sent[0]!.subject).toContain("확정");
     expect(mailer.sent[0]!.text).toContain("See you soon");
     expect(mailer.sent[0]!.text).toContain("2027-01-10");
+    expect(mailer.sent[0]!.text).toContain("DP-ABCD-EFGH-JKMN");
+    expect(mailer.sent[0]!.text).toContain("차감 금액: USD 1,200.00");
+    expect(mailer.sent[0]!.text).toContain("남은 잔액: USD 3,800.00");
     expect((await list(token)).emails).toMatchObject([{ sentBy: ADMIN.email, failed: false }]);
     expect(await panel.counts(token)).toMatchObject({ openRequests: 0 });
   });
@@ -319,6 +320,94 @@ describe("stay notices and emails", () => {
     expect(await panel.sendEmail(token, "inquiry", ID, bad)).toMatchObject({ error: "invalid" });
     expect(await panel.sendEmail(token, "order", ID, email)).toMatchObject({ error: "not_found" });
     expect(mailer.sent).toHaveLength(1);
+  });
+});
+
+describe("card balance", () => {
+  it("needs an amount that is left to confirm or record a stay", async () => {
+    await sold();
+    const token = await signIn();
+    for (const amount of [undefined, "", "0", "-5"]) {
+      const result = await panel.decideStay(token, STAY, "confirmed", "", true, amount);
+      expect(result).toMatchObject({ error: "invalid" });
+    }
+    const over = await panel.decideStay(token, STAY, "confirmed", "", true, "5000.01");
+    expect(over).toMatchObject({ error: "not_available" });
+    const stay = { orderId: ORDER, checkIn: "2027-02-01", nights: 1 };
+    expect(await panel.addStay(token, stay)).toMatchObject({ error: "invalid" });
+    expect(await panel.addStay(token, { ...stay, amount: "5000" })).toMatchObject({ ok: true });
+    expect(mailer.sent[0]!.text).toContain("남은 잔액: USD 0.00");
+  });
+
+  it("finds a card by its serial number, however it is typed", async () => {
+    await sold();
+    const token = await signIn();
+    for (const serial of ["dp-abcd-efgh", " EFGH JKMN ", ""]) {
+      expect(await panel.listVouchers(token, { serial })).toMatchObject({ total: 1 });
+    }
+    expect(await panel.listVouchers(token, { serial: "ZZZZ" })).toMatchObject({ total: 0 });
+  });
+
+  it("refunds no more than the unused balance", async () => {
+    await sold();
+    const token = await signIn();
+    await panel.decideStay(token, STAY, "confirmed", "", true, "1200");
+    const form = { expected: 0, attempt: randomUUID(), confirmed: true };
+    expect(await panel.refundState(token, ORDER)).toMatchObject({ used: 120_000, left: 380_000 });
+    const over = await panel.refund(token, ORDER, { ...form, amount: "3800.01" });
+    expect(over).toMatchObject({ error: "too_much" });
+    expect(stripe.made.size).toBe(0);
+    expect(await panel.refund(token, ORDER, { ...form, amount: "3800" })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("does not let a stay spend what is being refunded", async () => {
+    await sold();
+    const token = await signIn();
+    let meanwhile: unknown;
+    const send = stripe.refund.bind(stripe);
+    stripe.refund = async (input) => {
+      meanwhile = await panel.decideStay(token, STAY, "confirmed", "", true, "2000");
+      return send(input);
+    };
+    const form = { amount: "4000", expected: 0, attempt: randomUUID(), confirmed: true };
+    expect(await panel.refund(token, ORDER, form)).toMatchObject({ ok: true });
+    expect(meanwhile).toMatchObject({ error: "not_available" });
+    // Once recorded, the hold is gone and the rest can be spent.
+    const rest = await panel.decideStay(token, STAY, "confirmed", "", true, "1000");
+    expect(rest).toMatchObject({ ok: true });
+  });
+});
+
+describe("refund holds", () => {
+  const form = () => ({ amount: "4000", expected: 0, attempt: randomUUID(), confirmed: true });
+  const spend = (token: string) => panel.decideStay(token, STAY, "confirmed", "", true, "5000");
+
+  it("frees the amount after a clear refusal, not after a lost answer", async () => {
+    await sold();
+    const token = await signIn();
+    stripe.refund = async () => {
+      throw new Error("connection reset");
+    };
+    expect(await panel.refund(token, ORDER, form())).toMatchObject({ error: "provider" });
+    expect(await spend(token)).toMatchObject({ error: "not_available" });
+    stripe.refund = async () => {
+      throw new RefundRefusedError("insufficient balance");
+    };
+    expect(await panel.refund(token, ORDER, form())).toMatchObject({ error: "provider" });
+    expect(await spend(token)).toMatchObject({ ok: true });
+  });
+
+  it("records refunds made elsewhere before trying one that fails", async () => {
+    await sold();
+    const token = await signIn();
+    stripe.made.set("dashboard", 100_000);
+    stripe.refund = async () => false;
+    const attempt = { ...form(), expected: 100_000 };
+    expect(await panel.refund(token, ORDER, attempt)).toMatchObject({ error: "provider" });
+    expect((await list(token)).vouchers[0]!.refunded).toBe(100_000);
+    expect(await spend(token)).toMatchObject({ error: "not_available" });
   });
 });
 

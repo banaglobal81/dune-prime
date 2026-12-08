@@ -5,34 +5,33 @@ import { ActionForm } from "@/app/ActionForm";
 import { strings } from "@/lib/strings";
 import { LOGIN_PATH, requireAdmin } from "@/server/session";
 import { SUPPORTED_LOCALES } from "@dune-prime/core/domain/inquiry";
-import type { Product } from "@dune-prime/core/domain/voucher";
+import { CARD_VALUES, usd, type Product } from "@dune-prime/core/domain/voucher";
 
 const t = strings.products;
+
+/** The product's value as one of the choices; undefined for one made before cards. */
+const cardValue = (product: Product) => CARD_VALUES.find((v) => v * 100 === product.value);
 
 function ProductForm({ product }: { product?: Product }) {
   return (
     <ActionForm action={saveProduct} className="stack" keepInput>
       <input type="hidden" name="id" value={product?.id ?? ""} />
       <label>
-        {t.nights}
-        <input
-          name="nights"
-          type="number"
-          min={1}
-          max={365}
-          defaultValue={product?.nights ?? 10}
+        {t.value}
+        <select
+          name="value"
+          defaultValue={product && cardValue(product) ? cardValue(product) : ""}
           required
-        />
-      </label>
-      <label>
-        {t.price}
-        <input
-          name="price"
-          inputMode="decimal"
-          pattern="\d{1,6}(\.\d{1,2})?"
-          defaultValue={product ? product.price / 100 : ""}
-          required
-        />
+        >
+          <option value="" disabled>
+            {t.chooseValue}
+          </option>
+          {CARD_VALUES.map((value) => (
+            <option key={value} value={value}>
+              {usd(value * 100)}
+            </option>
+          ))}
+        </select>
       </label>
       <label>
         {t.validMonths}
@@ -106,7 +105,7 @@ export default async function ProductsPage() {
           <summary>
             <strong>{product.texts.ko?.name || product.texts.en.name}</strong>
             <small>
-              {product.nights}박 · AED {(product.price / 100).toLocaleString("en-US")} ·{" "}
+              {cardValue(product) ? usd(product.value) : t.chooseValue} ·{" "}
               {product.published ? t.onSale : t.hidden}
             </small>
           </summary>

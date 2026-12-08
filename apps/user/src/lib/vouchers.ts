@@ -10,12 +10,13 @@ export const VOUCHER_API = {
   withdraw: "/api/vouchers/stays/withdraw/",
 } as const;
 
+/* All money is in US cents. */
+
 export interface ProductView {
   id: string;
   version: string;
-  nights: number;
-  /** In fils. */
-  price: number;
+  /** Face value of the card, which is also its price. */
+  value: number;
   validMonths: number;
   name: string;
   description: string;
@@ -27,23 +28,29 @@ export interface StayView {
   checkIn: string;
   nights: number;
   status: "requested" | "confirmed" | "declined" | "cancelled";
+  /** Deducted from the card; 0 unless the stay is confirmed. */
+  amount: number;
 }
 
 export interface VoucherView {
   id: string;
+  /** DP-XXXX-XXXX-XXXX */
+  serial: string;
   name: string;
   terms: string;
-  nights: number;
-  remaining: number;
-  /** Nights that can still be asked for (those waiting for an answer are held). */
-  available: number;
+  value: number;
+  /** What can still be spent. */
+  balance: number;
+  /** Money given back to the buyer, no longer on the card. */
+  refunded: number;
   validUntil: string;
+  /** Dates can be requested only while "active". */
   state: "active" | "used" | "expired" | "refunded" | "disputed";
   stays: StayView[];
 }
 
-export function formatPrice(locale: LanguageCode, fils: number): string {
-  return new Intl.NumberFormat(locale, { style: "currency", currency: "AED" }).format(fils / 100);
+export function formatPrice(locale: LanguageCode, cents: number): string {
+  return new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(cents / 100);
 }
 
 /** Replaces {name} placeholders of a catalog string. */

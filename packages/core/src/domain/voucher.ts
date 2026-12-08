@@ -3,14 +3,33 @@ import { z } from "zod";
 import { SUPPORTED_LOCALES, type SupportedLocale } from "./inquiry";
 
 /**
- * Stay vouchers: a product is a number of nights sold in advance. A paid order is the voucher.
- * Guests ask for dates; the team confirms them in the panel, which uses up nights.
- * Money is kept in fils (1 AED = 100 fils).
+ * Stay cards (called vouchers in the code): a stored balance bought in advance. A paid order is the
+ * card. Guests ask for dates; the team confirms them in the panel and types the amount to deduct.
+ * Money is kept in US cents.
  */
 
-export const CURRENCY = "aed";
-/** Stripe refuses smaller AED charges. */
-const MIN_PRICE = 200;
+export const CURRENCY = "usd";
+/** The face values on sale, in USD. A card costs what it is worth. */
+export const CARD_VALUES = [500, 1000, 5000, 10000] as const;
+/** How long a refund being made from the panel keeps its amount out of the balance. */
+export const REFUND_HOLD_MS = 10 * 60_000;
+
+/** No 0, O, 1, I or L. */
+const SERIAL_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+/** DP-XXXX-XXXX-XXXX. `pick(n)` returns a random whole number below n. */
+export function newSerial(pick: (max: number) => number): string {
+  const group = () =>
+    Array.from({ length: 4 }, () => SERIAL_ALPHABET[pick(SERIAL_ALPHABET.length)]).join("");
+  return `DP-${group()}-${group()}-${group()}`;
+}
+
+/** What was typed into the serial search, without case, spaces and dashes. */
+export const serialSearch = (typed: string) => typed.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** US cents as shown in emails and the panel. */
+export const usd = (cents: number) =>
+  `USD ${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const STAY_STATUSES = ["requested", "confirmed", "declined", "cancelled"] as const;
 export type StayStatus = (typeof STAY_STATUSES)[number];
@@ -38,8 +57,8 @@ export function textFor(texts: VoucherTexts, locale: SupportedLocale): VoucherTe
 
 export interface Product {
   id: string;
-  nights: number;
-  price: number;
+  /** Face value, which is also the price. */
+  value: number;
   validMonths: number;
   texts: VoucherTexts;
   published: boolean;
@@ -54,8 +73,7 @@ export interface Order {
   userId: string;
   productId: string;
   texts: VoucherTexts;
-  nights: number;
-  price: number;
+  value: number;
   validMonths: number;
   locale: SupportedLocale;
   /** When the buyer agreed to the terms and went to pay. */
@@ -63,9 +81,14 @@ export interface Order {
   checkoutId?: string;
   paymentIntentId?: string;
   paidAt?: string;
+  /** Given when the card is paid. */
+  serial?: string;
   /** Last day (Dubai) on which a night can start, as YYYY-MM-DD. */
   validUntil?: string;
   refunded: number;
+  /** The amount of a panel refund in progress, which cannot be spent until `refundHoldUntil`. */
+  refundHold?: number;
+  refundHoldUntil?: string;
   disputedAt?: string;
 }
 
@@ -76,6 +99,8 @@ export interface Stay {
   checkIn: string;
   nights: number;
   status: StayStatus;
+  /** Deducted from the card when confirmed; 0 for a stay that never was. */
+  amount: number;
   note: string;
   createdAt: string;
   decidedAt?: string;
@@ -86,24 +111,34 @@ export interface Voucher extends Order {
   buyer: { name: string; email: string };
 }
 
-const nightsIn = (voucher: Voucher, status: StayStatus) =>
-  voucher.stays.reduce((sum, stay) => sum + (stay.status === status ? stay.nights : 0), 0);
+/** The deductions of confirmed stays. */
+export const usedAmount = (stays: readonly Stay[]) =>
+  stays.reduce((sum, stay) => sum + (stay.status === "confirmed" ? stay.amount : 0), 0);
 
-export const confirmedNights = (voucher: Voucher) => nightsIn(voucher, "confirmed");
-export const requestedNights = (voucher: Voucher) => nightsIn(voucher, "requested");
-export const remainingNights = (voucher: Voucher) => voucher.nights - confirmedNights(voucher);
+export const heldAmount = (order: Order, now: Date) =>
+  order.refundHoldUntil && order.refundHoldUntil > now.toISOString() ? (order.refundHold ?? 0) : 0;
 
-/** Paid, not given back and not contested: nights can be used. */
+/**
+ * What can still be spent. Never negative: a refund made at the payment provider can be larger
+ * than what was left.
+ */
+export const balanceOf = (voucher: Order & { stays: readonly Stay[] }, now = new Date()) =>
+  Math.max(
+    0,
+    voucher.value - usedAmount(voucher.stays) - voucher.refunded - heldAmount(voucher, now),
+  );
+
+/** Paid, not wholly given back and not contested. */
 export const isUsable = (order: Order) =>
-  Boolean(order.paidAt) && !order.disputedAt && order.refunded < order.price;
+  Boolean(order.paidAt) && !order.disputedAt && order.refunded < order.value;
 
 export type VoucherState = "pending" | "active" | "used" | "expired" | "refunded" | "disputed";
 
-export function voucherState(voucher: Voucher, today: string): VoucherState {
+export function voucherState(voucher: Voucher, today: string, now = new Date()): VoucherState {
   if (!voucher.paidAt) return "pending";
-  if (voucher.refunded >= voucher.price) return "refunded";
+  if (voucher.refunded >= voucher.value) return "refunded";
   if (voucher.disputedAt) return "disputed";
-  if (remainingNights(voucher) <= 0) return "used";
+  if (balanceOf(voucher, now) <= 0) return "used";
   return voucher.validUntil && today > voucher.validUntil ? "expired" : "active";
 }
 
@@ -130,15 +165,20 @@ export function addMonths(date: string, months: number): string {
 const text = (max: number) => z.string().trim().max(max);
 const optionalText = z.object({ name: text(120), description: text(2000), terms: text(4000) });
 
+/** Typed in USD, kept in cents. */
+export const moneySchema = z
+  .string()
+  .trim()
+  .regex(/^\d{1,7}(\.\d{1,2})?$/)
+  .transform((value) => Math.round(Number(value) * 100))
+  .pipe(z.number().min(1));
+
 export const productSchema = z.object({
-  nights: z.coerce.number().int().min(1).max(365),
-  /** Typed in AED, kept in fils. */
-  price: z
-    .string()
-    .trim()
-    .regex(/^\d{1,6}(\.\d{1,2})?$/)
-    .transform((value) => Math.round(Number(value) * 100))
-    .pipe(z.number().min(MIN_PRICE)),
+  /** Picked in USD, kept in cents. */
+  value: z.coerce
+    .number()
+    .refine((value) => (CARD_VALUES as readonly number[]).includes(value))
+    .transform((value) => value * 100),
   validMonths: z.coerce.number().int().min(1).max(60),
   published: z.boolean(),
   texts: z
@@ -174,4 +214,5 @@ export const stayRequestSchema = z.object({
   note: text(500).default(""),
 });
 
-export const teamStaySchema = stayRequestSchema;
+/** A stay the team records, with what it costs. */
+export const teamStaySchema = stayRequestSchema.extend({ amount: moneySchema });

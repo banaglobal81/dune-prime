@@ -1,24 +1,17 @@
-import { z } from "zod";
-
-import type { Voucher } from "@dune-prime/core/domain/voucher";
-import type { Logger, RefundGateway } from "@dune-prime/core/ports";
+import { usedAmount, type Voucher } from "@dune-prime/core/domain/voucher";
+import { RefundRefusedError, type Logger, type RefundGateway } from "@dune-prime/core/ports";
 import type { VoucherService } from "@dune-prime/core/services/VoucherService";
-
-/** Typed in AED, kept in fils. */
-export const amountSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{1,7}(\.\d{1,2})?$/)
-  .transform((value) => Math.round(Number(value) * 100))
-  .pipe(z.number().min(1));
 
 export type RefundError =
   "no_payments" | "not_found" | "not_available" | "changed" | "too_much" | "provider" | "busy";
 
 export interface RefundState {
   voucher: Voucher;
-  /** What the payment provider says has been given back, and what is left. */
+  /** What the payment provider says has been given back. */
   refunded: number;
+  /** Deducted for confirmed stays. */
+  used: number;
+  /** The unused balance: the most that can be refunded here. */
   left: number;
 }
 
@@ -48,7 +41,8 @@ export class Refunds {
     if (voucher.disputedAt) return "not_available";
     try {
       const refunded = await this.gateway.refunded(voucher.paymentIntentId);
-      return { voucher, refunded, left: Math.max(0, voucher.price - refunded) };
+      const used = usedAmount(voucher.stays);
+      return { voucher, refunded, used, left: Math.max(0, voucher.value - used - refunded) };
     } catch (error) {
       this.report("Could not read refunds", orderId, error);
       return "provider";
@@ -77,7 +71,12 @@ export class Refunds {
         await this.vouchers.recordRefund(voucher, refunded);
         return "changed";
       }
-      if (amount > left) return "too_much";
+      // Refunds made elsewhere and not yet recorded: releasing the hold below must not free them.
+      if (refunded > voucher.refunded) await this.vouchers.recordRefund(voucher, refunded);
+      // Takes the amount out of the balance first, so a stay confirmed meanwhile cannot spend it.
+      if (amount > left || !(await this.vouchers.holdRefund(orderId, refunded, amount))) {
+        return "too_much";
+      }
       try {
         const accepted = await this.gateway!.refund({
           paymentIntentId: voucher.paymentIntentId!,
@@ -85,14 +84,20 @@ export class Refunds {
           amount,
           key: `panel-refund-${orderId}-${attempt}`,
         });
-        if (!accepted) return "provider";
+        if (!accepted) {
+          await this.vouchers.releaseRefundHold(orderId);
+          return "provider";
+        }
       } catch (error) {
         this.report("Refund failed", orderId, error);
+        // Without a clear refusal the money may have moved, so the hold is left to run out.
+        if (error instanceof RefundRefusedError) await this.vouchers.releaseRefundHold(orderId);
         return "provider";
       }
       this.logger.info("Refund made from the panel", { orderId, amount, by });
       try {
         await this.vouchers.recordRefund(voucher, refunded + amount);
+        await this.vouchers.releaseRefundHold(orderId);
         return { recorded: true };
       } catch (error) {
         // The money has moved; the provider's webhook records it too.

@@ -7,6 +7,7 @@ import { PostgresSentEmailRepository } from "../src/adapters/sent-emails";
 import { PostgresUserRepository } from "../src/adapters/postgres-users";
 import { PostgresInquiryRepository } from "../src/adapters/postgres";
 import { PostgresVoucherRepository } from "../src/adapters/postgres-vouchers";
+import { MIGRATIONS } from "../src/adapters/schema";
 import { AuthService } from "../src/services/AuthService";
 import type { InquiryRecord } from "../src/domain/inquiry";
 import { silentLogger } from "../src/testing/fakes";
@@ -62,6 +63,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 4 },
       { version: 5 },
       { version: 6 },
+      { version: 7 },
     ]);
   });
 
@@ -173,7 +175,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     expect(await auth.signInWithGoogle({ ...claims, subject: "g-2" })).toBe("refused");
   });
 
-  it("keeps vouchers and never oversells their nights", async () => {
+  it("keeps stay cards and never overspends them", async () => {
     const vouchers = new PostgresVoucherRepository(repository.pool);
     const userId = randomUUID();
     await new PostgresUserRepository(repository.pool).create({
@@ -184,8 +186,9 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       createdAt: "2026-12-08T00:00:00.000Z",
     });
     const at = "2026-12-08T00:00:00.000Z";
-    const texts = { en: { name: "10 nights", description: "", terms: "Terms" } };
-    const base = { texts, nights: 10, price: 500_000, validMonths: 12 };
+    const now = new Date(at);
+    const texts = { en: { name: "Card", description: "", terms: "Terms" } };
+    const base = { texts, value: 500_000, validMonths: 12 };
     const product = { ...base, id: randomUUID(), published: true, createdAt: at, updatedAt: at };
     await vouchers.saveProduct(product);
     await vouchers.saveProduct({ ...product, published: false });
@@ -202,39 +205,55 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       refunded: 0,
     });
     await vouchers.setCheckout(id, "cs_1");
-    const stay = (nights: number, status: "requested" | "confirmed") => ({
+    const stay = (amount: number, status: "requested" | "confirmed") => ({
       id: randomUUID(),
       orderId: id,
       checkIn: "2027-01-31",
-      nights,
+      nights: 2,
       status,
+      amount,
       note: "",
       createdAt: at,
     });
-    expect(await vouchers.addStay(stay(1, "confirmed"), ["confirmed"])).toBe(false); // unpaid
-    expect(await vouchers.markPaid(id, "pi_1", new Date(at), "2027-12-08")).toBe(true);
-    expect(await vouchers.markPaid(id, "pi_1", new Date(at), "2027-12-08")).toBe(false);
+    expect(await vouchers.addStay(stay(1, "confirmed"))).toBe(false); // unpaid
+    const pay = () => vouchers.markPaid(id, "pi_1", now, "2027-12-08", "DP-ABCD-EFGH-JKMN");
+    expect(await pay()).toBe(true);
+    expect(await pay()).toBe(false);
 
     const both = await Promise.all(
-      [stay(6, "confirmed"), stay(6, "confirmed")].map((s) => vouchers.addStay(s, ["confirmed"])),
+      [stay(300_000, "confirmed"), stay(300_000, "confirmed")].map((s) => vouchers.addStay(s)),
     );
     expect(both.sort()).toEqual([false, true]);
 
-    const waiting = stay(4, "requested");
-    expect(await vouchers.addStay(waiting, ["requested", "confirmed"])).toBe(true);
-    expect((await vouchers.listPaid({ openRequests: true, limit: 10, offset: 0 })).total).toBe(1);
-    expect(await vouchers.changeStay(waiting.id, ["requested"], "confirmed", new Date(at))).toBe(
-      true,
-    );
-    expect((await vouchers.listPaid({ openRequests: true, limit: 10, offset: 0 })).total).toBe(0);
+    const waiting = stay(0, "requested");
+    expect(await vouchers.addStay(waiting)).toBe(true);
+    const open = { openRequests: true, serial: "EFGHJK", limit: 10, offset: 0 };
+    expect((await vouchers.listPaid(open)).total).toBe(1);
+    expect((await vouchers.listPaid({ ...open, serial: "ZZZZ" })).total).toBe(0);
+
+    // A refund and a confirmation arriving together: only one gets the last 2,000.
+    const confirm = (amount: number) =>
+      vouchers.changeStay(waiting.id, ["requested"], "confirmed", now, amount);
+    const race = await Promise.all([vouchers.holdRefund(id, 0, 200_000, now), confirm(200_000)]);
+    expect(race.sort()).toEqual([false, true]);
+    await vouchers.releaseRefundHold(id);
+    if ((await vouchers.findByStay(waiting.id))!.stays.some((s) => s.status === "requested")) {
+      expect(await confirm(200_001)).toBe(false);
+      expect(await confirm(200_000)).toBe(true);
+    }
+    expect((await vouchers.listPaid(open)).total).toBe(0);
+    expect(await vouchers.holdRefund(id, 0, 1, now)).toBe(false); // nothing unused
 
     const [mine] = await vouchers.listByUser(userId);
     expect(mine).toMatchObject({
+      serial: "DP-ABCD-EFGH-JKMN",
+      value: 500_000,
       validUntil: "2027-12-08",
       checkoutId: "cs_1",
       buyer: { email: "guest@example.com" },
     });
     expect(mine!.stays.map((s) => s.checkIn)).toEqual(["2027-01-31", "2027-01-31"]);
+    expect(mine!.stays.map((s) => s.amount).sort()).toEqual([200_000, 300_000]);
 
     expect(await vouchers.recordRefund({ paymentIntentId: "pi_1" }, 500_000)).toBe(true);
     await vouchers.recordRefund({ orderId: id, paymentIntentId: "pi_1" }, 100);
@@ -261,6 +280,41 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     await emails.add(email);
     expect(await emails.list("order", [id])).toEqual([email]);
     expect(await emails.list("inquiry", [id])).toEqual([]);
+  });
+
+  it("turns night voucher products into unpublished cards, and refuses paid vouchers", async () => {
+    const cards = MIGRATIONS[6]!;
+    const client = await repository.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("CREATE SCHEMA upgrade; SET LOCAL search_path TO upgrade");
+      for (const sql of MIGRATIONS.slice(0, 6)) await client.query(sql);
+      await client.query(
+        `INSERT INTO voucher_products VALUES ($1, 10, 100000, 12, '{}', true, now(), now())`,
+        [randomUUID()],
+      );
+      await client.query("SAVEPOINT before");
+      await client.query(cards);
+      const { rows } = await client.query("SELECT value, published FROM voucher_products");
+      // AED 1,000 must not come out as a USD 1,000 card.
+      expect(rows).toEqual([{ value: 1, published: false }]);
+
+      await client.query("ROLLBACK TO SAVEPOINT before");
+      await client.query(
+        `INSERT INTO users (id, email, name, role) VALUES ($1, 'a@b.c', 'A', 'member')`,
+        ["00000000-0000-4000-8000-000000000001"],
+      );
+      await client.query(
+        `INSERT INTO voucher_orders (id, user_id, product_id, texts, nights, price, valid_months,
+           locale, created_at, paid_at)
+         SELECT $1, $2, id, '{}', 10, 450000, 12, 'en', now(), now() FROM voucher_products`,
+        [randomUUID(), "00000000-0000-4000-8000-000000000001"],
+      );
+      await expect(client.query(cards)).rejects.toThrow(/Paid night vouchers/);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
   });
 
   it("rejects a status outside the pipeline", async () => {

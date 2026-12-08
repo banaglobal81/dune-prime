@@ -129,8 +129,7 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
     const result = await panel.saveProduct(
       await sessionToken(),
       {
-        nights: field(form, "nights"),
-        price: field(form, "price"),
+        value: field(form, "value"),
         validMonths: field(form, "validMonths"),
         published: form.get("published") === "on",
         texts: Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [locale, text(locale)])),
@@ -150,6 +149,7 @@ function backToVouchers(form: FormData, emailed: boolean | null): never {
   revalidatePath("/", "layout");
   const search = new URLSearchParams({
     ...(field(form, "requests") === "1" ? { requests: "1" } : {}),
+    ...(field(form, "q") ? { q: field(form, "q") } : {}),
     notice: emailed === null ? "saved" : emailed ? "sent" : "unsent",
   });
   redirect(`/vouchers?${search}`);
@@ -162,12 +162,16 @@ export async function addStay(_: FormState, form: FormData): Promise<FormState> 
       orderId: field(form, "orderId"),
       checkIn: field(form, "checkIn"),
       nights: field(form, "nights"),
+      amount: field(form, "amount"),
       note: field(form, "note"),
       message: field(form, "message"),
       notify: form.get("notify") === "on",
     });
     if (result.ok) backToVouchers(form, result.emailed);
-    return outcome(result, { not_available: strings.vouchers.notAvailable });
+    return outcome(result, {
+      invalid: strings.vouchers.badStay,
+      not_available: strings.vouchers.notAvailable,
+    });
   });
 }
 
@@ -181,9 +185,13 @@ export async function decideStay(_: FormState, form: FormData): Promise<FormStat
       decision,
       field(form, "message"),
       decision !== "cancelled" || form.get("notify") === "on",
+      field(form, "amount"),
     );
     if (result.ok) backToVouchers(form, result.emailed);
-    return outcome(result, { not_available: strings.vouchers.notAvailable });
+    return outcome(result, {
+      invalid: strings.vouchers.badStay,
+      not_available: strings.vouchers.notAvailable,
+    });
   });
 }
 

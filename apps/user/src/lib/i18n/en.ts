@@ -33,13 +33,14 @@ export const en = {
         "How Dune Prime Holiday Homes collects, uses and protects the personal data you share through this website.",
     },
     terms: {
-      title: "Voucher terms of sale",
+      title: "Stay card terms of sale",
       description:
-        "How Dune Prime stay vouchers are bought, how dates are requested and confirmed, and how refunds are recorded.",
+        "How Dune Prime stay cards are bought, how dates are requested and amounts deducted, and how refunds are recorded.",
     },
     vouchers: {
-      title: "Stay vouchers",
-      description: "Buy nights in our Dubai holiday homes in advance and choose your dates later.",
+      title: "Stay cards",
+      description:
+        "Buy a stay card in US dollars for our Dubai holiday homes and request your dates later.",
     },
     login: {
       title: "Log in",
@@ -77,7 +78,7 @@ export const en = {
   },
 
   nav: {
-    vouchers: "Stay vouchers",
+    vouchers: "Stay cards",
     login: "Log in",
     account: "My account",
     home: "Home",
@@ -435,14 +436,15 @@ export const en = {
   },
 
   vouchers: {
-    title: "Stay vouchers.",
-    lead: "Buy a number of nights in advance. You choose your dates later, and our team confirms them according to availability.",
+    title: "Stay cards.",
+    lead: "A stay card is a balance in US dollars that you buy in advance. You request dates later, and when our team confirms a stay, its amount is deducted from the card.",
     steps: [
-      "Log in and pay by card on Stripe’s secure payment page.",
+      "Log in and pay for a card with your credit or debit card on Stripe’s secure payment page.",
       "Request your dates in My account.",
-      "Our team checks availability. A request is not a booking until we confirm it.",
+      "Our team checks availability. A request is not a booking until we confirm it, and only then is an amount deducted.",
     ],
-    nights: "Nights: {count}",
+    cardName: "Stay card",
+    value: "Card value",
     validity: "Validity from purchase, in months: {months}",
     terms: "Terms",
     agree: "I have read and agree to these terms and the terms of sale.",
@@ -451,30 +453,36 @@ export const en = {
     buying: "Opening payment…",
     login: "Log in to buy",
     loading: "Loading…",
-    empty: "No vouchers are on sale right now.",
+    empty: "No stay cards are on sale right now.",
     errors: {
       agree: "Please agree to the terms first.",
-      changed: "This voucher has changed. Please reload the page and check it again.",
+      changed: "This card has changed. Please reload the page and check it again.",
       rateLimited: "Too many attempts. Please try again later.",
       failed: "Something went wrong. Please try again.",
     },
     mine: {
-      title: "My vouchers",
-      none: "You have no vouchers yet.",
-      browse: "See stay vouchers",
-      bought: "Thank you. Your voucher is ready.",
+      title: "My stay cards",
+      none: "You have no stay cards yet.",
+      browse: "See stay cards",
+      bought: "Thank you. Your stay card is ready.",
       processing:
-        "We are checking your payment. This can take a minute; reload the page to see your voucher.",
+        "We are checking your payment. This can take a minute; reload the page to see your stay card.",
+      cardNumber: "Card number",
+      balance: "Balance",
       states: {
         active: "Active",
-        used: "All nights used",
+        used: "No balance left",
         expired: "Expired",
         refunded: "Refunded",
         disputed: "On hold: payment disputed",
       },
-      remaining: "Nights left: {remaining} of {total}",
       validUntil: "Last night you can book: {date}",
+      history: "Stays and refunds",
+      deducted: "Deducted: {amount}",
+      refunded: "Refunded to you: {amount}",
       request: "Request dates",
+      requestHint:
+        "Sending a request deducts nothing. Our team sets the amount when it confirms the stay.",
       checkIn: "Check-in date",
       nights: "Number of nights",
       note: "Note (guests, preferred home)",
@@ -482,7 +490,7 @@ export const en = {
       sending: "Sending…",
       sent: "Request sent. Our team will contact you.",
       invalid:
-        "These dates cannot be requested. Check the nights left and the last night you can book.",
+        "These dates cannot be requested. Check the card balance and the last night you can book.",
       withdraw: "Withdraw",
       stay: "Check-in {date}, nights: {count}",
       stayStates: {
@@ -590,55 +598,58 @@ export const en = {
   terms: {
     title: "Terms of sale.",
     updated: "Last updated: 8 December 2026",
-    lead: "These terms apply when you buy a stay voucher from Dune Prime Holiday Homes on this website.",
+    lead: "These terms apply when you buy a stay card from Dune Prime Holiday Homes on this website.",
     sections: [
       {
-        heading: "Who sells the voucher",
+        heading: "Who sells the card",
         body: [
           "Dune Prime Holiday Homes L.L.C. (“Dune Prime”, “we”), a holiday home operator in Dubai, United Arab Emirates (DET Licence No. 1657365).",
-          "For any question about a voucher, write to hello@dunepr.com.",
+          "For any question about a stay card, write to hello@dunepr.com.",
         ],
       },
       {
-        heading: "What a voucher is",
+        heading: "What a stay card is",
         body: [
-          "A voucher is a number of nights paid in advance. One use of a voucher is one night.",
-          "Each voucher shows its price, number of nights, validity and own terms, including refunds, cancellation and homes. If those terms differ from this page, the voucher’s terms apply. What you agreed to when you paid does not change if we later edit the product.",
-          "A voucher is not a booking for particular dates.",
+          "A stay card is an online card holding a balance in US dollars, paid in advance, for stays in our homes. Cards are worth USD 500, 1,000, 5,000 or 10,000, and a card’s price equals its value. Each card has its own card number.",
+          "Each card shows its value, validity and own terms, including refunds, cancellation and homes. If those terms differ from this page, the card’s terms apply. What you agreed to when you paid does not change if we later edit the product.",
+          "A stay card is not a booking for particular dates.",
+          "The card belongs to the account that bought it. The card number identifies it; requesting dates on this website needs that account.",
         ],
       },
       {
         heading: "Buying and paying",
         body: [
-          "You need an account to buy. Prices are in UAE dirhams (AED) and are paid by card on Stripe’s payment page.",
-          "Your voucher is issued once Stripe confirms the payment. It then appears in My account and we email you. Your card issuer may apply its own exchange rate or fees.",
+          "You need an account to buy. Prices are in US dollars (USD) and are paid by credit or debit card on Stripe’s payment page.",
+          "Your stay card is issued once Stripe confirms the payment. It then appears in My account and we email you. Your card issuer may apply its own exchange rate or fees.",
         ],
       },
       {
         heading: "Validity",
         body: [
-          "Validity runs from the payment date in Dubai for the number of months shown on the voucher. My account shows the last night you can book.",
-          "Every night of a stay must start on or before that day. Nights can no longer be requested after it.",
+          "Validity runs from the payment date in Dubai for the number of months shown for the card. My account shows the last night you can book.",
+          "Every night of a stay must start on or before that day. Stays can no longer be requested after it.",
         ],
       },
       {
-        heading: "Requesting dates",
+        heading: "Requesting dates and deductions",
         body: [
-          "Request a check-in date and a number of nights in My account. Our team checks availability and contacts you.",
-          "A request is not a booking until we confirm it, and the dates you ask for may not be available. You can withdraw a request that we have not decided yet.",
-          "Nights are deducted when we confirm a stay. If a confirmed stay is cancelled in our records, its nights return to your voucher. To change or cancel a confirmed stay, write to us; the voucher’s terms apply. Nights in a waiting request cannot be requested again.",
+          "Request a check-in date and a number of nights in My account. The card must have a balance. Our team checks availability and contacts you.",
+          "A request is not a booking until we confirm it, and the dates you ask for may not be available. A request deducts nothing, and you can withdraw one that we have not decided yet.",
+          "When we confirm a stay, our team sets its amount and deducts it from the card balance. The amount cannot be more than the balance. We may also record on your card a stay arranged with you outside this website.",
+          "If a confirmed stay is cancelled in our records, its amount returns to the card balance. To change or cancel a confirmed stay, write to us; the card’s terms apply.",
         ],
       },
       {
         heading: "Refunds and payment disputes",
         body: [
-          "Whether a voucher can be refunded is set out in the voucher’s own terms. Refunds are returned through Stripe.",
-          "A voucher refunded in full can no longer be used. After a partial refund, we may record the refunded nights as used. While a card payment is disputed, the voucher is on hold. If the dispute is not decided in our favour, the voucher stays blocked.",
+          "Whether a stay card can be refunded is set out in the card’s own terms. Refunds are returned through Stripe.",
+          "We refund no more than the unused balance, and every refund reduces the balance. A card refunded in full can no longer be used.",
+          "While the payment for a card is disputed, the card is on hold. If the dispute is not decided in our favour, the card stays blocked.",
         ],
       },
       {
         heading: "Personal data",
-        body: ["Our privacy policy explains what we record when you buy and use a voucher."],
+        body: ["Our privacy policy explains what we record when you buy and use a stay card."],
       },
     ] as PrivacySection[],
   },
@@ -666,8 +677,8 @@ export const en = {
         after: [
           "To keep our forms free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
           "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up, log-in and password-reset attempts. If you continue with Google, Google gives us your name, email address and an account identifier; we do not receive your Google password.",
-          "If you buy a stay voucher, we record what you bought, the amount, the time you agreed to its terms, and the dates and notes you send us. You pay on Stripe’s page: we give Stripe your email address, Stripe receives your card details, and we do not receive your card number.",
-          "We keep a copy of the emails our team sends you about an inquiry or a voucher, for as long as we keep that inquiry or purchase.",
+          "If you buy a stay card, we record what you bought, its card number, the amount, the time you agreed to its terms, the dates and notes you send us, and the amounts deducted or refunded. You pay on Stripe’s page: we give Stripe your email address, Stripe receives your card details, and we do not receive your credit or debit card number.",
+          "We keep a copy of the emails our team sends you about an inquiry or a stay card, for as long as we keep that inquiry or purchase.",
         ],
       },
       {
@@ -679,11 +690,11 @@ export const en = {
           "to keep the website and the form secure;",
           "with your consent, to understand how the site is used and improve it;",
           "to create and run your account, if you sign up, including emails to confirm your address and reset your password;",
-          "to take payment for stay vouchers, issue them and arrange your stays.",
+          "to take payment for stay cards, issue them and arrange your stays.",
         ],
         after: [
           "We rely on the consent you give in the inquiry and sign-up forms and in the cookie banner, on our legitimate interest in keeping the site secure, and on legal obligations where they apply. We do not sell your data or use it for advertising.",
-          "When you buy a voucher, we also rely on our contract with you.",
+          "When you buy a stay card, we also rely on our contract with you.",
         ],
       },
       {
@@ -698,7 +709,7 @@ export const en = {
         body: [
           "We keep inquiries while we are in contact with you and for up to 24 months after our last contact, then delete them, unless a longer period is required by law or you become a partner, in which case our agreement applies.",
           "We keep an account until you ask us to delete it; write to hello@dunepr.com.",
-          "We keep voucher purchases and stays for as long as accounting and tax law requires, even if you ask us to delete your account.",
+          "We keep stay card purchases and stays for as long as accounting and tax law requires, even if you ask us to delete your account.",
         ],
       },
       {

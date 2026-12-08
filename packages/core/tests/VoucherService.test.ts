@@ -1,20 +1,30 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVoucherRepository } from "../src/adapters/memory-vouchers";
-import { StripeGateway } from "../src/adapters/stripe";
+import { StripeGateway, StripeRefunds } from "../src/adapters/stripe";
 import type { User } from "../src/domain/user";
-import { addMonths, remainingNights, type ProductInput } from "../src/domain/voucher";
-import { BadSignatureError, type PaymentEvent, type PaymentGateway } from "../src/ports";
+import {
+  addMonths,
+  balanceOf,
+  newSerial,
+  voucherState,
+  type ProductInput,
+} from "../src/domain/voucher";
+import {
+  BadSignatureError,
+  RefundRefusedError,
+  type PaymentEvent,
+  type PaymentGateway,
+} from "../src/ports";
 import { VoucherService } from "../src/services/VoucherService";
 import { silentLogger } from "../src/testing/fakes";
 
 const BUYER = { id: "u1", email: "guest@example.com", name: "Guest", role: "member" } as User;
 const INPUT: ProductInput = {
-  nights: 10,
-  price: 500_000,
+  value: 500_000,
   validMonths: 12,
   published: true,
-  texts: { en: { name: "10 nights", description: "", terms: "Terms" } },
+  texts: { en: { name: "Card", description: "", terms: "Terms" } },
 };
 const urls = () => ({ successUrl: "https://x.test/ok", cancelUrl: "https://x.test/no" });
 
@@ -55,12 +65,12 @@ async function order(): Promise<string> {
   return gateway.orderId;
 }
 
-const paid = (orderId: string, amount = INPUT.price): PaymentEvent => ({
+const paid = (orderId: string, amount = INPUT.value): PaymentEvent => ({
   type: "paid",
   orderId,
   paymentIntentId: "pi_1",
   amount,
-  currency: "aed",
+  currency: "usd",
 });
 const receive = (event: PaymentEvent) => service.receive(JSON.stringify(event), "good");
 const mine = async () => (await service.myVouchers(BUYER.id))[0]!;
@@ -71,6 +81,9 @@ async function bought(): Promise<string> {
   return id;
 }
 
+const balance = async () => balanceOf(await mine(), clock);
+const record = (orderId: string, amount: number) =>
+  service.addStay({ orderId, checkIn: "2027-02-01", nights: 1, note: "", amount });
 const ask = (orderId: string, nights: number, checkIn = "2027-01-10") =>
   service.requestStay(BUYER.id, { orderId, checkIn, nights, note: "" });
 
@@ -81,9 +94,18 @@ describe("buying", () => {
     await expect(service.receive(JSON.stringify(paid(id)), "forged")).rejects.toThrow(
       BadSignatureError,
     );
-    expect(await receive(paid(id))).toMatchObject({ id, validUntil: "2027-12-09" });
+    expect(await receive(paid(id))).toMatchObject({
+      id,
+      validUntil: "2027-12-09",
+      serial: expect.stringMatching(/^DP(-[2-9A-HJKMNP-Z]{4}){3}$/),
+    });
     expect(await receive(paid(id))).toBeNull();
     expect(await service.myVouchers(BUYER.id)).toHaveLength(1);
+  });
+
+  it("draws serial numbers from the whole unambiguous alphabet", () => {
+    expect(newSerial(() => 0)).toBe("DP-2222-2222-2222");
+    expect(newSerial((max) => max - 1)).toBe("DP-ZZZZ-ZZZZ-ZZZZ");
   });
 
   it("issues nothing when the amount differs from the order", async () => {
@@ -96,7 +118,7 @@ describe("buying", () => {
     await service.saveProduct(INPUT);
     const [product] = await service.products();
     clock = new Date(clock.getTime() + 1000);
-    await service.saveProduct({ ...INPUT, price: 600_000 }, product!.id);
+    await service.saveProduct({ ...INPUT, value: 100_000 }, product!.id);
     const request = { productId: product!.id, version: product!.updatedAt, locale: "en" as const };
     expect(await service.checkout(BUYER, request, urls)).toBe("changed");
   });
@@ -109,29 +131,51 @@ describe("buying", () => {
   });
 });
 
-describe("nights", () => {
-  it("never lets requests and confirmations exceed what was bought", async () => {
+describe("balance", () => {
+  it("never lets deductions exceed the card", async () => {
     const id = await bought();
-    expect(await ask(id, 7)).toBe(true);
-    expect(await ask(id, 4)).toBe(false); // 7 waiting + 4 > 10
+    // Requests cost nothing until confirmed, and nights are not limited by the card.
+    expect(await ask(id, 20)).toBe(true);
     const request = (await mine()).stays[0]!;
-    // The team records a stay arranged by phone, leaving too little for the request.
-    expect(await service.addStay({ orderId: id, checkIn: "2027-02-01", nights: 5, note: "" })).toBe(
-      true,
-    );
+    expect(await record(id, 400_000)).toBe(true);
+    expect(await record(id, 100_001)).toBe(false);
+    expect(await service.decideStay(request.id, "confirmed", 100_001)).toBe(false);
     expect(await service.decideStay(request.id, "confirmed")).toBe(false);
-    expect(remainingNights(await mine())).toBe(5);
+    expect(await service.decideStay(request.id, "confirmed", 100_000)).toBe(true);
+    expect(await balance()).toBe(0);
+    expect(voucherState(await mine(), "2027-01-01", clock)).toBe("used");
+    expect(await ask(id, 1)).toBe(false);
   });
 
   it("deducts on confirmation and gives back on cancellation", async () => {
     const id = await bought();
     await ask(id, 3);
     const stay = (await mine()).stays[0]!;
-    expect(await service.decideStay(stay.id, "confirmed")).toBe(true);
-    expect(remainingNights(await mine())).toBe(7);
+    expect(await service.decideStay(stay.id, "confirmed", 120_000)).toBe(true);
+    expect(await balance()).toBe(380_000);
     expect(await service.withdrawStay(BUYER.id, id, stay.id)).toBe(false);
     expect(await service.decideStay(stay.id, "cancelled")).toBe(true);
-    expect(remainingNights(await mine())).toBe(10);
+    expect(await balance()).toBe(500_000);
+  });
+
+  it("takes refunds off the balance, never below zero", async () => {
+    const id = await bought();
+    await record(id, 300_000);
+    await receive({ type: "refunded", paymentIntentId: "pi_1", total: 100_000 });
+    expect(await balance()).toBe(100_000);
+    // Made at the provider, beyond what was unused.
+    await receive({ type: "refunded", paymentIntentId: "pi_1", total: 400_000 });
+    expect(await balance()).toBe(0);
+  });
+
+  it("holds an amount being refunded until the hold runs out", async () => {
+    const id = await bought();
+    await record(id, 100_000);
+    expect(await service.holdRefund(id, 0, 400_001)).toBe(false);
+    expect(await service.holdRefund(id, 0, 400_000)).toBe(true);
+    expect(await record(id, 1)).toBe(false);
+    clock = new Date(clock.getTime() + 11 * 60_000);
+    expect(await record(id, 1)).toBe(true);
   });
 
   it("takes requests only from the owner, from today to the last valid night", async () => {
@@ -156,13 +200,13 @@ describe("nights", () => {
     expect(await ask(id, 1)).toBe(false);
     await receive({ type: "disputed", paymentIntentId: "pi_1", open: false });
     expect(await ask(id, 1)).toBe(true);
-    await receive({ type: "refunded", paymentIntentId: "pi_1", total: INPUT.price });
+    await receive({ type: "refunded", paymentIntentId: "pi_1", total: INPUT.value });
     expect(await ask(id, 1)).toBe(false);
   });
 
   it("keeps a refund that arrives before the payment message", async () => {
     const id = await order();
-    await receive({ type: "refunded", orderId: id, paymentIntentId: "pi_1", total: INPUT.price });
+    await receive({ type: "refunded", orderId: id, paymentIntentId: "pi_1", total: INPUT.value });
     await receive(paid(id));
     expect(await ask(id, 1)).toBe(false);
   });
@@ -180,7 +224,7 @@ describe("Stripe webhook", () => {
           payment_intent: "pi_1",
           metadata: { order_id: "o1" },
           amount_total: 500_000,
-          currency: "aed",
+          currency: "usd",
         },
       },
     });
@@ -191,6 +235,27 @@ describe("Stripe webhook", () => {
     });
     expect(stripe.readEvent(body, signature)).toEqual(paid("o1"));
     expect(() => stripe.readEvent(`${body} `, signature)).toThrow(BadSignatureError);
+  });
+});
+
+describe("Stripe refunds", () => {
+  it("tells a refusal from an answer that never came", async () => {
+    const { default: Stripe } = await import("stripe");
+    const refund = (error: Error) => {
+      const client = { refunds: { create: () => Promise.reject(error) } };
+      const refunds = new StripeRefunds("sk_test_x", client as never);
+      return refunds.refund({ paymentIntentId: "pi_1", orderId: "o1", amount: 1, key: "k" });
+    };
+    const refused = new Stripe.errors.StripeInvalidRequestError({
+      type: "invalid_request_error",
+      message: "Insufficient balance",
+    });
+    await expect(refund(refused)).rejects.toThrow(RefundRefusedError);
+    const lost = new Stripe.errors.StripeConnectionError({
+      type: "api_error",
+      message: "No answer",
+    });
+    await expect(refund(lost)).rejects.toBe(lost);
   });
 });
 

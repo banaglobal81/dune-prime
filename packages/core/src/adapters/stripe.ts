@@ -5,9 +5,21 @@ import {
   type PaymentEvent,
   type PaymentGateway,
   type RefundGateway,
+  RefundRefusedError,
 } from "../ports";
 
 type Paid = Extract<PaymentEvent, { type: "paid" }>;
+
+/**
+ * Answers that say the request was not carried out. A lost connection, a server error or a clash
+ * over the idempotency key say nothing about the money.
+ */
+const isRefusal = (error: unknown): error is Error =>
+  error instanceof Stripe.errors.StripeInvalidRequestError ||
+  error instanceof Stripe.errors.StripeCardError ||
+  error instanceof Stripe.errors.StripeAuthenticationError ||
+  error instanceof Stripe.errors.StripePermissionError ||
+  error instanceof Stripe.errors.StripeRateLimitError;
 
 const idOf = (value: string | { id: string } | null | undefined) =>
   typeof value === "string" ? value : value?.id;
@@ -127,14 +139,18 @@ export class StripeRefunds implements RefundGateway {
   }
 
   async refund(input: Parameters<RefundGateway["refund"]>[0]) {
-    const refund = await this.stripe.refunds.create(
-      {
-        payment_intent: input.paymentIntentId,
-        amount: input.amount,
-        metadata: { order_id: input.orderId },
-      },
-      { idempotencyKey: input.key },
-    );
+    const refund = await this.stripe.refunds
+      .create(
+        {
+          payment_intent: input.paymentIntentId,
+          amount: input.amount,
+          metadata: { order_id: input.orderId },
+        },
+        { idempotencyKey: input.key },
+      )
+      .catch((error: unknown) => {
+        throw isRefusal(error) ? new RefundRefusedError(error.message) : error;
+      });
     return refund.status !== "failed" && refund.status !== "canceled";
   }
 }

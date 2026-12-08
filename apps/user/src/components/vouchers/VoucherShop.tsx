@@ -11,6 +11,8 @@ import { localizedPath } from "@/lib/i18n/routes";
 import type { Catalog } from "@/lib/i18n/server";
 import type { LanguageCode } from "@/lib/languages";
 import { fill, formatPrice, VOUCHER_API, type ProductView } from "@/lib/vouchers";
+import { StayCard } from "./StayCard";
+import face from "./StayCard.module.css";
 import styles from "./Vouchers.module.css";
 
 type Copy = Catalog["vouchers"];
@@ -18,7 +20,7 @@ type Failure = keyof Copy["errors"];
 
 const FAILURES: Record<number, Failure> = { 409: "changed", 429: "rateLimited" };
 
-/** The vouchers on sale. Buying needs an account; payment happens on Stripe's page. */
+/** The stay cards on sale. Buying needs an account; payment happens on Stripe's page. */
 export function VoucherShop({ locale, copy }: { locale: LanguageCode; copy: Copy }) {
   // The browser's Back button from the payment page must not show a stuck button.
   useReloadOnReturn();
@@ -57,11 +59,13 @@ export function VoucherShop({ locale, copy }: { locale: LanguageCode; copy: Copy
   if (!products.length) return <p className={styles.note}>{copy.empty}</p>;
   return (
     <ul className={styles.grid}>
-      {products.map((product) => (
-        <li key={product.id} className={styles.card}>
-          <ProductCard product={product} signedIn={signedIn} locale={locale} copy={copy} />
-        </li>
-      ))}
+      {[...products]
+        .sort((a, b) => a.value - b.value)
+        .map((product) => (
+          <li key={product.id} className={styles.card}>
+            <ProductCard product={product} signedIn={signedIn} locale={locale} copy={copy} />
+          </li>
+        ))}
     </ul>
   );
 }
@@ -115,13 +119,14 @@ function ProductCard({
 
   return (
     <>
-      <h2 className={styles.name}>{product.name}</h2>
-      <p className={styles.price}>{formatPrice(locale, product.price)}</p>
-      <p className={styles.facts}>
-        {fill(copy.nights, { count: product.nights })}
-        <br />
-        {fill(copy.validity, { months: product.validMonths })}
-      </p>
+      <StayCard value={product.value} label={copy.cardName}>
+        <div>
+          <span className={face.label}>{copy.value}</span>
+          <strong className={face.amount}>{formatPrice(locale, product.value)}</strong>
+        </div>
+      </StayCard>
+      <h2 className={`${styles.name} ${styles.productName}`}>{product.name}</h2>
+      <p className={styles.facts}>{fill(copy.validity, { months: product.validMonths })}</p>
       {product.description ? <p className={styles.text}>{product.description}</p> : null}
       <h3 className={styles.label}>{copy.terms}</h3>
       <p className={styles.text}>{product.terms}</p>
