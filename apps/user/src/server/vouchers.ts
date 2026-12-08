@@ -145,7 +145,12 @@ export function createVoucherHandlers(deps: Deps) {
             validMonths: product.validMonths,
             ...textFor(product.texts, locale),
           }));
-        const list: ProductList = { products: listed, purchaseOpen: vouchers.selling };
+        const user = vouchers.selling ? await member(request) : null;
+        const list: ProductList = {
+          products: listed,
+          purchaseOpen: vouchers.selling,
+          refundUsed: user ? await vouchers.hasPolicyRefund(user.id) : false,
+        };
         return reply(200, list);
       }),
 
@@ -160,6 +165,7 @@ export function createVoucherHandlers(deps: Deps) {
         }));
         if (result === "closed") return reply(503, { error: "unavailable" });
         if (result === "changed") return reply(409, { error: "changed" });
+        if (result === "limit") return reply(409, { error: "daily_limit" });
         return reply(200, { url: result.url });
       }),
 

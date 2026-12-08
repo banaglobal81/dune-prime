@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { correctRefund, refundOrder } from "@/app/actions";
+import { correctRefund, policyRefundOrder, refundOrder, reopenPolicyRefund } from "@/app/actions";
 import { ActionForm } from "@/app/ActionForm";
 import { strings } from "@/lib/strings";
 import { LOGIN_PATH, requireAdmin } from "@/server/session";
-import { moneySchema, usd } from "@dune-prime/core/domain/voucher";
+import { dubaiDate, moneySchema, usd } from "@dune-prime/core/domain/voucher";
 
 const t = strings.refund;
 
@@ -15,12 +15,12 @@ export default async function RefundPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ amount?: string; done?: string }>;
+  searchParams: Promise<{ amount?: string; done?: string; requested?: string }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
   const { panel, token } = await requireAdmin();
-  const data = await panel.refundState(token, id);
+  const data = await panel.refundState(token, id, query.requested);
   if (!data.ok && data.error === "unauthorized") redirect(LOGIN_PATH);
 
   const heading = (
@@ -31,7 +31,13 @@ export default async function RefundPage({
       </p>
       {query.done ? (
         <p role="status" className="done">
-          {query.done === "corrected" ? t.corrected : query.done === "late" ? t.doneLate : t.done}
+          {query.done === "corrected"
+            ? t.corrected
+            : query.done === "reopened"
+              ? t.reopened
+              : query.done === "late"
+                ? t.doneLate
+                : t.done}
         </p>
       ) : null}
     </>
@@ -46,10 +52,11 @@ export default async function RefundPage({
     );
   }
 
-  const { voucher, refunded, used, left, attempt } = data;
+  const { voucher, refunded, used, left, policy, attempt } = data;
   const typed = moneySchema.safeParse(query.amount);
   const amount = typed.success && typed.data <= left ? typed.data : null;
   const openStays = voucher.stays.some((stay) => stay.status === "requested");
+  const closed = Boolean(voucher.policyRefundedAt);
 
   return (
     <>
@@ -78,7 +85,94 @@ export default async function RefundPage({
           </ActionForm>
         </div>
       ) : null}
-      {left === 0 ? (
+      {amount === null ? (
+        <div className="card stack">
+          <h2>{t.policyTitle}</h2>
+          <p className="muted">{t.policyRule}</p>
+          {closed ? (
+            <p>
+              {t.requestedOn}: <strong>{policy.requestedOn}</strong>
+            </p>
+          ) : (
+            <form method="get" className="filters">
+              <label>
+                {t.requestedOn}
+                <input
+                  name="requested"
+                  type="date"
+                  min={dubaiDate(new Date(voucher.paidAt!))}
+                  max={dubaiDate(new Date())}
+                  defaultValue={policy.requestedOn}
+                  required
+                />
+              </label>
+              <button type="submit" className="quiet">
+                {t.checkDate}
+              </button>
+            </form>
+          )}
+          {policy.retry || policy.blocks.length === 0 ? (
+            <>
+              {policy.retry ? <p className="error">{t.policyRetry}</p> : null}
+              {openStays ? <p className="error">{t.openStays}</p> : null}
+              <p className="muted">{t.noEmail}</p>
+              <ActionForm action={policyRefundOrder} className="stack narrow">
+                <input type="hidden" name="id" value={voucher.id} />
+                <input type="hidden" name="attempt" value={attempt} />
+                <input type="hidden" name="requestedOn" value={policy.requestedOn} />
+                <p>
+                  {t.requestedOn}: <strong>{policy.requestedOn}</strong>
+                </p>
+                <label className="check">
+                  <input name="confirmed" type="checkbox" required />
+                  {t.policyConfirm}
+                </label>
+                <button type="submit">
+                  {t.policyExecute(usd(policy.amount), usd(voucher.value - policy.amount))}
+                </button>
+              </ActionForm>
+            </>
+          ) : (
+            <>
+              <p>
+                <strong>{t.policyBlocked}</strong>
+              </p>
+              <ul>
+                {policy.blocks.map((block) => (
+                  <li key={block}>{t.policyBlocks[block]}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ) : null}
+      {policy.reopen === "no" ? null : (
+        <div className="card stack">
+          <h2>{t.reopenTitle}</h2>
+          <p className="muted">{t.reopenHint}</p>
+          {policy.reopen === "wait" ? (
+            <p>{t.reopenWait}</p>
+          ) : (
+            <ActionForm action={reopenPolicyRefund} className="stack narrow">
+              <input type="hidden" name="id" value={voucher.id} />
+              <label className="check">
+                <input name="confirmed" type="checkbox" required />
+                {t.reopenConfirm}
+              </label>
+              <button type="submit">{t.reopen}</button>
+            </ActionForm>
+          )}
+        </div>
+      )}
+      {closed ? null : (
+        <>
+          <h2>{t.exceptionTitle}</h2>
+          <p className="muted">{t.exceptionHint}</p>
+        </>
+      )}
+      {closed ? (
+        <p>{t.closedNoException}</p>
+      ) : left === 0 ? (
         <p>{t.nothingLeft}</p>
       ) : amount === null ? (
         <form method="get" className="stack narrow">

@@ -6,6 +6,7 @@ import { MemorySentEmailRepository } from "@dune-prime/core/adapters/sent-emails
 import { MemoryUserRepository } from "@dune-prime/core/adapters/memory-users";
 import { MemoryVoucherRepository } from "@dune-prime/core/adapters/memory-vouchers";
 import { inquirySubmissionSchema, type InquiryRecord } from "@dune-prime/core/domain/inquiry";
+import { balanceOf, dubaiDate, voucherState } from "@dune-prime/core/domain/voucher";
 import { RefundRefusedError, type RefundGateway } from "@dune-prime/core/ports";
 import { AuthService } from "@dune-prime/core/services/AuthService";
 import { VoucherService } from "@dune-prime/core/services/VoucherService";
@@ -62,7 +63,7 @@ beforeEach(async () => {
   vouchers = new MemoryVoucherRepository(async (id) => users.findById(id));
   mailer = new FakeMailer();
   stripe = new FakeRefunds();
-  const service = new VoucherService(vouchers, silentLogger);
+  const service = new VoucherService(vouchers, silentLogger, undefined, () => clock);
   const messenger = new Messenger(
     new MemorySentEmailRepository(),
     silentLogger,
@@ -140,6 +141,8 @@ describe("admin panel", () => {
     panel.refundState(token, ID),
     panel.refund(token, ID, { amount: "1", expected: 0, attempt: ID, confirmed: true }),
     panel.correctRefund(token, ID, { expected: 0, recorded: 1, confirmed: true }),
+    panel.policyRefund(token, ID, { requestedOn: "2026-12-07", attempt: ID, confirmed: true }),
+    panel.reopenPolicyRefund(token, ID, { confirmed: true }),
     panel.addStay(token, { orderId: ID, checkIn: "2027-01-10", nights: 1 }),
     panel.createUser(token, { email: "x@example.com", name: "X", password: "long-password-1" }),
     panel.updateUser(token, ID, { disabled: true }),
@@ -499,5 +502,169 @@ describe("refunds", () => {
     expect(await panel.correctRefund(token, ORDER, figures)).toEqual({ ok: true });
     expect((await list(token)).vouchers[0]!.refunded).toBe(0);
     expect(stripe.made.size).toBe(0);
+  });
+});
+
+describe("policy refund", () => {
+  const send = (token: string, id = ORDER, requestedOn = dubaiDate(clock)) =>
+    panel.policyRefund(token, id, { requestedOn, attempt: randomUUID(), confirmed: true });
+  const reopen = (token: string, confirmed = true) =>
+    panel.reopenPolicyRefund(token, ORDER, { confirmed });
+  const exception = (token: string) =>
+    panel.refund(token, ORDER, {
+      amount: "10",
+      expected: 0,
+      attempt: randomUUID(),
+      confirmed: true,
+    });
+  const lost = async () => {
+    throw new Error("no answer");
+  };
+  const card = async (token: string, id = ORDER) =>
+    (await list(token)).vouchers.find((v) => v.id === id)!;
+
+  /** A second paid card of the same guest. */
+  async function another() {
+    const id = randomUUID();
+    const { stays, buyer, ...order } = (await vouchers.findVoucher(ORDER))!;
+    void stays;
+    void buyer;
+    await vouchers.createOrder({ ...order, id, paidAt: undefined, createdAt: clock.toISOString() });
+    await vouchers.markPaid(id, "pi_2", clock, "2027-12-07", "DP-WXYZ-WXYZ-WXYZ");
+    return id;
+  }
+
+  it("gives back 95% computed here, and closes the card for good", async () => {
+    await sold();
+    const token = await signIn();
+    expect(await send(token)).toEqual({ ok: true, recorded: true });
+    expect([...stripe.made.values()]).toEqual([475_000]);
+    const closed = await card(token);
+    expect(closed.refunded).toBe(475_000);
+    expect(voucherState(closed, "2026-12-07")).toBe("refunded");
+    expect(balanceOf(closed)).toBe(0);
+    const stay = await panel.decideStay(token, STAY, "confirmed", "", true, "1");
+    expect(stay).toMatchObject({ error: "not_available" });
+    expect(await send(token)).toMatchObject({ error: "not_eligible" });
+    expect(stripe.made.size).toBe(1);
+  });
+
+  it("is given once per account, and the panel says why not", async () => {
+    await sold();
+    const second = await another();
+    const token = await signIn();
+    await send(token);
+    stripe.made.clear(); // the fake keeps one total for all payments
+    expect(await panel.refundState(token, second)).toMatchObject({
+      policy: { blocks: ["account_had_one"] },
+    });
+    expect(await send(token, second)).toMatchObject({ error: "not_eligible" });
+    expect(stripe.made.size).toBe(0);
+  });
+
+  it("counts the 14 days to the day the buyer asked", async () => {
+    await sold(); // paid on 7 December
+    clock = new Date("2027-01-15T08:00:00Z");
+    const token = await signIn();
+    expect(await panel.refundState(token, ORDER)).toMatchObject({
+      policy: { requestedOn: "2027-01-15", blocks: ["too_old"] },
+    });
+    for (const date of ["2026-12-06", "2027-01-16"]) {
+      expect(await panel.refundState(token, ORDER, date)).toMatchObject({
+        policy: { blocks: expect.arrayContaining(["bad_date"]) },
+      });
+      expect(await send(token, ORDER, date)).toMatchObject({ error: "not_eligible" });
+    }
+    expect(await send(token, ORDER, "2026-12-22")).toMatchObject({ error: "not_eligible" });
+    expect(await send(token, ORDER, "soon")).toMatchObject({ error: "invalid" });
+    expect(stripe.made.size).toBe(0);
+    expect(await send(token, ORDER, "2026-12-21")).toEqual({ ok: true, recorded: true });
+    expect((await card(token)).policyRequestedOn).toBe("2026-12-21");
+  });
+
+  it("is refused for a card that was used", async () => {
+    await sold();
+    const token = await signIn();
+    await panel.addStay(token, { orderId: ORDER, checkIn: "2027-02-01", nights: 1, amount: "1" });
+    expect(await panel.refundState(token, ORDER)).toMatchObject({ policy: { blocks: ["used"] } });
+    expect(await send(token)).toMatchObject({ error: "not_eligible" });
+    expect(stripe.made.size).toBe(0);
+  });
+
+  it("offers no exception refund of the fee on a closed card", async () => {
+    await sold();
+    const token = await signIn();
+    await send(token);
+    expect(await panel.refundState(token, ORDER)).toMatchObject({
+      left: 0,
+      policy: { reopen: "no" },
+    });
+    expect(await exception(token)).toMatchObject({ error: "closed" });
+    expect(await vouchers.holdRefund(ORDER, 475_000, 1, clock)).toBe(false);
+    expect(stripe.made.size).toBe(1);
+  });
+
+  it("reopens a card whose refund was never made, once no try can be on its way", async () => {
+    await sold();
+    let token = await signIn();
+    const working = stripe.refund.bind(stripe);
+    stripe.refund = lost;
+    await send(token);
+    expect(await reopen(token)).toMatchObject({ error: "too_soon" });
+    // A new try starts the wait again.
+    clock = new Date(clock.getTime() + 59 * 60_000);
+    await send(token);
+    clock = new Date(clock.getTime() + 59 * 60_000);
+    token = await signIn();
+    expect(await reopen(token)).toMatchObject({ error: "too_soon" });
+    clock = new Date(clock.getTime() + 60_000);
+    expect(await reopen(token, false)).toMatchObject({ error: "invalid" });
+    expect(await reopen(token)).toEqual({ ok: true });
+    const opened = await card(token);
+    expect(opened.policyRefundedAt).toBeUndefined();
+    expect(opened.policyRequestedOn).toBeUndefined();
+    expect(balanceOf(opened)).toBe(500_000);
+    stripe.refund = working;
+    expect(await send(token)).toEqual({ ok: true, recorded: true });
+  });
+
+  it("does not reopen a card whose refund Stripe has", async () => {
+    await sold();
+    let token = await signIn();
+    stripe.refund = async ({ key, amount }) => {
+      stripe.made.set(key, amount);
+      throw new Error("no answer");
+    };
+    await send(token);
+    clock = new Date(clock.getTime() + 2 * 60 * 60_000);
+    token = await signIn();
+    expect(await reopen(token)).toMatchObject({ error: "changed" });
+    expect((await card(token)).policyRefundedAt).toBeDefined();
+  });
+
+  it("opens the card again on a refusal, and stays closed when the answer is lost", async () => {
+    await sold();
+    const token = await signIn();
+    const working = stripe.refund.bind(stripe);
+    stripe.refund = async () => {
+      throw new RefundRefusedError("no");
+    };
+    expect(await send(token)).toMatchObject({ error: "provider" });
+    expect((await card(token)).policyRefundedAt).toBeUndefined();
+    stripe.refund = lost;
+    expect(await send(token)).toMatchObject({ error: "provider" });
+    expect(await panel.refundState(token, ORDER)).toMatchObject({ policy: { retry: true } });
+    stripe.refund = working;
+    expect(await send(token)).toEqual({ ok: true, recorded: true });
+  });
+
+  it("needs the tick, and leaves the exception refund as it was", async () => {
+    await sold();
+    const token = await signIn();
+    const unticked = { requestedOn: dubaiDate(clock), attempt: randomUUID(), confirmed: false };
+    expect(await panel.policyRefund(token, ORDER, unticked)).toMatchObject({ error: "invalid" });
+    await exception(token);
+    expect(balanceOf(await card(token))).toBe(499_000);
+    expect(await send(token)).toMatchObject({ error: "not_eligible" });
   });
 });

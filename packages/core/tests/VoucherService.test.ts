@@ -33,8 +33,12 @@ const urls = () => ({ successUrl: "https://x.test/ok", cancelUrl: "https://x.tes
 class FakeGateway implements PaymentGateway {
   orderId = "";
   payment: Extract<PaymentEvent, { type: "paid" }> | null = null;
-  async createCheckout(input: { orderId: string }) {
+  expiresAt?: Date;
+  fail = false;
+  async createCheckout(input: { orderId: string; expiresAt: Date }) {
+    if (this.fail) throw new Error("provider down");
     this.orderId = input.orderId;
+    this.expiresAt = input.expiresAt;
     return { id: "cs_1", url: "https://pay.test/cs_1" };
   }
   async findPayment() {
@@ -129,6 +133,65 @@ describe("buying", () => {
     gateway.payment = paid(id) as Extract<PaymentEvent, { type: "paid" }>;
     expect(await service.confirm("someone-else", id)).toBeNull();
     expect(await service.confirm(BUYER.id, id)).toMatchObject({ id });
+  });
+});
+
+describe("daily limit", () => {
+  const minutes = (n: number) => (clock = new Date(clock.getTime() + n * 60_000));
+  /** Another product each time, so that no open payment page is shown again. */
+  async function attempt() {
+    minutes(1);
+    await service.saveProduct(INPUT);
+    const product = (await service.products()).at(-1)!;
+    const request = { productId: product.id, version: product.updatedAt, locale: "en" as const };
+    return service.checkout(BUYER, request, urls);
+  }
+  const opened = { url: "https://pay.test/cs_1" };
+
+  it("counts open payment pages until they close, and paid cards all day", async () => {
+    clock = new Date("2026-12-08T10:00:00Z");
+    expect(await attempt()).toEqual(opened);
+    expect(gateway.expiresAt).toEqual(new Date(clock.getTime() + 31 * 60_000));
+    const first = gateway.orderId;
+    expect(await attempt()).toEqual(opened);
+    expect(await attempt()).toBe("limit");
+    await receive(paid(first));
+    expect(await attempt()).toBe("limit");
+    // The unpaid page has closed; the paid card still counts.
+    minutes(40);
+    expect(await attempt()).toEqual(opened);
+    await receive({ ...paid(gateway.orderId), paymentIntentId: "pi_2" } as PaymentEvent);
+    expect(await attempt()).toBe("limit");
+    clock = new Date("2026-12-08T20:00:00Z"); // the next day in Dubai
+    expect(await attempt()).toEqual(opened);
+  });
+
+  it("still counts a page opened before midnight", async () => {
+    clock = new Date("2026-12-08T19:45:00Z"); // 23:45 in Dubai
+    await attempt();
+    await attempt();
+    minutes(20);
+    expect(await attempt()).toBe("limit");
+  });
+
+  it("shows an open page again instead of opening another", async () => {
+    const id = await order();
+    const [product] = await service.products();
+    const request = { productId: product!.id, version: product!.updatedAt, locale: "en" as const };
+    gateway.orderId = "";
+    expect(await service.checkout(BUYER, request, urls)).toEqual(opened);
+    expect(gateway.orderId).toBe("");
+    await receive(paid(id));
+    expect(await service.checkout(BUYER, request, urls)).toEqual(opened);
+    expect(gateway.orderId).not.toBe("");
+  });
+
+  it("does not count a page the provider never opened", async () => {
+    gateway.fail = true;
+    await expect(attempt()).rejects.toThrow("provider down");
+    await expect(attempt()).rejects.toThrow("provider down");
+    gateway.fail = false;
+    expect(await attempt()).toEqual(opened);
   });
 });
 

@@ -137,7 +137,18 @@ that any order refers to is only marked deleted (`deleted_at`), and its cards ar
 - A request (check-in date and nights) needs a balance above zero and costs nothing. The team types
   the amount to deduct when it confirms a request or records a stay. Cancelling a confirmed stay
   returns its amount.
-- Balance = value − confirmed deductions − refunded, never below zero. Deductions and refund holds
+- At most 2 cards per account per Dubai calendar day: checkout counts cards paid that day plus
+  unpaid orders younger than 36 minutes, while the account's row is locked. A Stripe payment page
+  expires after 31 minutes; the other 5 are for its message to arrive. Buying the same card again
+  within 25 minutes shows the open page instead of a new one. An order whose page could not be
+  opened is removed.
+- Policy refund: the buyer asks by the end of the 14th Dubai day after the payment date. The team
+  enters that day (from the payment date to today; stored as `policy_requested_on`). For a card with
+  no confirmed deduction and nothing refunded, 95% goes back and the card is closed for good
+  (`policy_refunded_at`): balance zero, shown as refunded, no exception refund, and later
+  `charge.refunded` messages do not open it. One per account (a unique index). The shop tells a
+  member who has had it.
+- Balance = value − confirmed deductions − refunded (zero on a closed card), never below zero. Deductions and refund holds
   are checked and written while the order's row is locked.
 - Every refund reduces the balance. A full refund or an open dispute blocks use. A refund made in
   Stripe's dashboard may exceed the unused balance; the balance then shows zero.
@@ -145,14 +156,20 @@ that any order refers to is only marked deleted (`deleted_at`), and its cards ar
   with an optional message from the team (a cancellation can be made without the email). The
   decision is saved first; if the email fails, the panel
   says so. The team is not emailed about requests (as D-010): the panel shows how many are waiting.
-- Refunds are made in the panel (`STRIPE_REFUND_KEY` on `admin`) or in Stripe's dashboard. The panel
+- Refunds are made in the panel (`STRIPE_REFUND_KEY` on `admin`) or in Stripe's dashboard. The
+  panel's policy refund computes the amount itself, closes the card before asking Stripe and opens
+  it again only if Stripe clearly refuses; after a lost answer it stays closed and the action can be
+  repeated. If Stripe still shows no such refund an hour after the last try, the team can open the
+  card again, which frees the account's one refund. A refund made in the dashboard is never a policy refund and does not close the card.
+- The other panel refund, of a typed amount, is the exception for problems on our side. It
   first reads from Stripe what has already gone back; the amount must fit in the unused balance and
   the confirmation must have been made against that figure, with an idempotency key. Before asking
   Stripe, it holds the amount so that a stay confirmed meanwhile cannot spend it; the hold ends when the refund is recorded or Stripe clearly refuses it, or after 10 minutes when it is unknown whether money moved (lost answer, server error). A refund made elsewhere is recorded before the hold is taken. It then records the
   new total the same way the `charge.refunded` webhook does (the larger figure wins). Each loaded
   confirmation form has its own key: it refunds once, and a reloaded one can try again. When a
   refund fails after it was recorded, the refund page offers to set the record to Stripe's lower
-  figure (no money moves). Disputed payments cannot be refunded there.
+  figure (no money moves; a card closed for a policy refund that failed opens again). Disputed
+  payments cannot be refunded there.
 
 ## 5. Team panel
 
@@ -162,7 +179,7 @@ that any order refers to is only marked deleted (`deleted_at`), and its cards ar
 | `/`                     | Inquiries, newest first, 50 per page, filter by status; edit; email sender |
 | `/products`             | Create, edit and delete card products, show or hide them on the site       |
 | `/vouchers`             | Sold cards, search by serial; decide requests, deduct, email the buyer     |
-| `/vouchers/[id]/refund` | Full or partial refund, with a confirmation step                           |
+| `/vouchers/[id]/refund` | Policy refund, or an exception refund of any unused amount                 |
 | `/users`                | Add teammates, reset their passwords, disable and enable them              |
 | `/account`              | Change your own password                                                   |
 
@@ -182,18 +199,18 @@ signed up on the website.
 
 ## 6. Data model
 
-| Table               | Columns                                                                                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `inquiries`         | `id`, `received_at`, `name`, `email`, `type`, `phone`, `message`, `locale`, `consent_at`, `page`, `referrer`, `utm`, `status`, `owner`, `reminder_sent_at` (unused) |
-| `users`             | `id`, `email` (unique, lower case), `name`, `role`, `password_hash` (nullable), `disabled_at`, `email_verified_at`, `created_at`                                    |
-| `sessions`          | `token_hash`, `user_id`, `expires_at`                                                                                                                               |
-| `email_tokens`      | `token_hash`, `user_id`, `purpose`, `expires_at`                                                                                                                    |
-| `google_identities` | `subject`, `user_id`                                                                                                                                                |
-| `voucher_products`  | `id`, `value` (US cents), `valid_months`, `texts`, `published`, `created_at`, `updated_at`, `deleted_at`                                                            |
-| `voucher_orders`    | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `serial`, `valid_until`, `refunded`, refund hold, `disputed_at`  |
-| `voucher_stays`     | `id`, `order_id`, `check_in`, `nights`, `status`, `amount`, `note`, `created_at`, `decided_at`                                                                      |
-| `sent_emails`       | `id`, `inquiry_id` or `order_id`, `subject`, `message`, `sent_by`, `sent_at`, `failed` (deleted with its inquiry or order)                                          |
-| `schema_migrations` | `version`, `applied_at`                                                                                                                                             |
+| Table               | Columns                                                                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inquiries`         | `id`, `received_at`, `name`, `email`, `type`, `phone`, `message`, `locale`, `consent_at`, `page`, `referrer`, `utm`, `status`, `owner`, `reminder_sent_at` (unused)                                             |
+| `users`             | `id`, `email` (unique, lower case), `name`, `role`, `password_hash` (nullable), `disabled_at`, `email_verified_at`, `created_at`                                                                                |
+| `sessions`          | `token_hash`, `user_id`, `expires_at`                                                                                                                                                                           |
+| `email_tokens`      | `token_hash`, `user_id`, `purpose`, `expires_at`                                                                                                                                                                |
+| `google_identities` | `subject`, `user_id`                                                                                                                                                                                            |
+| `voucher_products`  | `id`, `value` (US cents), `valid_months`, `texts`, `published`, `created_at`, `updated_at`, `deleted_at`                                                                                                        |
+| `voucher_orders`    | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `serial`, `valid_until`, `refunded`, refund hold, `disputed_at`, `policy_refunded_at`, `policy_requested_on` |
+| `voucher_stays`     | `id`, `order_id`, `check_in`, `nights`, `status`, `amount`, `note`, `created_at`, `decided_at`                                                                                                                  |
+| `sent_emails`       | `id`, `inquiry_id` or `order_id`, `subject`, `message`, `sent_by`, `sent_at`, `failed` (deleted with its inquiry or order)                                                                                      |
+| `schema_migrations` | `version`, `applied_at`                                                                                                                                                                                         |
 
 Both apps apply pending migrations on first use, under a database lock. Add a new entry in
 `packages/core/src/adapters/schema.ts` for every change; never edit a released one. A migration

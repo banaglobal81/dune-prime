@@ -64,6 +64,8 @@ production:
    `STRIPE_SECRET_KEY` takes a restricted live key with Checkout Sessions: Write only (D-019).
 4. Check that Cloudflare does not challenge Stripe's requests (deliveries show 200 in Stripe).
 
+- Make the 14-day policy refund in the panel only: one made in Stripe's dashboard does not close
+  the card.
 - A paid order with no voucher: resend the event from Stripe's endpoint page.
 - A refund that Stripe later reports as failed stays recorded as refunded. In the panel, open the
   voucher's refund page and set the record to Stripe's figure (no money moves). This needs

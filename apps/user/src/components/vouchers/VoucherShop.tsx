@@ -59,7 +59,7 @@ export function VoucherShop({ locale, copy }: { locale: LanguageCode; copy: Copy
     );
   }
   if (!list) return <p className={styles.note}>{copy.loading}</p>;
-  const { products, purchaseOpen } = list;
+  const { products, purchaseOpen, refundUsed } = list;
   return (
     <>
       {purchaseOpen ? (
@@ -74,6 +74,7 @@ export function VoucherShop({ locale, copy }: { locale: LanguageCode; copy: Copy
           {copy.closed} <Link href={localizedPath(locale, "home", "contact")}>{copy.inquire}</Link>
         </p>
       )}
+      {refundUsed ? <p className={styles.note}>{copy.refundUsed}</p> : null}
       {products.length ? (
         <ul className={styles.grid}>
           {[...products]
@@ -142,7 +143,12 @@ function ProductCard({
       window.location.assign(result.url);
       return;
     }
-    setFailure(FAILURES[response?.status ?? 0] ?? "failed");
+    const refusal = (await response?.json().catch(() => null)) as { error?: string } | null;
+    setFailure(
+      refusal?.error === "daily_limit"
+        ? "dailyLimit"
+        : (FAILURES[response?.status ?? 0] ?? "failed"),
+    );
     setSending(false);
   };
 

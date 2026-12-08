@@ -17,6 +17,24 @@ export const CARD_VALUES = [500, 1000, 5000, 10000] as const;
 /** How long a refund being made from the panel keeps its amount out of the balance. */
 export const REFUND_HOLD_MS = 10 * 60_000;
 
+/** The policy refund: this many days after the payment date (Dubai), if the card is untouched. */
+export const POLICY_REFUND_DAYS = 14;
+export const POLICY_FEE_PERCENT = 5;
+/**
+ * How long after the last try a card closed without a refund can be opened again: far longer than
+ * a request can still be on its way at the payment provider.
+ */
+export const POLICY_REOPEN_AFTER_MS = 60 * 60_000;
+
+/** Cards one account can buy per Dubai calendar day. */
+export const DAILY_CARD_LIMIT = 2;
+/** How long a payment page can be paid. Stripe accepts no less than 30 minutes. */
+export const CHECKOUT_MS = 31 * 60_000;
+/** How long an unpaid order counts to the limit: its page, plus time for Stripe's message. */
+export const CHECKOUT_HOLD_MS = CHECKOUT_MS + 5 * 60_000;
+/** An open payment page this young is shown again instead of opening another. */
+export const CHECKOUT_REUSE_MS = CHECKOUT_MS - 6 * 60_000;
+
 /** No 0, O, 1, I or L. */
 const SERIAL_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -82,6 +100,7 @@ export interface Order {
   /** When the buyer agreed to the terms and went to pay. */
   createdAt: string;
   checkoutId?: string;
+  checkoutUrl?: string;
   paymentIntentId?: string;
   paidAt?: string;
   /** Given when the card is paid. */
@@ -93,6 +112,10 @@ export interface Order {
   refundHold?: number;
   refundHoldUntil?: string;
   disputedAt?: string;
+  /** When the policy refund was last started. The card is closed from then on. */
+  policyRefundedAt?: string;
+  /** The Dubai date on which the buyer asked for it, as YYYY-MM-DD. */
+  policyRequestedOn?: string;
 }
 
 export interface Stay {
@@ -126,24 +149,78 @@ export const heldAmount = (order: Order, now: Date) =>
  * than what was left.
  */
 export const balanceOf = (voucher: Order & { stays: readonly Stay[] }, now = new Date()) =>
-  Math.max(
-    0,
-    voucher.value - usedAmount(voucher.stays) - voucher.refunded - heldAmount(voucher, now),
-  );
+  voucher.policyRefundedAt
+    ? 0
+    : Math.max(
+        0,
+        voucher.value - usedAmount(voucher.stays) - voucher.refunded - heldAmount(voucher, now),
+      );
 
-/** Paid, not wholly given back and not contested. */
+/** Paid, not closed by a refund and not contested. */
 export const isUsable = (order: Order) =>
-  Boolean(order.paidAt) && !order.disputedAt && order.refunded < order.value;
+  Boolean(order.paidAt) &&
+  !order.disputedAt &&
+  !order.policyRefundedAt &&
+  order.refunded < order.value;
 
 export type VoucherState = "pending" | "active" | "used" | "expired" | "refunded" | "disputed";
 
 export function voucherState(voucher: Voucher, today: string, now = new Date()): VoucherState {
   if (!voucher.paidAt) return "pending";
-  if (voucher.refunded >= voucher.value) return "refunded";
+  if (voucher.policyRefundedAt || voucher.refunded >= voucher.value) return "refunded";
   if (voucher.disputedAt) return "disputed";
   if (balanceOf(voucher, now) <= 0) return "used";
   return voucher.validUntil && today > voucher.validUntil ? "expired" : "active";
 }
+
+/** What the policy refund gives back; the rest is the fee. */
+export const policyRefundAmount = (value: number) =>
+  value - Math.round((value * POLICY_FEE_PERCENT) / 100);
+
+export type PolicyBlock =
+  | "done"
+  | "bad_date"
+  | "disputed"
+  | "refunded"
+  | "used"
+  | "too_old"
+  | "account_had_one"
+  | "in_progress";
+
+/**
+ * Why a paid card cannot have the policy refund; empty when it can. The 14 days are counted to
+ * `requestedOn`, the day the buyer asked.
+ */
+export function policyRefundBlocks(
+  card: {
+    paidAt: string;
+    policyRefundedAt?: string;
+    disputedAt?: string;
+    refunded: number;
+    used: number;
+    held: number;
+    /** Another card of the same account has had the policy refund. */
+    accountHadOne: boolean;
+  },
+  requestedOn: string,
+  now: Date,
+): PolicyBlock[] {
+  if (card.policyRefundedAt) return ["done"];
+  const paidOn = dubaiDate(new Date(card.paidAt));
+  const blocks: [boolean, PolicyBlock][] = [
+    [requestedOn < paidOn || requestedOn > dubaiDate(now), "bad_date"],
+    [Boolean(card.disputedAt), "disputed"],
+    [card.refunded > 0, "refunded"],
+    [card.used > 0, "used"],
+    [requestedOn > addDays(paidOn, POLICY_REFUND_DAYS), "too_old"],
+    [card.accountHadOne, "account_had_one"],
+    [card.held > 0, "in_progress"],
+  ];
+  return blocks.filter(([applies]) => applies).map(([, block]) => block);
+}
+
+/** Midnight that started this moment's day in Dubai, which has no summer time. */
+export const dubaiDayStart = (at: Date) => new Date(`${dubaiDate(at)}T00:00:00+04:00`);
 
 /** The calendar date in Dubai. */
 export function dubaiDate(at: Date): string {

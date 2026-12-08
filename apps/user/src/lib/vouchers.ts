@@ -28,6 +28,8 @@ export interface ProductList {
   products: ProductView[];
   /** False while cards cannot be paid for online. */
   purchaseOpen: boolean;
+  /** The signed-in member has had their one policy refund: new cards do not get it. */
+  refundUsed: boolean;
 }
 
 export interface StayView {

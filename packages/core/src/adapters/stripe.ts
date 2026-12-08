@@ -73,6 +73,7 @@ export class StripeGateway implements PaymentGateway {
         locale: input.locale,
         success_url: input.successUrl,
         cancel_url: input.cancelUrl,
+        expires_at: Math.floor(input.expiresAt.getTime() / 1000),
       },
       { idempotencyKey: input.orderId },
     );

@@ -145,4 +145,12 @@ export const MIGRATIONS: readonly string[] = [
      ADD CHECK (status <> 'confirmed' OR amount > 0);`,
   // A deleted product that orders refer to stays in the table, out of every list.
   `ALTER TABLE voucher_products ADD COLUMN deleted_at timestamptz;`,
+  // Anti-abuse rules: one policy refund per account (the index holds against simultaneous
+  // requests), and the payment page's address, to show an open one again.
+  `ALTER TABLE voucher_orders
+     ADD COLUMN checkout_url        text,
+     ADD COLUMN policy_refunded_at  timestamptz,
+     ADD COLUMN policy_requested_on date;
+   CREATE UNIQUE INDEX voucher_orders_policy_refund ON voucher_orders (user_id)
+     WHERE policy_refunded_at IS NOT NULL;`,
 ];

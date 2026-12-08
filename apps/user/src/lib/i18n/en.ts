@@ -456,7 +456,11 @@ export const en = {
     empty: "No stay cards are on sale right now.",
     closed: "Online purchase is not open yet.",
     inquire: "Send us an inquiry",
+    refundUsed:
+      "Your account has already had its one 14-day refund. A card you buy now cannot be refunded under that rule.",
     errors: {
+      dailyLimit:
+        "An account can buy at most 2 stay cards per day (Dubai time). A payment page you opened and did not pay counts for about 35 minutes after opening.",
       agree: "Please agree to the terms first.",
       changed: "This card has changed. Please reload the page and check it again.",
       rateLimited: "Too many attempts. Please try again later.",
@@ -613,7 +617,7 @@ export const en = {
         heading: "What a stay card is",
         body: [
           "A stay card is an online card holding a balance in US dollars, paid in advance, for stays in our homes. A card’s value is a whole number of US dollars, shown with the card, and its price equals its value. Each card has its own card number.",
-          "Each card shows its value, validity and own terms, including refunds, cancellation and homes. If those terms differ from this page, the card’s terms apply. What you agreed to when you paid does not change if we later edit the product.",
+          "Each card shows its value, validity and own terms, including cancellation and homes. If those terms differ from this page, the card’s terms apply, except for the purchase limit and the refund rules on this page. What you agreed to when you paid does not change if we later edit the product.",
           "A stay card is not a booking for particular dates.",
           "The card belongs to the account that bought it. The card number identifies it; requesting dates on this website needs that account.",
         ],
@@ -623,6 +627,7 @@ export const en = {
         body: [
           "You need an account to buy. Prices are in US dollars (USD) and are paid by credit or debit card on Stripe’s payment page.",
           "Your stay card is issued once Stripe confirms the payment. It then appears in My account and we email you. Your card issuer may apply its own exchange rate or fees.",
+          "Each account can buy at most 2 stay cards per day (Dubai calendar day). A payment page that you opened and have not paid counts towards this for about 35 minutes after opening.",
         ],
       },
       {
@@ -644,8 +649,10 @@ export const en = {
       {
         heading: "Refunds and payment disputes",
         body: [
-          "Whether a stay card can be refunded is set out in the card’s own terms. Refunds are returned through Stripe.",
-          "We refund no more than the unused balance, and every refund reduces the balance. A card refunded in full can no longer be used.",
+          "If you ask within 14 days of payment, and nothing has been deducted from the card and nothing of it has been refunded, we refund 95% (a 5% fee is kept) and the card is cancelled. Nothing of a cancelled card can be used.",
+          "To ask, write to hello@dunepr.com. The 14 days end with the 14th day after the payment date, Dubai time. What counts is the day you ask, not the day we make the refund.",
+          "One such refund per account. After it, other cards of that account cannot be refunded under this rule.",
+          "Otherwise we refund only for a problem on our side. Such a refund is no more than the unused balance and reduces it; a card refunded in full can no longer be used. All refunds are returned through Stripe.",
           "While the payment for a card is disputed, the card is on hold. If the dispute is not decided in our favour, the card stays blocked.",
         ],
       },

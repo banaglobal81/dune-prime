@@ -2,6 +2,10 @@ import type pg from "pg";
 
 import type { SupportedLocale } from "../domain/inquiry";
 import {
+  CHECKOUT_HOLD_MS,
+  DAILY_CARD_LIMIT,
+  dubaiDayStart,
+  policyRefundBlocks,
   REFUND_HOLD_MS,
   type Order,
   type Product,
@@ -32,6 +36,7 @@ interface OrderRow {
   locale: SupportedLocale;
   created_at: Date;
   checkout_id: string | null;
+  checkout_url: string | null;
   payment_intent_id: string | null;
   paid_at: Date | null;
   valid_until: string | null;
@@ -40,6 +45,8 @@ interface OrderRow {
   refund_hold: number;
   refund_hold_until: Date | null;
   disputed_at: Date | null;
+  policy_refunded_at: Date | null;
+  policy_requested_on: string | null;
   buyer_name: string;
   buyer_email: string;
 }
@@ -61,8 +68,9 @@ interface LockedCard {
   refunded: number;
   hold: number;
   holdUntil: Date | null;
-  paid: boolean;
+  paidAt: Date | null;
   disputed: boolean;
+  policyRefundedAt: Date | null;
   usable: boolean;
 }
 
@@ -98,6 +106,7 @@ const toVoucher = (row: OrderRow, stays: Stay[]): Voucher => ({
   locale: row.locale,
   createdAt: row.created_at.toISOString(),
   checkoutId: row.checkout_id ?? undefined,
+  checkoutUrl: row.checkout_url ?? undefined,
   paymentIntentId: row.payment_intent_id ?? undefined,
   paidAt: row.paid_at?.toISOString(),
   validUntil: row.valid_until ?? undefined,
@@ -106,12 +115,15 @@ const toVoucher = (row: OrderRow, stays: Stay[]): Voucher => ({
   refundHold: row.refund_hold || undefined,
   refundHoldUntil: row.refund_hold_until?.toISOString(),
   disputedAt: row.disputed_at?.toISOString(),
+  policyRefundedAt: row.policy_refunded_at?.toISOString(),
+  policyRequestedOn: row.policy_requested_on ?? undefined,
   stays,
   buyer: { name: row.buyer_name, email: row.buyer_email },
 });
 
 // Dates are read as text: node-postgres would turn them into local midnight.
 const ORDERS = `SELECT o.*, o.valid_until::text AS valid_until,
+    o.policy_requested_on::text AS policy_requested_on,
     u.name AS buyer_name, u.email AS buyer_email
   FROM voucher_orders o JOIN users u ON u.id = o.user_id`;
 
@@ -183,19 +195,115 @@ export class PostgresVoucherRepository implements VoucherRepository {
   }
 
   async createOrder(o: Order) {
+    const at = new Date(o.createdAt);
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      // One purchase of an account at a time. "NO KEY" leaves sign-in's inserts alone.
+      await client.query("SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE", [o.userId]);
+      const { rows } = await client.query<{ counted: number }>(
+        `SELECT count(*)::int AS counted FROM voucher_orders
+         WHERE user_id = $1 AND (paid_at >= $2 OR (paid_at IS NULL AND created_at > $3))`,
+        [o.userId, dubaiDayStart(at), new Date(at.getTime() - CHECKOUT_HOLD_MS)],
+      );
+      const room = (rows[0]?.counted ?? 0) < DAILY_CARD_LIMIT;
+      if (room) {
+        await client.query(
+          `INSERT INTO voucher_orders
+             (id, user_id, product_id, texts, value, valid_months, locale, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [o.id, o.userId, o.productId, o.texts, o.value, o.validMonths, o.locale, o.createdAt],
+        );
+      }
+      await client.query("COMMIT");
+      return room;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async dropOrder(orderId: string) {
+    await this.pool.query("DELETE FROM voucher_orders WHERE id = $1 AND paid_at IS NULL", [
+      orderId,
+    ]);
+  }
+
+  async setCheckout(orderId: string, checkoutId: string, url: string) {
     await this.pool.query(
-      `INSERT INTO voucher_orders
-         (id, user_id, product_id, texts, value, valid_months, locale, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [o.id, o.userId, o.productId, o.texts, o.value, o.validMonths, o.locale, o.createdAt],
+      "UPDATE voucher_orders SET checkout_id = $2, checkout_url = $3 WHERE id = $1",
+      [orderId, checkoutId, url],
     );
   }
 
-  async setCheckout(orderId: string, checkoutId: string) {
-    await this.pool.query("UPDATE voucher_orders SET checkout_id = $2 WHERE id = $1", [
-      orderId,
-      checkoutId,
-    ]);
+  async findOpenCheckout(
+    purchase: { userId: string; productId: string; locale: SupportedLocale },
+    since: Date,
+  ) {
+    const { rows } = await this.pool.query<{ checkout_url: string }>(
+      `SELECT checkout_url FROM voucher_orders
+       WHERE user_id = $1 AND product_id = $2 AND locale = $3 AND created_at >= $4
+         AND paid_at IS NULL AND checkout_url IS NOT NULL
+       ORDER BY created_at DESC LIMIT 1`,
+      [purchase.userId, purchase.productId, purchase.locale, since],
+    );
+    return rows[0]?.checkout_url ?? null;
+  }
+
+  async hasPolicyRefund(userId: string) {
+    const result = await this.pool.query(
+      "SELECT 1 FROM voucher_orders WHERE user_id = $1 AND policy_refunded_at IS NOT NULL LIMIT 1",
+      [userId],
+    );
+    return Boolean(result.rowCount);
+  }
+
+  async claimPolicyRefund(orderId: string, at: Date, requestedOn: string) {
+    try {
+      return await this.locked(orderId, async (client, card) => {
+        if (!card.paidAt) return false;
+        const close = async (date: string | null) => {
+          await client.query(
+            `UPDATE voucher_orders SET policy_refunded_at = $2,
+               policy_requested_on = COALESCE(policy_requested_on, $3::date) WHERE id = $1`,
+            [orderId, at, date],
+          );
+          return true;
+        };
+        if (card.policyRefundedAt) {
+          return card.refunded === 0 && !card.disputed ? close(null) : false;
+        }
+        // Another card of the account is caught by the unique index, also when simultaneous.
+        const blocks = policyRefundBlocks(
+          {
+            paidAt: card.paidAt.toISOString(),
+            disputedAt: card.disputed ? "yes" : undefined,
+            refunded: card.refunded,
+            used: await this.used(client, orderId),
+            held: card.holdUntil && card.holdUntil > at ? card.hold : 0,
+            accountHadOne: false,
+          },
+          requestedOn,
+          at,
+        );
+        return blocks.length ? false : close(requestedOn);
+      });
+    } catch (error) {
+      if ((error as { constraint?: string }).constraint === "voucher_orders_policy_refund") {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  async releasePolicyRefund(orderId: string) {
+    await this.pool.query(
+      `UPDATE voucher_orders SET policy_refunded_at = NULL, policy_requested_on = NULL
+       WHERE id = $1`,
+      [orderId],
+    );
   }
 
   async findVoucher(orderId: string) {
@@ -244,10 +352,13 @@ export class PostgresVoucherRepository implements VoucherRepository {
     return (result.rowCount ?? 0) > 0;
   }
 
-  async correctRefund(orderId: string, from: number, to: number) {
+  async correctRefund(orderId: string, from: number, to: number, reopen: boolean) {
     const result = await this.pool.query(
-      "UPDATE voucher_orders SET refunded = $3 WHERE id = $1 AND refunded = $2",
-      [orderId, from, to],
+      `UPDATE voucher_orders SET refunded = $3,
+         policy_refunded_at = CASE WHEN $4 THEN NULL ELSE policy_refunded_at END,
+         policy_requested_on = CASE WHEN $4 THEN NULL ELSE policy_requested_on END
+       WHERE id = $1 AND refunded = $2`,
+      [orderId, from, to, reopen],
     );
     return result.rowCount === 1;
   }
@@ -352,7 +463,7 @@ export class PostgresVoucherRepository implements VoucherRepository {
   async holdRefund(orderId: string, refunded: number, amount: number, at: Date) {
     return this.locked(orderId, async (client, card) => {
       // A fully refunded record may be stale (a refund that failed), so it does not block.
-      if (!card.paid || card.disputed) return false;
+      if (!card.paidAt || card.disputed || card.policyRefundedAt) return false;
       if ((await this.used(client, orderId)) + refunded + amount > card.value) return false;
       await client.query(
         "UPDATE voucher_orders SET refund_hold = $2, refund_hold_until = $3 WHERE id = $1",
@@ -394,8 +505,10 @@ export class PostgresVoucherRepository implements VoucherRepository {
       await client.query("BEGIN");
       const { rows } = await client.query<LockedCard>(
         `SELECT value, refunded, refund_hold AS hold, refund_hold_until AS "holdUntil",
-           paid_at IS NOT NULL AS paid, disputed_at IS NOT NULL AS disputed,
-           (paid_at IS NOT NULL AND disputed_at IS NULL AND refunded < value) AS usable
+           paid_at AS "paidAt", disputed_at IS NOT NULL AS disputed,
+           policy_refunded_at AS "policyRefundedAt",
+           (paid_at IS NOT NULL AND disputed_at IS NULL AND policy_refunded_at IS NULL
+             AND refunded < value) AS usable
          FROM voucher_orders WHERE id = $1 FOR UPDATE`,
         [orderId],
       );

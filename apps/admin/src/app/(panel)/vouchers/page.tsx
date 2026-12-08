@@ -179,6 +179,9 @@ export default async function VouchersPage({
               {usedAmount(voucher.stays) ? ` · ${t.used} ${usd(usedAmount(voucher.stays))}` : ""}
               {voucher.refunded ? ` · ${t.refunded} ${usd(voucher.refunded)}` : ""}
             </p>
+            {voucher.policyRefundedAt ? (
+              <p className="muted">{t.closed(voucher.policyRequestedOn ?? "")}</p>
+            ) : null}
             <p>
               <strong>{t.balance(usd(balanceOf(voucher)))}</strong> · {t.validUntil}{" "}
               {voucher.validUntil}
@@ -197,7 +200,9 @@ export default async function VouchersPage({
             {data.canRefund && !voucher.disputedAt ? (
               <p>
                 <Link href={`/vouchers/${voucher.id}/refund`} prefetch={false}>
-                  {voucher.refunded < voucher.value ? strings.refund.open : strings.refund.check}
+                  {voucher.refunded < voucher.value && !voucher.policyRefundedAt
+                    ? strings.refund.open
+                    : strings.refund.check}
                 </Link>
               </p>
             ) : null}

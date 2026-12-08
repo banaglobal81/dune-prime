@@ -65,6 +65,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 6 },
       { version: 7 },
       { version: 8 },
+      { version: 9 },
     ]);
   });
 
@@ -205,7 +206,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       createdAt: at,
       refunded: 0,
     });
-    await vouchers.setCheckout(id, "cs_1");
+    await vouchers.setCheckout(id, "cs_1", "https://pay.test/cs_1");
     const stay = (amount: number, status: "requested" | "confirmed") => ({
       id: randomUUID(),
       orderId: id,
@@ -261,8 +262,8 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     expect((await vouchers.findVoucher(id))?.refunded).toBe(500_000);
     expect(await vouchers.recordRefund({ paymentIntentId: "pi_none" }, 1)).toBe(false);
     expect(await vouchers.setDispute("pi_1", new Date(at))).toBe(true);
-    expect(await vouchers.correctRefund(id, 1, 0)).toBe(false); // the record has moved on
-    expect(await vouchers.correctRefund(id, 500_000, 0)).toBe(true);
+    expect(await vouchers.correctRefund(id, 1, 0, false)).toBe(false); // the record has moved on
+    expect(await vouchers.correctRefund(id, 500_000, 0, false)).toBe(true);
 
     expect(await vouchers.countRequests()).toBe(0);
     expect((await vouchers.findByStay(waiting.id))?.id).toBe(id);
@@ -295,6 +296,92 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     await emails.add(email);
     expect(await emails.list("order", [id])).toEqual([email]);
     expect(await emails.list("inquiry", [id])).toEqual([]);
+  });
+
+  it("holds the daily limit and one policy refund per account against races", async () => {
+    const vouchers = new PostgresVoucherRepository(repository.pool);
+    const userId = randomUUID();
+    await new PostgresUserRepository(repository.pool).create({
+      id: userId,
+      email: "limit@example.com",
+      name: "Limit",
+      role: "member",
+      createdAt: "2026-12-08T00:00:00.000Z",
+    });
+    const at = "2026-12-08T10:00:00.000Z";
+    const now = new Date(at);
+    const texts = { en: { name: "Card", description: "", terms: "Terms" } };
+    const base = { texts, value: 100_000, validMonths: 12 };
+    const product = { ...base, id: randomUUID(), published: true, createdAt: at, updatedAt: at };
+    await vouchers.saveProduct(product);
+    const order = (createdAt = at) => ({
+      ...base,
+      id: randomUUID(),
+      userId,
+      productId: product.id,
+      locale: "en" as const,
+      createdAt,
+      refunded: 0,
+    });
+    const orders = [order(), order(), order(), order()];
+    const made = await Promise.all(orders.map((o) => vouchers.createOrder(o)));
+    expect(made.filter(Boolean)).toHaveLength(2);
+    const [first, second] = orders.filter((_, i) => made[i]) as [
+      (typeof orders)[0],
+      (typeof orders)[0],
+    ];
+
+    const purchase = { userId, productId: product.id, locale: "en" as const };
+    await vouchers.setCheckout(first.id, "cs_a", "https://pay.test/a");
+    expect(await vouchers.findOpenCheckout(purchase, now)).toBe("https://pay.test/a");
+    await vouchers.markPaid(first.id, "pi_a", now, "2027-12-08", "DP-AAAA-AAAA-AAAA");
+    expect(await vouchers.findOpenCheckout(purchase, now)).toBeNull();
+    // The unpaid one stops counting when its page has closed; the paid one counts all day.
+    const later = "2026-12-08T11:00:00.000Z";
+    const third = order(later);
+    expect(await vouchers.createOrder(third)).toBe(true);
+    expect(await vouchers.createOrder(order(later))).toBe(false);
+    await vouchers.dropOrder(third.id);
+    await vouchers.dropOrder(first.id); // paid: stays
+    expect(await vouchers.findVoucher(first.id)).not.toBeNull();
+    expect(await vouchers.createOrder(order(later))).toBe(true);
+    // 00:00 in Dubai.
+    expect(await vouchers.createOrder(order("2026-12-08T20:00:00.000Z"))).toBe(true);
+    expect(await vouchers.createOrder(order("2026-12-08T20:00:00.000Z"))).toBe(true);
+
+    await vouchers.markPaid(second.id, "pi_b", now, "2027-12-08", "DP-BBBB-BBBB-BBBB");
+    const claims = await Promise.all(
+      [first, second].map((o) => vouchers.claimPolicyRefund(o.id, now, "2026-12-08")),
+    );
+    expect(claims.sort()).toEqual([false, true]);
+    expect(await vouchers.hasPolicyRefund(userId)).toBe(true);
+    const closed = (await vouchers.listByUser(userId)).find((v) => v.policyRefundedAt)!;
+    expect(
+      await vouchers.addStay({
+        id: randomUUID(),
+        orderId: closed.id,
+        checkIn: "2027-01-10",
+        nights: 1,
+        status: "confirmed",
+        amount: 1,
+        note: "",
+        createdAt: at,
+      }),
+    ).toBe(false);
+    expect(closed.policyRequestedOn).toBe("2026-12-08");
+    expect(await vouchers.holdRefund(closed.id, 0, 1, now)).toBe(false);
+    // A retry moves the time and keeps the request date.
+    const retried = new Date("2026-12-08T12:00:00.000Z");
+    expect(await vouchers.claimPolicyRefund(closed.id, retried, "2026-12-09")).toBe(true);
+    expect(await vouchers.findVoucher(closed.id)).toMatchObject({
+      policyRefundedAt: retried.toISOString(),
+      policyRequestedOn: "2026-12-08",
+    });
+    await vouchers.recordRefund({ orderId: closed.id, paymentIntentId: "x" }, 95_000);
+    expect((await vouchers.findVoucher(closed.id))?.policyRefundedAt).toBe(retried.toISOString());
+    expect(await vouchers.claimPolicyRefund(closed.id, now, "2026-12-08")).toBe(false);
+    expect(await vouchers.correctRefund(closed.id, 95_000, 0, true)).toBe(true);
+    expect(await vouchers.hasPolicyRefund(userId)).toBe(false);
   });
 
   it("turns night voucher products into unpublished cards, and refuses paid vouchers", async () => {

@@ -102,6 +102,7 @@ export const strings = {
     used: "사용",
     validUntil: "숙박 가능 기한",
     refunded: "환불",
+    closed: (requestedOn: string) => `정책 환불로 종료된 카드 (요청일 ${requestedOn})`,
     expiredOverride: "기한이 지난 카드입니다. 기록하면 예외 사용으로 처리됩니다.",
     payment: "Stripe에서 결제 보기",
     states: {
@@ -166,6 +167,38 @@ export const strings = {
     refunded: "이미 환불 (Stripe 기준)",
     used: "숙박에 사용",
     left: "환불 가능 (미사용 잔액)",
+    policyTitle: "정책 환불 (95% 환불, 카드 종료)",
+    policyRule:
+      "고객이 결제일로부터 14일 이내(두바이 날짜 기준)에 요청했고 차감이 없으면 95%를 돌려드립니다. 수수료 5%는 남기고 카드는 영구 종료됩니다. 계정당 한 번만 가능합니다.",
+    policyBlocked: "이 카드는 정책 환불 대상이 아닙니다.",
+    policyBlocks: {
+      done: "이 카드는 이미 정책 환불로 종료되었습니다.",
+      bad_date: "요청일은 결제일부터 오늘까지의 날짜여야 합니다.",
+      disputed: "결제 이의가 걸려 있습니다.",
+      refunded: "이미 환불한 금액이 있습니다.",
+      used: "숙박에 사용(차감)한 금액이 있습니다.",
+      too_old: "요청일이 결제일로부터 14일을 지났습니다.",
+      account_had_one: "이 계정은 이미 정책 환불을 한 번 받았습니다.",
+      in_progress: "다른 환불이 처리 중입니다. 10분 뒤 다시 확인해 주세요.",
+    },
+    policyRetry:
+      "정책 환불을 시작해 카드는 종료했지만 Stripe에는 환불이 없습니다. 다시 실행해 주세요.",
+    policyConfirm:
+      "실제 결제 카드로 돈이 돌아가고 카드가 영구 종료되며, 되돌릴 수 없음을 확인했습니다.",
+    policyExecute: (amount: string, fee: string) => `${amount} 환불하고 카드 종료 (수수료 ${fee})`,
+    requestedOn: "고객이 환불을 요청한 날짜 (두바이)",
+    checkDate: "이 날짜로 확인",
+    reopenTitle: "카드 다시 열기",
+    reopenHint:
+      "Stripe에 정책 환불이 없습니다. 카드를 다시 열면 사용할 수 있게 되고, 이 계정의 정책 환불 1회도 되살아납니다. 돈은 이동하지 않습니다.",
+    reopenWait: "마지막 시도 후 1시간이 지나면 카드를 다시 열 수 있습니다.",
+    reopenConfirm: "Stripe 대시보드에도 이 환불이 없음을 확인했습니다.",
+    reopen: "카드 다시 열기",
+    reopened: "카드를 다시 열었습니다.",
+    closedNoException: "정책 환불로 종료된 카드는 예외 환불을 할 수 없습니다.",
+    exceptionTitle: "예외 환불 (당사 사정일 때만, 금액 직접 입력)",
+    exceptionHint:
+      "정책 환불이 아닙니다. 계정의 정책 환불 횟수에 들지 않으며, 남은 잔액은 계속 사용할 수 있습니다.",
     nothingLeft: "환불할 금액이 남아 있지 않습니다.",
     amount: "환불할 금액 (USD)",
     next: "다음: 확인",
@@ -184,6 +217,9 @@ export const strings = {
     errors: {
       invalid: "금액을 확인하고 확인란에 체크해 주세요.",
       changed: "그 사이 환불 금액이 바뀌었습니다. 화면을 새로 고쳐 확인한 뒤 다시 시도해 주세요.",
+      not_eligible: "정책 환불 대상이 아닙니다. 화면을 새로 고쳐 사유를 확인해 주세요.",
+      closed: "정책 환불로 종료된 카드는 여기서 더 환불할 수 없습니다.",
+      too_soon: "마지막 시도 후 1시간이 지난 뒤에 다시 시도해 주세요.",
       too_much: "미사용 잔액을 넘습니다. 화면을 새로 고쳐 확인해 주세요.",
       busy: "이 결제의 환불이 처리 중입니다. 잠시 후 확인해 주세요.",
       provider:

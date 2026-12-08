@@ -1,6 +1,11 @@
 import {
   balanceOf,
+  CHECKOUT_HOLD_MS,
+  DAILY_CARD_LIMIT,
+  dubaiDayStart,
+  heldAmount,
   isUsable,
+  policyRefundBlocks,
   REFUND_HOLD_MS,
   usedAmount,
   type Order,
@@ -43,12 +48,77 @@ export class MemoryVoucherRepository implements VoucherRepository {
   }
 
   async createOrder(order: Order) {
+    const at = new Date(order.createdAt);
+    const dayStart = dubaiDayStart(at).toISOString();
+    const openAfter = new Date(at.getTime() - CHECKOUT_HOLD_MS).toISOString();
+    const counted = [...this.orders.values()].filter(
+      (o) =>
+        o.userId === order.userId && (o.paidAt ? o.paidAt >= dayStart : o.createdAt > openAfter),
+    );
+    if (counted.length >= DAILY_CARD_LIMIT) return false;
     this.orders.set(order.id, { ...order });
+    return true;
   }
 
-  async setCheckout(orderId: string, checkoutId: string) {
+  async dropOrder(orderId: string) {
+    if (!this.orders.get(orderId)?.paidAt) this.orders.delete(orderId);
+  }
+
+  async setCheckout(orderId: string, checkoutId: string, url: string) {
     const order = this.orders.get(orderId);
-    if (order) order.checkoutId = checkoutId;
+    if (order) Object.assign(order, { checkoutId, checkoutUrl: url });
+  }
+
+  async findOpenCheckout(
+    purchase: { userId: string; productId: string; locale: Order["locale"] },
+    since: Date,
+  ) {
+    const open = [...this.orders.values()].filter(
+      (o) =>
+        !o.paidAt &&
+        o.userId === purchase.userId &&
+        o.productId === purchase.productId &&
+        o.locale === purchase.locale &&
+        o.createdAt >= since.toISOString(),
+    );
+    return open.at(-1)?.checkoutUrl ?? null;
+  }
+
+  async hasPolicyRefund(userId: string) {
+    return [...this.orders.values()].some((o) => o.userId === userId && o.policyRefundedAt);
+  }
+
+  async claimPolicyRefund(orderId: string, at: Date, requestedOn: string) {
+    const order = this.orders.get(orderId);
+    if (!order?.paidAt) return false;
+    if (order.policyRefundedAt) {
+      if (order.refunded !== 0 || order.disputedAt) return false;
+      order.policyRefundedAt = at.toISOString();
+      return true;
+    }
+    // No await before the write, so that two claims cannot both pass.
+    const blocks = policyRefundBlocks(
+      {
+        ...order,
+        paidAt: order.paidAt,
+        used: usedAmount(this.staysOf(orderId)),
+        held: heldAmount(order, at),
+        accountHadOne: [...this.orders.values()].some(
+          (o) => o.userId === order.userId && o.policyRefundedAt,
+        ),
+      },
+      requestedOn,
+      at,
+    );
+    if (blocks.length) return false;
+    order.policyRefundedAt = at.toISOString();
+    order.policyRequestedOn = requestedOn;
+    return true;
+  }
+
+  async releasePolicyRefund(orderId: string) {
+    const order = this.orders.get(orderId);
+    if (order) Object.assign(order, { policyRefundedAt: undefined, policyRequestedOn: undefined });
   }
 
   async findVoucher(orderId: string) {
@@ -86,10 +156,11 @@ export class MemoryVoucherRepository implements VoucherRepository {
     return true;
   }
 
-  async correctRefund(orderId: string, from: number, to: number) {
+  async correctRefund(orderId: string, from: number, to: number, reopen: boolean) {
     const order = this.orders.get(orderId);
     if (!order || order.refunded !== from) return false;
     order.refunded = to;
+    if (reopen) await this.releasePolicyRefund(orderId);
     return true;
   }
 
@@ -148,7 +219,7 @@ export class MemoryVoucherRepository implements VoucherRepository {
 
   async holdRefund(orderId: string, refunded: number, amount: number, at: Date) {
     const order = this.orders.get(orderId);
-    if (!order?.paidAt || order.disputedAt) return false;
+    if (!order?.paidAt || order.disputedAt || order.policyRefundedAt) return false;
     if (usedAmount(this.staysOf(orderId)) + refunded + amount > order.value) return false;
     order.refundHold = amount;
     order.refundHoldUntil = new Date(at.getTime() + REFUND_HOLD_MS).toISOString();

@@ -7,12 +7,20 @@ import type { User } from "../domain/user";
 import {
   addDays,
   addMonths,
+  CHECKOUT_MS,
+  CHECKOUT_REUSE_MS,
   CURRENCY,
   dubaiDate,
+  heldAmount,
   newSerial,
+  policyRefundAmount,
+  POLICY_REOPEN_AFTER_MS,
+  policyRefundBlocks,
   textFor,
+  usedAmount,
   voucherState,
   type Order,
+  type PolicyBlock,
   type Product,
   type ProductInput,
   type Stay,
@@ -77,16 +85,24 @@ export class VoucherService {
 
   /**
    * Records what is being bought and opens the payment page. "changed" when the product was
-   * edited or withdrawn after the buyer saw it.
+   * edited or withdrawn after the buyer saw it, "limit" at the daily limit of cards.
    */
   async checkout(
     buyer: User,
     request: { productId: string; version: string; locale: SupportedLocale },
     urls: (orderId: string) => { successUrl: string; cancelUrl: string },
-  ): Promise<{ url: string } | "changed" | "closed"> {
+  ): Promise<{ url: string } | "changed" | "closed" | "limit"> {
     if (!this.gateway) return "closed";
     const product = await this.repository.findProduct(request.productId);
     if (!product?.published || product.updatedAt !== request.version) return "changed";
+    const now = this.now();
+    // Going back from the payment page and buying again must not use up the daily limit.
+    const since = Math.max(now.getTime() - CHECKOUT_REUSE_MS, Date.parse(product.updatedAt));
+    const open = await this.repository.findOpenCheckout(
+      { userId: buyer.id, productId: product.id, locale: request.locale },
+      new Date(since),
+    );
+    if (open) return { url: open };
     const order: Order = {
       id: randomUUID(),
       userId: buyer.id,
@@ -95,21 +111,28 @@ export class VoucherService {
       value: product.value,
       validMonths: product.validMonths,
       locale: request.locale,
-      createdAt: this.now().toISOString(),
+      createdAt: now.toISOString(),
       refunded: 0,
     };
-    await this.repository.createOrder(order);
-    const checkout = await this.gateway.createCheckout({
-      orderId: order.id,
-      name: textFor(order.texts, order.locale).name,
-      amount: order.value,
-      currency: CURRENCY,
-      email: buyer.email,
-      locale: order.locale,
-      ...urls(order.id),
-    });
-    await this.repository.setCheckout(order.id, checkout.id);
-    return { url: checkout.url };
+    if (!(await this.repository.createOrder(order))) return "limit";
+    try {
+      const checkout = await this.gateway.createCheckout({
+        orderId: order.id,
+        name: textFor(order.texts, order.locale).name,
+        amount: order.value,
+        currency: CURRENCY,
+        email: buyer.email,
+        locale: order.locale,
+        expiresAt: new Date(now.getTime() + CHECKOUT_MS),
+        ...urls(order.id),
+      });
+      await this.repository.setCheckout(order.id, checkout.id, checkout.url);
+      return { url: checkout.url };
+    } catch (error) {
+      // Without its address nobody can pay this page, so it must not count to the limit.
+      await this.repository.dropOrder(order.id);
+      throw error;
+    }
   }
 
   /**
@@ -194,9 +217,58 @@ export class VoucherService {
 
   /* The team. */
 
-  /** Lowers or raises the record to the provider's figure, if it is still `from`. */
-  async correctRefund(orderId: string, from: number, to: number): Promise<boolean> {
-    return this.repository.correctRefund(orderId, from, to);
+  /**
+   * Lowers or raises the record to the provider's figure, if it is still `from`. A card closed
+   * for a policy refund that did not go through is opened again.
+   */
+  async correctRefund(order: Order, from: number, to: number): Promise<boolean> {
+    const reopen = to < policyRefundAmount(order.value);
+    return this.repository.correctRefund(order.id, from, to, reopen);
+  }
+
+  async hasPolicyRefund(userId: string): Promise<boolean> {
+    return this.repository.hasPolicyRefund(userId);
+  }
+
+  /** Before the policy refund: closes the card. See `VoucherRepository`. */
+  async claimPolicyRefund(orderId: string, requestedOn: string): Promise<boolean> {
+    return this.repository.claimPolicyRefund(orderId, this.now(), requestedOn);
+  }
+
+  /** Today in Dubai. */
+  today(): string {
+    return dubaiDate(this.now());
+  }
+
+  /** Whether enough time has passed since the last try for no request to be on its way. */
+  policyTryIsOver(order: Order): boolean {
+    const last = Date.parse(order.policyRefundedAt ?? "");
+    return this.now().getTime() - last >= POLICY_REOPEN_AFTER_MS;
+  }
+
+  async releasePolicyRefund(orderId: string): Promise<void> {
+    return this.repository.releasePolicyRefund(orderId);
+  }
+
+  /** `refunded`: the larger of the record and the provider's figure. */
+  async policyBlocks(
+    voucher: Voucher,
+    refunded: number,
+    requestedOn: string,
+  ): Promise<PolicyBlock[]> {
+    const now = this.now();
+    return policyRefundBlocks(
+      {
+        ...voucher,
+        paidAt: voucher.paidAt!,
+        refunded,
+        used: usedAmount(voucher.stays),
+        held: heldAmount(voucher, now),
+        accountHadOne: await this.repository.hasPolicyRefund(voucher.userId),
+      },
+      requestedOn,
+      now,
+    );
   }
 
   async list(query: VoucherQuery) {

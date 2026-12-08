@@ -140,3 +140,21 @@ been deducted; otherwise no refund. The four cards are registered in the panel, 
 The panel registers and deletes card products, and the site shows every published product, also while
 online purchase is closed. Any whole-dollar value from USD 100 to 100,000 may be registered, which
 replaces the fixed values of D-025. Once Stripe is set, every published product can be bought.
+
+## D-029: No top-ups (2026-12-08, owner)
+
+Stay cards are never recharged. Each purchase issues a new card with its own unique serial number.
+The owner reports that Stripe answered that selling stay vouchers is possible.
+
+## D-030: Card sales open (2026-12-08, owner)
+
+Stripe keys are set on Railway: the checkout key and signing secret on `website`, the refund key on
+`admin`. Every card shown on the site can be bought. To close sales, remove the two `website`
+variables and redeploy (removing them alone does not redeploy).
+
+## D-031: Refund fee and purchase limits (2026-12-08, owner)
+
+Within 14 days, an unused card is refunded less a 5% fee and cancelled, once per account. An account
+buys at most two cards a day. This replaces the full refund of D-027. Sales are closed until these are
+live.
+The 14 days count to the day the buyer asks, by email, not the day the team refunds.

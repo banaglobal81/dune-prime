@@ -104,8 +104,31 @@ export interface VoucherRepository {
    * False if there is no such product.
    */
   deleteProduct(id: string, at: Date): Promise<boolean>;
-  createOrder(order: Order): Promise<void>;
-  setCheckout(orderId: string, checkoutId: string): Promise<void>;
+  /**
+   * False, creating nothing, when the account is at the daily limit at `order.createdAt`: cards
+   * paid that Dubai day plus unpaid orders whose payment page may still be paid. Checks and
+   * writes in one step.
+   */
+  createOrder(order: Order): Promise<boolean>;
+  /** Removes an order whose payment page the buyer never got. A paid one stays. */
+  dropOrder(orderId: string): Promise<void>;
+  setCheckout(orderId: string, checkoutId: string, url: string): Promise<void>;
+  /** The newest unpaid payment page for the same purchase, opened at or after `since`. */
+  findOpenCheckout(
+    purchase: { userId: string; productId: string; locale: SupportedLocale },
+    since: Date,
+  ): Promise<string | null>;
+  /** Whether any card of the account has had the policy refund. */
+  hasPolicyRefund(userId: string): Promise<boolean>;
+  /**
+   * Closes the card for the policy refund, in one step. False when `policyRefundBlocks` has a
+   * reason, including a simultaneous claim on another card of the account. True again for a card
+   * already claimed with nothing recorded as refunded, so a lost answer can be tried again: the
+   * time moves to `at`, the request date stays.
+   */
+  claimPolicyRefund(orderId: string, at: Date, requestedOn: string): Promise<boolean>;
+  /** Opens the card again: no money moved. */
+  releasePolicyRefund(orderId: string): Promise<void>;
   findVoucher(orderId: string): Promise<Voucher | null>;
   /** The voucher a stay belongs to. */
   findByStay(stayId: string): Promise<Voucher | null>;
@@ -128,7 +151,7 @@ export interface VoucherRepository {
    * Sets the refunded figure, lower included, only while it is still `from`. For a refund that
    * failed after it was recorded; `recordRefund` never lowers it.
    */
-  correctRefund(orderId: string, from: number, to: number): Promise<boolean>;
+  correctRefund(orderId: string, from: number, to: number, reopen: boolean): Promise<boolean>;
   /** Null lifts the hold. False when the payment is not known. */
   setDispute(paymentIntentId: string, at: Date | null): Promise<boolean>;
   /** A visitor's paid vouchers, newest first. */
@@ -137,7 +160,8 @@ export interface VoucherRepository {
   listPaid(query: VoucherQuery): Promise<{ vouchers: Voucher[]; total: number }>;
   /*
    * The next three check and write in one step, so that simultaneous calls cannot spend or give
-   * back more than the card holds. All refuse a card that is unpaid, refunded or disputed (a
+   * back more than the card holds. All refuse a card that is unpaid, closed or disputed, and the
+   * stay methods a refunded one (a
    * stay may still be declined, withdrawn or cancelled on one).
    */
   /** A confirmed stay needs its amount in the balance, a request only a balance above zero. */
@@ -183,6 +207,8 @@ export interface PaymentGateway {
     locale: SupportedLocale;
     successUrl: string;
     cancelUrl: string;
+    /** The page cannot be paid after this. */
+    expiresAt: Date;
   }): Promise<{ id: string; url: string }>;
   /** The payment of a checkout, or null while it has not been paid. */
   findPayment(checkoutId: string): Promise<Extract<PaymentEvent, { type: "paid" }> | null>;

@@ -77,6 +77,10 @@ const refundSchema = z.object({
   attempt: z.uuid(),
   confirmed: z.literal(true),
 });
+const policyRefundSchema = refundSchema
+  .pick({ attempt: true, confirmed: true })
+  .extend({ requestedOn: z.iso.date() });
+const reopenSchema = refundSchema.pick({ confirmed: true });
 const correctionSchema = z.object({
   expected: z.coerce.number().int().min(0),
   recorded: z.coerce.number().int().min(0),
@@ -407,10 +411,12 @@ export class AdminPanel {
   async refundState(
     token: string | undefined,
     orderId: string,
+    requestedOn?: unknown,
   ): Promise<Result<RefundState & { attempt: string }>> {
     if (!(await this.admin(token))) return fail("unauthorized");
     if (!isId(orderId)) return fail("not_found");
-    const state = await this.refunds.state(orderId.toLowerCase());
+    const date = z.iso.date().safeParse(requestedOn).data;
+    const state = await this.refunds.state(orderId.toLowerCase(), date);
     return typeof state === "string" ? fail(state) : { ...done, ...state, attempt: randomUUID() };
   }
 
@@ -429,6 +435,37 @@ export class AdminPanel {
     const id = orderId.toLowerCase();
     const result = await this.refunds.refund(id, amount, expected, attempt, user.id);
     return typeof result === "string" ? fail(result) : { ...done, ...result };
+  }
+
+  /** Moves real money: the policy refund, whose amount is not for the browser to say. */
+  async policyRefund(
+    token: string | undefined,
+    orderId: string,
+    input: unknown,
+  ): Promise<Result<{ recorded: boolean }>> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = policyRefundSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    if (!isId(orderId)) return fail("not_found");
+    const id = orderId.toLowerCase();
+    const { requestedOn, attempt } = parsed.data;
+    const result = await this.refunds.policyRefund(id, requestedOn, attempt, user.id);
+    return typeof result === "string" ? fail(result) : { ...done, ...result };
+  }
+
+  /** Opens a card closed for a policy refund that was not made. No money moves. */
+  async reopenPolicyRefund(
+    token: string | undefined,
+    orderId: string,
+    input: unknown,
+  ): Promise<Result> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    if (!reopenSchema.safeParse(input).success) return fail("invalid");
+    if (!isId(orderId)) return fail("not_found");
+    const result = await this.refunds.reopen(orderId.toLowerCase(), user.id);
+    return result === true ? done : fail(result);
   }
 
   /** Sets the refunded record to the provider's lower figure. No money moves. */

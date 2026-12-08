@@ -24,10 +24,9 @@ Owner: pm. Open items as of 8 December 2026. "Owner" means the project owner mus
 - Member features: a signed-in visitor sees only their name and email (D-011).
 - Google sign-in.
 
-## Before selling stay vouchers
+## Stay cards (sales closed since 8 December 2026)
 
-| Item                                                                               | Who    |
-| ---------------------------------------------------------------------------------- | ------ |
-| Stripe's yes for stored-value cards in USD (D-025)                                 | Owner  |
-| Sandbox purchase and refund of a stay card (the passed run was for night vouchers) | devops |
-| Set live keys (runbook, section 2a)                                                | devops |
+| Item                                                                                   | Who    |
+| -------------------------------------------------------------------------------------- | ------ |
+| Deploy the D-031 rules, update the product terms, then reopen sales (owner's approval) | devops |
+| Refund the USD 1 test purchase (owner's approval)                                      | devops |

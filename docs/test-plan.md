@@ -10,7 +10,7 @@ Owner: qa.
 | `packages/core/tests/config.test.ts`         | Environment variables, production without a database                  |
 | `packages/core/tests/security.test.ts`       | Visitor address from proxy headers                                    |
 | `packages/core/tests/postgres.test.ts`       | Migrations, inquiries, accounts, sessions (needs `TEST_DATABASE_URL`) |
-| `packages/core/tests/VoucherService.test.ts` | Purchase, webhook signature, balance, validity, refunds and disputes  |
+| `packages/core/tests/VoucherService.test.ts` | Purchase, daily limit, webhook signature, balance, validity, refunds  |
 | `apps/user/tests/inquiries.test.ts`          | Inquiry route responses and limits                                    |
 | `apps/user/tests/auth.test.ts`               | Sign-up, email confirmation, password reset, sessions and limits      |
 | `apps/user/tests/google.test.ts`             | Google sign-in routes and id_token checks                             |

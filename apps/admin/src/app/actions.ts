@@ -249,6 +249,38 @@ export async function refundOrder(_: FormState, form: FormData): Promise<FormSta
   });
 }
 
+export async function policyRefundOrder(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const id = field(form, "id");
+    const result = await panel.policyRefund(await sessionToken(), id, {
+      requestedOn: field(form, "requestedOn"),
+      attempt: field(form, "attempt"),
+      confirmed: form.get("confirmed") === "on",
+    });
+    if (result.ok) {
+      revalidatePath("/", "layout");
+      redirect(`/vouchers/${id}/refund?done=${result.recorded ? "1" : "late"}`);
+    }
+    return outcome(result, strings.refund.errors);
+  });
+}
+
+export async function reopenPolicyRefund(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const id = field(form, "id");
+    const result = await panel.reopenPolicyRefund(await sessionToken(), id, {
+      confirmed: form.get("confirmed") === "on",
+    });
+    if (result.ok) {
+      revalidatePath("/", "layout");
+      redirect(`/vouchers/${id}/refund?done=reopened`);
+    }
+    return outcome(result, strings.refund.errors);
+  });
+}
+
 export async function correctRefund(_: FormState, form: FormData): Promise<FormState> {
   return guarded(async () => {
     const { panel } = await runtime();
