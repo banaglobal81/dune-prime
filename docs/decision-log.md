@@ -167,3 +167,8 @@ The D-031 rules are live, the four cards carry the new terms, and sales are open
 
 Members ask for refunds, and anything else, through a one-to-one inquiry in My account. The team reads
 and answers it in the panel; no email is sent for it. This replaces asking by email in D-031.
+
+## D-034: Agent admin account (2026-12-08, owner)
+
+Agents have their own admin account in the team panel, with its credentials in the git-ignored
+`apps/admin/.env`, and use it from now on. Approval rules for production writes and money are unchanged.

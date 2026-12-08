@@ -77,6 +77,17 @@ push) and switch if needed.
 
 Railway service settings are managed in the dashboard, not as files in this repository.
 
+## Admin panel work in production
+
+- Agents have their own admin account (D-034). Its credentials are in the git-ignored `apps/admin/.env`
+  (`AGENT_ADMIN_EMAIL`, `AGENT_ADMIN_PASSWORD`). Never print, copy or commit them.
+- Read pages with `node --env-file=apps/admin/.env scripts/agent-panel.mjs /path`. Scripts read the
+  credentials; agents do not type them into a browser. For visual screens, use a browser session the
+  master has already signed in to.
+- Write to production data only with the master's approval for that change.
+- Money moves only on the panel's or Stripe's own pages, with the master's yes naming the amount and
+  payment, never by script or API call.
+
 ## Next.js
 
 This Next.js version has breaking changes from older ones. Before changing an app, read the

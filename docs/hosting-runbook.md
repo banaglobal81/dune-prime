@@ -79,13 +79,31 @@ production:
 4. Verify:
    - `https://dunepr.com/` and `/ko/`, `/th/`, `/zh/`, `/ja/` return 200.
    - `https://dunepr.com/health/` shows `storage: postgres`, `email: resend`, `spam: turnstile`.
-   - The admin `/health` shows `storage: postgres`, and sign-in and sign-out work.
+   - The admin `/health` shows `storage: postgres`, and sign-in works
+     (`node --env-file=apps/admin/.env scripts/agent-panel.mjs /account` prints HTTP 200).
 
 Do not submit test inquiries to production without telling the owner: they are stored and send a
 confirmation email.
 
 A failed deployment leaves the previous one running. The reason of a failed start is in the
 service log (`Server start-up failed: …`).
+
+## 3a. Daily check
+
+Status: designed, not yet scheduled.
+
+A cloud scheduled task, daily at 09:00 `Asia/Bangkok`, with no connectors and no secrets. It only
+sends `GET` requests:
+
+- `https://dunepr.com/`, `/ko/`, `/th/`, `/zh/`, `/ja/` return 200.
+- `https://dunepr.com/health/` shows `storage: postgres`, `email: resend`, `spam: turnstile`,
+  `payments: stripe` (expected while card sales are open).
+- `https://admin.dunepr.com/health` shows `storage: postgres`.
+
+It retries a failed request once, then reports `OK` or `FAIL` with the address and the answer. It
+changes nothing. It sends no alert: devops reads the recent runs at the start of operations work and
+reports failures. Inquiries are not covered: the cloud task gets no credentials. Agents read them from this computer
+with `scripts/agent-panel.mjs`.
 
 ## 4. Changing settings
 
@@ -102,8 +120,14 @@ Migrations are not reversed.
 ## 6. Recovery
 
 - **A teammate lost their password:** another admin sets a new one under "팀원".
+- **The agent account cannot sign in** (D-034): another admin sets a new password under "팀원" and it
+  replaces `AGENT_ADMIN_PASSWORD` in `apps/admin/.env`. If the account or the file is lost, create
+  it again: generate a random password into that file without printing it, and store only its hash
+  (`packages/core/src/services/password.ts`) in `users` with role `admin` (a production write,
+  owner's approval).
 - **No admin can sign in:** remove the admin rows from `users` (a production write, owner's
-  approval), set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on `admin`, and redeploy it.
+  approval), set `ADMIN_EMAIL` and `ADMIN_PASSWORD` on `admin`, and redeploy it. This also removes
+  the agent account, so create it again.
 - **Database restore:** use the backups of the `Postgres` service in the Railway dashboard
   (Backups tab). A restore replaces the live data, so it needs the owner's approval. Schedules, on
   since 2026-12-08: daily (kept 6 days), weekly (27 days), monthly (89 days).

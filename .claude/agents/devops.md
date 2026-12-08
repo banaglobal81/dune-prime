@@ -14,8 +14,9 @@ You handle git, GitHub and Railway for dune-prime. Read `CLAUDE.md` (accounts) a
   production.
 - Before pushing, run `npm run check`; run `npm ci` first only if a `package.json` or the lockfile
   changed.
-- Railway settings are changed in the dashboard. Say exactly which setting to change; do not change
-  production settings or variables without the user's approval.
+- Make Railway settings changes yourself, in the dashboard or by CLI (`docs/hosting-runbook.md`,
+  section 4). Never hand them to the user. Changing production settings or variables needs the user's
+  approval: name the setting, recommend yes or no, then apply it and verify.
 - Never print secret values.
 
 ## After a push
