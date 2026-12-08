@@ -23,18 +23,15 @@ interface SiteHeaderProps {
   dict: Catalog;
 }
 
-/** Sections of the home page and the Story page, in reading order. */
+/** Kept short: the other home page sections are linked from the footer. */
 function navItems(locale: LanguageCode, route: RouteKey, dict: Catalog): NavItem[] {
-  const home = (hash: string) => localizedPath(locale, "home", hash);
   return [
-    { href: home("how"), label: dict.nav.operating },
-    { href: home("units"), label: dict.nav.homes },
+    { href: localizedPath(locale, "home", "units"), label: dict.nav.homes },
     {
       href: localizedPath(locale, "vouchers"),
       label: dict.nav.vouchers,
       current: route === "vouchers",
     },
-    { href: home("faq"), label: dict.nav.faq },
     { href: localizedPath(locale, "story"), label: dict.nav.story, current: route === "story" },
   ];
 }
