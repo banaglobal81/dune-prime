@@ -8,7 +8,6 @@ Owner: pm. Open items as of 8 December 2026. "Owner" means the project owner mus
 | --------------------------------------------------------------------------------------------------------------- | --------------- |
 | Real public email and WhatsApp in `siteConfig.contact`, then `isDemo: false` (the live site shows placeholders) | Owner, frontend |
 | Real photos for Unit 603, the villa and the team (AI images are labelled "Illustrative image")                  | Owner           |
-| Legal review of investor wording, projections, consent text and the draft privacy policy, in all languages      | Owner           |
 | Terms page (none exists)                                                                                        | Owner, planning |
 | Google Analytics id (`NEXT_PUBLIC_GA_ID`), which also turns on the cookie banner                                | Owner           |
 
@@ -30,10 +29,8 @@ Owner: pm. Open items as of 8 December 2026. "Owner" means the project owner mus
 
 | Item                                                                                     | Who           |
 | ---------------------------------------------------------------------------------------- | ------------- |
-| Stripe account for the licensed company; ask Stripe whether prepaid stays are accepted   | Owner         |
+| Stripe account for the company; ask Stripe whether prepaid stays are accepted            | Owner         |
 | Test purchase and refund with Stripe test keys, then set live keys (runbook, section 2a) | Owner, devops |
-| Legal review: prepaid vouchers under the DET licence, refund terms, new privacy text     | Owner         |
-| VAT: whether prices include it and what invoice buyers need                              | Owner         |
 | A terms of sale page (only per-product terms exist)                                      | Owner         |
 | Real public contact details, so buyers can reach the team                                | Owner         |
 | Who checks the panel for date requests, and how often (no notification is sent)          | Owner         |

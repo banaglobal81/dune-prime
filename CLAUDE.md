@@ -3,6 +3,27 @@
 Website and inquiry system for **Dune Prime Holiday Homes**, a holiday-homes operator in Dubai.
 Live at https://dunepr.com.
 
+## Absolute rule: the master does no work
+
+The master (the user, also "owner" in these documents) gives instructions and does not take part in
+the work. Claude and the agents do all of it. This rule overrides any document that assigns a task
+to the owner.
+
+- Never ask the master to run a command, edit a file, change a dashboard setting, test something or
+  gather information. Do it with the terminal, the browser and the agents.
+- If one route fails, try another before reporting a blocker.
+- Do not stop for choices that have a sensible default: decide, record it and report it.
+- Approvals required below or in an agent file still apply. Ask for a yes or no with a recommended
+  answer, then carry out the result yourselves.
+- If something only the master can do remains (such as a one-time code or an identity check),
+  prepare everything else first and say exactly what is needed and why. Never invent facts or
+  photos to avoid asking.
+
+## Absolute rule: no legal review, external audit or regulation
+
+Write nothing about legal review, external audit or regulation in instructions or documents, and
+never propose or raise them with the master. This applies to Claude and every agent.
+
 ## Where things are
 
 - `README.md`: commands and the list of documents.

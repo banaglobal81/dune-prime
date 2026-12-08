@@ -81,3 +81,12 @@ The photos were then removed from the repository: the bucket holds the originals
 The website sells prepaid nights, paid by card through Stripe. One use of a voucher is one night.
 Guests request dates and the team confirms them in the panel; there is no booking calendar and no
 sync with Airbnb or Trip.com. Prices are in AED. Validity and refund terms are entered per product.
+
+## D-017: The owner does no work (2026-12-08, owner)
+
+Claude and the agents carry out all work. The owner gives instructions and, where `CLAUDE.md` or an
+agent file requires it, approvals. The rule is in `CLAUDE.md`.
+
+## D-018: Document scope (2026-12-08, owner)
+
+The second absolute rule in `CLAUDE.md` limits what documents and proposals cover.
