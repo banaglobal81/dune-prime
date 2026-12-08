@@ -52,5 +52,6 @@ for (const path of process.argv.slice(2).length ? process.argv.slice(2) : ["/"])
     .replace(/[ \t]+/g, " ")
     .replace(/\n\s*\n+/g, "\n")
     .trim();
-  console.log(`## ${path} (HTTP ${response.status})\n${text}\n`);
+  const shown = text.replaceAll(email, "(agent account)"); // the panel's header shows it
+  console.log(`## ${path} (HTTP ${response.status})\n${shown}\n`);
 }

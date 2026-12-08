@@ -172,3 +172,5 @@ and answers it in the panel; no email is sent for it. This replaces asking by em
 
 Agents have their own admin account in the team panel, with its credentials in the git-ignored
 `apps/admin/.env`, and use it from now on. Approval rules for production writes and money are unchanged.
+They sign in by script, for reading and for screen work (`scripts/agent-browser.mjs`, read-only
+unless `--write`, never sending from a refund page).

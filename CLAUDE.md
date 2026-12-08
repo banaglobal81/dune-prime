@@ -81,9 +81,11 @@ Railway service settings are managed in the dashboard, not as files in this repo
 
 - Agents have their own admin account (D-034). Its credentials are in the git-ignored `apps/admin/.env`
   (`AGENT_ADMIN_EMAIL`, `AGENT_ADMIN_PASSWORD`). Never print, copy or commit them.
-- Read pages with `node --env-file=apps/admin/.env scripts/agent-panel.mjs /path`. Scripts read the
-  credentials; agents do not type them into a browser. For visual screens, use a browser session the
-  master has already signed in to.
+- Sign in and do the work yourselves, without waiting for the master's session. Scripts read the
+  credentials; agents do not type them into a browser.
+  - Read pages as text: `node --env-file=apps/admin/.env scripts/agent-panel.mjs /path`.
+  - Use the screens (end to end): `node --env-file=apps/admin/.env scripts/agent-browser.mjs steps.mjs`,
+    adding `--write` only for an approved change. Usage is at the top of the script.
 - Write to production data only with the master's approval for that change.
 - Money moves only on the panel's or Stripe's own pages, with the master's yes naming the amount and
   payment, never by script or API call.
