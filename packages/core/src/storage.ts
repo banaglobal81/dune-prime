@@ -1,4 +1,5 @@
 import { LogInquiryRepository } from "./adapters/log-repository";
+import { MemorySentEmailRepository, PostgresSentEmailRepository } from "./adapters/sent-emails";
 import { MemoryUserRepository } from "./adapters/memory-users";
 import { MemoryVoucherRepository } from "./adapters/memory-vouchers";
 import { PostgresVoucherRepository } from "./adapters/postgres-vouchers";
@@ -8,7 +9,7 @@ import type { AppConfig } from "./config";
 import type { InquiryRepository, Logger } from "./ports";
 import { AuthService } from "./services/AuthService";
 
-/** Inquiries, accounts and vouchers: PostgreSQL when configured, logging and memory otherwise. */
+/** Inquiries, accounts, vouchers and sent emails: PostgreSQL when configured, logging and memory otherwise. */
 export function createStorage(config: AppConfig, logger: Logger) {
   const repository: InquiryRepository = config.databaseUrl
     ? new PostgresInquiryRepository(config.databaseUrl, logger)
@@ -18,5 +19,6 @@ export function createStorage(config: AppConfig, logger: Logger) {
   const vouchers = pool
     ? new PostgresVoucherRepository(pool)
     : new MemoryVoucherRepository(async (id) => users.findById(id));
-  return { repository, vouchers, auth: new AuthService(users, logger) };
+  const sentEmails = pool ? new PostgresSentEmailRepository(pool) : new MemorySentEmailRepository();
+  return { repository, vouchers, sentEmails, auth: new AuthService(users, logger) };
 }

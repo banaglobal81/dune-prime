@@ -45,6 +45,16 @@ export class MemoryVoucherRepository implements VoucherRepository {
     return order ? this.voucher(order) : null;
   }
 
+  async findByStay(stayId: string) {
+    const stay = this.stays.find((s) => s.id === stayId);
+    return stay ? this.findVoucher(stay.orderId) : null;
+  }
+
+  async countRequests() {
+    return this.stays.filter((s) => s.status === "requested" && this.orders.get(s.orderId)?.paidAt)
+      .length;
+  }
+
   async markPaid(orderId: string, paymentIntentId: string, paidAt: Date, validUntil: string) {
     const order = this.orders.get(orderId);
     if (!order || order.paidAt) return false;
@@ -56,6 +66,13 @@ export class MemoryVoucherRepository implements VoucherRepository {
     const order = (ref.orderId ? this.orders.get(ref.orderId) : undefined) ?? this.byPayment(ref);
     if (!order) return false;
     order.refunded = Math.max(order.refunded, total);
+    return true;
+  }
+
+  async correctRefund(orderId: string, from: number, to: number) {
+    const order = this.orders.get(orderId);
+    if (!order || order.refunded !== from) return false;
+    order.refunded = to;
     return true;
   }
 

@@ -6,7 +6,7 @@ import { localizedPath } from "@/lib/i18n/routes";
 import { type LanguageCode } from "@/lib/languages";
 import type { Catalog } from "@/lib/i18n/server";
 import { vouchersOnSale } from "@/lib/vouchers-on-sale";
-import { ContactValue } from "./ContactLinks";
+import { ContactEmail } from "./ContactLinks";
 import { CookieSettingsButton } from "./CookieConsent";
 import styles from "./SiteFooter.module.css";
 
@@ -67,8 +67,7 @@ export function SiteFooter({ locale, dict }: { locale: LanguageCode; dict: Catal
           <h2 className={styles.heading}>{dict.footer.contact}</h2>
           <address className={styles.list}>
             <span>{dict.footer.location}</span>
-            <ContactValue channel="email" location="footer" />
-            <ContactValue channel="whatsapp" location="footer" />
+            <ContactEmail />
             <Link href={home("contact")}>{dict.nav.inquiry}</Link>
             <span>{dict.footer.licence}</span>
           </address>

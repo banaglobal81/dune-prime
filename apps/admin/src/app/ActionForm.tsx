@@ -32,7 +32,9 @@ export function ActionForm({
   // A form `action` is reset by React after every submit; submitting by hand is not.
   const send = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    // With the submitter, so that the pressed button's value is sent too.
+    const { submitter } = event.nativeEvent as SubmitEvent;
+    const data = new FormData(event.currentTarget, submitter);
     startTransition(() => submit(data));
   };
   return (

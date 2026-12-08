@@ -104,3 +104,9 @@ found from the order time and the repository history; keep the "Last updated" da
 ## D-021: Terms of sale approved (2026-12-08, owner)
 
 The owner approved the voucher terms of sale at `/terms/`.
+
+## D-022: No messaging apps; handle everything in the panel (2026-12-08, owner)
+
+The site offers no social or messaging channel: visitors use the inquiry form or
+`hello@dunepr.com`. The team handles inquiries, date requests, guest email and refunds in the admin
+panel. Guests are now emailed about date decisions; the team is still not emailed (D-010).

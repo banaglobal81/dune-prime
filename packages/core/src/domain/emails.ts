@@ -10,6 +10,40 @@ import type { EmailMessage } from "../ports";
  * (not even the name): nobody can use them to send their own words from our domain.
  */
 
+/** The closing of the emails a person is expected to answer. */
+const SIGNATURE: Record<SupportedLocale, string[]> = {
+  en: [
+    "Kind regards,",
+    "Dune Prime Holiday Homes L.L.C.",
+    "DET Licence 1657365 · Dubai, United Arab Emirates",
+    "https://dunepr.com",
+  ],
+  ko: [
+    "감사합니다.",
+    "Dune Prime Holiday Homes L.L.C.",
+    "DET 상업 라이선스 1657365 · 두바이, 아랍에미리트",
+    "https://dunepr.com/ko/",
+  ],
+  th: [
+    "ขอแสดงความนับถือ",
+    "Dune Prime Holiday Homes L.L.C.",
+    "ใบอนุญาต DET เลขที่ 1657365 · ดูไบ สหรัฐอาหรับเอมิเรตส์",
+    "https://dunepr.com/th/",
+  ],
+  zh: [
+    "此致",
+    "Dune Prime Holiday Homes L.L.C.",
+    "DET 许可证号 1657365 · 阿拉伯联合酋长国迪拜",
+    "https://dunepr.com/zh/",
+  ],
+  ja: [
+    "よろしくお願いいたします。",
+    "Dune Prime Holiday Homes L.L.C.",
+    "DET ライセンス 1657365 · アラブ首長国連邦ドバイ",
+    "https://dunepr.com/ja/",
+  ],
+};
+
 const AUTO_REPLY: Record<SupportedLocale, { subject: string; body: string }> = {
   en: {
     subject: "We have your message · Dune Prime",
@@ -20,10 +54,7 @@ const AUTO_REPLY: Record<SupportedLocale, { subject: string; body: string }> = {
       "",
       "If you would like to add anything, simply reply to this email.",
       "",
-      "Kind regards,",
-      "Dune Prime Holiday Homes L.L.C.",
-      "DET Licence 1657365 · Dubai, United Arab Emirates",
-      "https://dunepr.com",
+      ...SIGNATURE.en,
     ].join("\n"),
   },
   ko: {
@@ -35,10 +66,7 @@ const AUTO_REPLY: Record<SupportedLocale, { subject: string; body: string }> = {
       "",
       "추가로 전하실 내용이 있으면 이 메일에 회신해 주세요.",
       "",
-      "감사합니다.",
-      "Dune Prime Holiday Homes L.L.C.",
-      "DET 상업 라이선스 1657365 · 두바이, 아랍에미리트",
-      "https://dunepr.com/ko/",
+      ...SIGNATURE.ko,
     ].join("\n"),
   },
   th: {
@@ -50,10 +78,7 @@ const AUTO_REPLY: Record<SupportedLocale, { subject: string; body: string }> = {
       "",
       "หากต้องการแจ้งข้อมูลเพิ่มเติม สามารถตอบกลับอีเมลฉบับนี้ได้เลย",
       "",
-      "ขอแสดงความนับถือ",
-      "Dune Prime Holiday Homes L.L.C.",
-      "ใบอนุญาต DET เลขที่ 1657365 · ดูไบ สหรัฐอาหรับเอมิเรตส์",
-      "https://dunepr.com/th/",
+      ...SIGNATURE.th,
     ].join("\n"),
   },
   zh: {
@@ -65,10 +90,7 @@ const AUTO_REPLY: Record<SupportedLocale, { subject: string; body: string }> = {
       "",
       "如需补充任何内容，直接回复本邮件即可。",
       "",
-      "此致",
-      "Dune Prime Holiday Homes L.L.C.",
-      "DET 许可证号 1657365 · 阿拉伯联合酋长国迪拜",
-      "https://dunepr.com/zh/",
+      ...SIGNATURE.zh,
     ].join("\n"),
   },
   ja: {
@@ -80,10 +102,7 @@ const AUTO_REPLY: Record<SupportedLocale, { subject: string; body: string }> = {
       "",
       "追加のご連絡がございましたら、このメールにそのままご返信ください。",
       "",
-      "よろしくお願いいたします。",
-      "Dune Prime Holiday Homes L.L.C.",
-      "DET ライセンス 1657365 · アラブ首長国連邦ドバイ",
-      "https://dunepr.com/ja/",
+      ...SIGNATURE.ja,
     ].join("\n"),
   },
 };
@@ -336,4 +355,176 @@ export function purchaseEmail(voucher: Voucher, link: string, replyTo?: string):
     ACCOUNT[voucher.locale].signature,
   ];
   return { to: [voucher.buyer.email], subject: copy.subject, text: text.join("\n"), replyTo };
+}
+
+/* Sent from the team panel. These are text only, like every email here. */
+
+/** What the team typed, between the usual greeting and signature. */
+export function teamEmail(
+  to: string,
+  locale: SupportedLocale,
+  subject: string,
+  message: string,
+  replyTo: string,
+): EmailMessage {
+  const text = [ACCOUNT[locale].greeting, "", message, "", ...SIGNATURE[locale]];
+  return { to: [to], subject, text: text.join("\n"), replyTo };
+}
+
+export type StayNotice = "confirmed" | "declined" | "cancelled" | "recorded";
+
+interface StayCopy {
+  checkIn: string;
+  nights: string;
+  message: string;
+  reply: string;
+  /** Subject and first sentence of each notice. */
+  notices: Record<StayNotice, [string, string]>;
+}
+
+const STAY: Record<SupportedLocale, StayCopy> = {
+  en: {
+    checkIn: "Check-in",
+    nights: "Nights",
+    message: "Message from our team",
+    reply: "If you have a question, simply reply to this email.",
+    notices: {
+      confirmed: [
+        "Your stay is confirmed · Dune Prime",
+        "Your stay below is confirmed. The nights have been deducted from your voucher.",
+      ],
+      declined: [
+        "We could not confirm your dates · Dune Prime",
+        "We could not confirm the dates below. No nights have been deducted for this request.",
+      ],
+      cancelled: [
+        "Your stay has been cancelled · Dune Prime",
+        "The confirmed stay below has been cancelled. Its nights are no longer counted as used.",
+      ],
+      recorded: [
+        "A stay was added to your voucher · Dune Prime",
+        "We have recorded the confirmed stay below on your voucher. The nights have been deducted.",
+      ],
+    },
+  },
+  ko: {
+    checkIn: "체크인",
+    nights: "박수",
+    message: "담당자 메시지",
+    reply: "궁금하신 점은 이 메일에 회신해 주세요.",
+    notices: {
+      confirmed: [
+        "숙박이 확정되었습니다 · Dune Prime",
+        "아래 숙박이 확정되었습니다. 해당 박수는 숙박권에서 차감되었습니다.",
+      ],
+      declined: [
+        "요청하신 날짜를 확정하지 못했습니다 · Dune Prime",
+        "아래 날짜는 확정해 드리지 못했습니다. 이 요청으로 차감된 박수는 없습니다.",
+      ],
+      cancelled: [
+        "숙박이 취소되었습니다 · Dune Prime",
+        "확정되었던 아래 숙박이 취소되었습니다. 해당 박수는 더 이상 사용한 것으로 계산되지 않습니다.",
+      ],
+      recorded: [
+        "숙박권에 숙박이 등록되었습니다 · Dune Prime",
+        "아래 확정 숙박을 숙박권에 등록했습니다. 해당 박수는 차감되었습니다.",
+      ],
+    },
+  },
+  th: {
+    checkIn: "วันเช็กอิน",
+    nights: "จำนวนคืน",
+    message: "ข้อความจากทีมงาน",
+    reply: "หากมีคำถาม สามารถตอบกลับอีเมลฉบับนี้ได้เลย",
+    notices: {
+      confirmed: [
+        "ยืนยันการเข้าพักของคุณแล้ว · Dune Prime",
+        "การเข้าพักด้านล่างได้รับการยืนยันแล้ว และหักจำนวนคืนจากบัตรกำนัลของคุณแล้ว",
+      ],
+      declined: [
+        "เราไม่สามารถยืนยันวันที่คุณขอได้ · Dune Prime",
+        "เราไม่สามารถยืนยันวันเข้าพักด้านล่างได้ ไม่มีการหักจำนวนคืนสำหรับคำขอนี้",
+      ],
+      cancelled: [
+        "การเข้าพักของคุณถูกยกเลิก · Dune Prime",
+        "การเข้าพักด้านล่างที่ยืนยันไว้ถูกยกเลิกแล้ว จำนวนคืนดังกล่าวไม่นับว่าใช้ไปแล้ว",
+      ],
+      recorded: [
+        "เพิ่มการเข้าพักในบัตรกำนัลของคุณแล้ว · Dune Prime",
+        "เราได้บันทึกการเข้าพักที่ยืนยันแล้วด้านล่างในบัตรกำนัลของคุณ และหักจำนวนคืนแล้ว",
+      ],
+    },
+  },
+  zh: {
+    checkIn: "入住日期",
+    nights: "晚数",
+    message: "团队留言",
+    reply: "如有疑问，直接回复本邮件即可。",
+    notices: {
+      confirmed: ["您的住宿已确认 · Dune Prime", "以下住宿已确认，相应晚数已从您的住宿券中扣除。"],
+      declined: [
+        "未能确认您申请的日期 · Dune Prime",
+        "我们未能确认以下日期。本次申请未扣除任何晚数。",
+      ],
+      cancelled: [
+        "您的住宿已取消 · Dune Prime",
+        "以下已确认的住宿现已取消，相应晚数不再计为已使用。",
+      ],
+      recorded: [
+        "您的住宿券新增了一笔住宿 · Dune Prime",
+        "我们已将以下已确认的住宿记录到您的住宿券中，相应晚数已扣除。",
+      ],
+    },
+  },
+  ja: {
+    checkIn: "チェックイン",
+    nights: "泊数",
+    message: "担当者からのメッセージ",
+    reply: "ご不明な点がございましたら、このメールにそのままご返信ください。",
+    notices: {
+      confirmed: [
+        "ご宿泊が確定しました · Dune Prime",
+        "下記のご宿泊が確定しました。該当の泊数は宿泊券から差し引かれました。",
+      ],
+      declined: [
+        "ご希望の日程を確定できませんでした · Dune Prime",
+        "下記の日程は確定できませんでした。このリクエストで差し引かれた泊数はありません。",
+      ],
+      cancelled: [
+        "ご宿泊がキャンセルされました · Dune Prime",
+        "確定していた下記のご宿泊はキャンセルされました。該当の泊数は使用済みとして数えません。",
+      ],
+      recorded: [
+        "宿泊券にご宿泊が登録されました · Dune Prime",
+        "下記の確定したご宿泊を宿泊券に登録しました。該当の泊数は差し引かれました。",
+      ],
+    },
+  },
+};
+
+/** Tells the guest what the team did with a stay, in the language they bought in. */
+export function stayEmail(
+  voucher: Voucher,
+  notice: StayNotice,
+  stay: { checkIn: string; nights: number },
+  message: string,
+  replyTo: string,
+): EmailMessage {
+  const copy = STAY[voucher.locale];
+  const [subject, intro] = copy.notices[notice];
+  const text = [
+    ACCOUNT[voucher.locale].greeting,
+    "",
+    intro,
+    "",
+    textFor(voucher.texts, voucher.locale).name,
+    `${copy.checkIn}: ${stay.checkIn}`,
+    `${copy.nights}: ${stay.nights}`,
+    "",
+    ...(message ? [`${copy.message}:`, message, ""] : []),
+    copy.reply,
+    "",
+    ...SIGNATURE[voucher.locale],
+  ];
+  return { to: [voucher.buyer.email], subject, text: text.join("\n"), replyTo };
 }

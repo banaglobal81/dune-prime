@@ -107,7 +107,7 @@ export function organizationJsonLd(locale: LanguageCode, dict: Catalog) {
           addressCountry: siteConfig.address.country,
         },
         areaServed: { "@type": "City", name: "Dubai" },
-        ...(siteConfig.contact.isDemo ? {} : { email: siteConfig.contact.email }),
+        email: siteConfig.contact.email,
       },
       {
         "@type": "WebSite",

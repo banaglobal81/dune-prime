@@ -1,7 +1,8 @@
 # Dune Prime — Admin
 
-Team panel for the inquiries: sign in with email and password, see inquiries, change status and
-owner, create stay-voucher products, confirm guests' date requests, manage teammates. A Next.js server app that uses the database through
+Team panel: sign in with email and password, see inquiries, change status and owner, create
+stay-voucher products, confirm guests' date requests, email guests and inquiry senders, refund
+vouchers, manage teammates. A Next.js server app that uses the database through
 [`packages/core`](../../packages/core/README.md).
 
 ```bash
@@ -12,6 +13,17 @@ npm run dev:admin  # http://localhost:3001
 Without `DATABASE_URL`, accounts are kept in memory and no inquiries are shown; set `ADMIN_EMAIL`
 and `ADMIN_PASSWORD` in `.env.local` to sign in. To see inquiries sent from the local website,
 give both apps the same `DATABASE_URL`.
+
+## Email and refunds
+
+Variables are listed in [`.env.example`](.env.example); both groups are optional.
+
+- **Email** (`RESEND_API_KEY` or `SMTP_*`, `MAIL_FROM`, `MAIL_REPLY_TO`): confirming, declining,
+  cancelling or recording a stay emails the guest in the order's language, and the team can write to
+  an inquiry sender or a voucher buyer. Replies go to `MAIL_REPLY_TO`, otherwise hello@dunepr.com.
+  Each attempt is recorded with sender and time. A failed email never undoes a decision.
+- **Refunds** (`STRIPE_REFUND_KEY`): full or partial, after a confirmation step. Without the key the
+  panel points to Stripe's dashboard.
 
 ## Accounts
 

@@ -1,18 +1,35 @@
 import "server-only";
 
 import { ConsoleLogger } from "@dune-prime/core/adapters/logger";
+import { StripeRefunds } from "@dune-prime/core/adapters/stripe";
 import { loadConfig } from "@dune-prime/core/config";
+import { createMailer } from "@dune-prime/core/container";
 import { VoucherService } from "@dune-prime/core/services/VoucherService";
 import { createStorage } from "@dune-prime/core/storage";
 
+import { Messenger } from "./messages";
 import { AdminPanel } from "./panel";
+import { Refunds } from "./refunds";
 
 async function start() {
   const config = loadConfig();
   const logger = new ConsoleLogger(config.env === "production");
-  const { repository, auth, vouchers } = createStorage(config, logger);
-  // No payment gateway here: money only moves on the website and in Stripe's dashboard.
+  const { repository, auth, vouchers, sentEmails } = createStorage(config, logger);
+  // No payment gateway here: nothing is sold in the panel. Refunds have their own key.
   const voucherService = new VoucherService(vouchers, logger);
+  const mailer = createMailer(config, logger);
+  const messenger = new Messenger(
+    sentEmails,
+    logger,
+    config.mail.replyTo ?? "hello@dunepr.com",
+    // Without a provider the panel says "not sent" instead of pretending.
+    mailer.name === "log" ? undefined : mailer,
+  );
+  const refunds = new Refunds(
+    voucherService,
+    logger,
+    config.stripeRefundKey ? new StripeRefunds(config.stripeRefundKey) : undefined,
+  );
   try {
     await repository.init?.();
     await auth.bootstrapAdmin(config.firstAdmin);
@@ -20,7 +37,8 @@ async function start() {
     await repository.close?.().catch(() => undefined);
     throw error;
   }
-  return { panel: new AdminPanel(auth, repository, voucherService), storage: repository.name };
+  const panel = new AdminPanel(auth, repository, voucherService, messenger, refunds);
+  return { panel, storage: repository.name };
 }
 
 // Kept on globalThis so every route shares one connection pool and one set of rate limits.

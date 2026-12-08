@@ -1,6 +1,11 @@
 import Stripe from "stripe";
 
-import { BadSignatureError, type PaymentEvent, type PaymentGateway } from "../ports";
+import {
+  BadSignatureError,
+  type PaymentEvent,
+  type PaymentGateway,
+  type RefundGateway,
+} from "../ports";
 
 type Paid = Extract<PaymentEvent, { type: "paid" }>;
 
@@ -100,5 +105,36 @@ export class StripeGateway implements PaymentGateway {
       default:
         return null;
     }
+  }
+}
+
+/**
+ * Refunds (https://docs.stripe.com/api/refunds). Kept apart from the gateway above so the team
+ * panel needs only a key that can make refunds.
+ */
+export class StripeRefunds implements RefundGateway {
+  constructor(
+    secretKey: string,
+    private readonly stripe: Stripe = new Stripe(secretKey),
+  ) {}
+
+  async refunded(paymentIntentId: string) {
+    const list = await this.stripe.refunds.list({ payment_intent: paymentIntentId, limit: 100 });
+    if (list.has_more) throw new Error("Too many refunds on one payment");
+    return list.data
+      .filter((r) => r.status !== "failed" && r.status !== "canceled")
+      .reduce((sum, r) => sum + r.amount, 0);
+  }
+
+  async refund(input: Parameters<RefundGateway["refund"]>[0]) {
+    const refund = await this.stripe.refunds.create(
+      {
+        payment_intent: input.paymentIntentId,
+        amount: input.amount,
+        metadata: { order_id: input.orderId },
+      },
+      { idempotencyKey: input.key },
+    );
+    return refund.status !== "failed" && refund.status !== "canceled";
   }
 }

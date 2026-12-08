@@ -105,4 +105,18 @@ export const MIGRATIONS: readonly string[] = [
      decided_at timestamptz
    );
    CREATE INDEX voucher_stays_order_id ON voucher_stays (order_id);`,
+  // Emails sent from the panel. Each belongs to one inquiry or order and is deleted with it.
+  `CREATE TABLE sent_emails (
+     id         uuid        PRIMARY KEY,
+     inquiry_id uuid        REFERENCES inquiries (id) ON DELETE CASCADE,
+     order_id   uuid        REFERENCES voucher_orders (id) ON DELETE CASCADE,
+     subject    text        NOT NULL,
+     message    text        NOT NULL,
+     sent_by    text        NOT NULL,
+     sent_at    timestamptz NOT NULL,
+     failed     boolean     NOT NULL,
+     CHECK (num_nonnulls(inquiry_id, order_id) = 1)
+   );
+   CREATE INDEX sent_emails_inquiry_id ON sent_emails (inquiry_id);
+   CREATE INDEX sent_emails_order_id ON sent_emails (order_id);`,
 ];

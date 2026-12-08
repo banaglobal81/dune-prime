@@ -16,6 +16,10 @@ export class LogInquiryRepository implements InquiryRepository {
     });
   }
 
+  async find(id: string) {
+    return this.rows.find((r) => r.id === id) ?? null;
+  }
+
   async list({ status, limit, offset }: InquiryQuery) {
     const matching = this.rows.filter((r) => !status || r.status === status);
     return {

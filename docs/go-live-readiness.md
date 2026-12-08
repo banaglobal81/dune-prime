@@ -4,12 +4,11 @@ Owner: pm. Open items as of 8 December 2026. "Owner" means the project owner mus
 
 ## Content
 
-| Item                                                                                                         | Who             |
-| ------------------------------------------------------------------------------------------------------------ | --------------- |
-| Real WhatsApp in `siteConfig.contact`, then `isDemo: false` (`hello@dunepr.com` received mail on 2026-12-08) | Owner, frontend |
-| Real photos for Unit 603, the villa and the team (AI images are labelled "Illustrative image")               | Owner           |
-| Website terms of use (only voucher terms of sale exist)                                                      | Owner, planning |
-| Google Analytics id (`NEXT_PUBLIC_GA_ID`), which also turns on the cookie banner                             | Owner           |
+| Item                                                                                           | Who             |
+| ---------------------------------------------------------------------------------------------- | --------------- |
+| Real photos for Unit 603, the villa and the team (AI images are labelled "Illustrative image") | Owner           |
+| Website terms of use (only voucher terms of sale exist)                                        | Owner, planning |
+| Google Analytics id (`NEXT_PUBLIC_GA_ID`), which also turns on the cookie banner               | Owner           |
 
 ## Operations
 
@@ -31,5 +30,4 @@ Owner: pm. Open items as of 8 December 2026. "Owner" means the project owner mus
 | ------------------------------------------------------------------------------------- | ------------- |
 | Stripe account for the company; ask Stripe whether prepaid stays are accepted         | Owner         |
 | Set live keys (runbook, section 2a); sandbox purchase and refund passed on 2026-12-08 | Owner, devops |
-| Real public contact details, so buyers can reach the team                             | Owner         |
 | Who checks the panel for date requests, and how often (no notification is sent)       | Owner         |

@@ -3,16 +3,13 @@ import { redirect } from "next/navigation";
 
 import { updateInquiry } from "@/app/actions";
 import { ActionForm } from "@/app/ActionForm";
+import { Emails } from "@/app/Emails";
+import { when } from "@/lib/format";
 import { PAGE_SIZE } from "@/server/panel";
 import { LOGIN_PATH, requireAdmin } from "@/server/session";
 import { INQUIRY_STATUSES } from "@dune-prime/core/domain/inquiry";
 import { strings } from "@/lib/strings";
 
-const when = new Intl.DateTimeFormat("ko-KR", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Dubai",
-});
 const STATUSES = INQUIRY_STATUSES;
 
 export default async function InquiriesPage({
@@ -64,6 +61,7 @@ export default async function InquiriesPage({
               {inquiry.phone ? ` · ${inquiry.phone}` : ""}
             </p>
             {inquiry.message ? <p className="message">{inquiry.message}</p> : null}
+            <Emails target="inquiry" id={inquiry.id} sent={data.emails} canEmail={data.canEmail} />
           </div>
           <ActionForm action={updateInquiry} className="stack">
             <input type="hidden" name="id" value={inquiry.id} />

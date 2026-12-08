@@ -172,6 +172,32 @@ fieldset:disabled button {
   opacity: 0.5;
 }
 
+.badge {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #a4161a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.stay {
+  margin: 10px 0;
+}
+
+.stay.waiting {
+  padding-left: 10px;
+  border-left: 3px solid #a4161a;
+}
+
+summary {
+  cursor: pointer;
+}
+
 .muted {
   color: var(--mute);
 }

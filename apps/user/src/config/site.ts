@@ -7,18 +7,6 @@
  *   NEXT_PUBLIC_GA_ID          Google Analytics 4 measurement ID (G-…). Empty = no analytics and no cookie banner.
  */
 
-export interface ContactDetails {
-  /** Public email shown on the site. */
-  email: string;
-  /** Public WhatsApp number in international format, shown as written. */
-  whatsapp: string;
-  /**
-   * `true` while the values above are placeholders. Demo values are displayed
-   * but never linked, so no visitor can email or message a number we do not own.
-   */
-  isDemo: boolean;
-}
-
 export interface FeatureFlags {
   /** Guest reviews on the Story page. Turn on when real reviews exist. */
   reviews: boolean;
@@ -40,12 +28,8 @@ export const siteConfig = {
   foundingYear: 2026,
   address: { locality: "Dubai", country: "AE" },
 
-  // DEMO contact details: replace with the real public email and WhatsApp number, then set isDemo to false.
-  contact: {
-    email: "hello@dunepr.com",
-    whatsapp: "+971 50 000 0000",
-    isDemo: true,
-  } satisfies ContactDetails,
+  /** The one public contact channel besides the inquiry form. */
+  contact: { email: "hello@dunepr.com" },
 
   // Section switches (Developer Handoff v4.4, page 7).
   features: {

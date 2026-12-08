@@ -22,6 +22,13 @@ export interface Container {
   payments: string;
 }
 
+/** The configured mail provider, otherwise one that only logs. */
+export function createMailer(config: AppConfig, logger: Logger): Mailer {
+  const { resendApiKey, smtp, from } = config.mail;
+  if (resendApiKey) return new ResendMailer(resendApiKey, from);
+  return smtp ? new SmtpMailer(smtp, from) : new LogMailer(logger);
+}
+
 /** Wires adapters from configuration: real integrations when configured, logging otherwise. */
 export function buildContainer(config: AppConfig): Container {
   const logger = new ConsoleLogger(config.env === "production");
@@ -31,11 +38,7 @@ export function buildContainer(config: AppConfig): Container {
   const gateway = config.stripe && new StripeGateway(config.stripe);
   const vouchers = new VoucherService(storage.vouchers, logger, gateway);
 
-  const mailer: Mailer = config.mail.resendApiKey
-    ? new ResendMailer(config.mail.resendApiKey, config.mail.from)
-    : config.mail.smtp
-      ? new SmtpMailer(config.mail.smtp, config.mail.from)
-      : new LogMailer(logger);
+  const mailer = createMailer(config, logger);
 
   const spamGuard: SpamGuard = config.turnstileSecret
     ? new TurnstileGuard(config.turnstileSecret)

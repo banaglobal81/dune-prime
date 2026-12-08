@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { logout } from "@/app/actions";
@@ -6,18 +5,30 @@ import { requireAdmin } from "@/server/session";
 import { strings } from "@/lib/strings";
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
-  const { user } = await requireAdmin();
+  const { panel, token, user } = await requireAdmin();
+  const counts = await panel.counts(token);
+  const { newInquiries, openRequests } = counts.ok ? counts : { newInquiries: 0, openRequests: 0 };
+  const badge = (n: number) => (n ? <span className="badge">{n}</span> : null);
   return (
     <>
       <header>
         <strong>{strings.appName}</strong>
+        {/* Plain links load the page again, so the counts are current. */}
+        {/* eslint-disable @next/next/no-html-link-for-pages */}
         <nav>
-          <Link href="/">{strings.nav.inquiries}</Link>
-          <Link href="/products">{strings.nav.products}</Link>
-          <Link href="/vouchers">{strings.nav.vouchers}</Link>
-          <Link href="/users">{strings.nav.users}</Link>
-          <Link href="/account">{strings.nav.account}</Link>
+          <a href="/">
+            {strings.nav.inquiries}
+            {badge(newInquiries)}
+          </a>
+          <a href="/products">{strings.nav.products}</a>
+          <a href={openRequests ? "/vouchers?requests=1" : "/vouchers"}>
+            {strings.nav.vouchers}
+            {badge(openRequests)}
+          </a>
+          <a href="/users">{strings.nav.users}</a>
+          <a href="/account">{strings.nav.account}</a>
         </nav>
+        {/* eslint-enable @next/next/no-html-link-for-pages */}
         <form action={logout}>
           <span>{user.email}</span>
           <button type="submit" className="quiet">

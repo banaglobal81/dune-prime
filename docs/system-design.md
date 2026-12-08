@@ -17,12 +17,14 @@ team ───────────────────▶ admin   (apps/
 website ──▶ email provider (confirmation and account emails)
 website ──▶ Cloudflare Turnstile (spam check)
 website ◀─▶ Stripe (card payments for stay vouchers)
+admin ────▶ email provider (stay notices and messages from the team)
+admin ────▶ Stripe (refunds)
 ```
 
 | Part            | Technology                | Responsibility                                     |
 | --------------- | ------------------------- | -------------------------------------------------- |
 | `apps/user`     | Next.js 16, React 19      | Pre-rendered pages, inquiry and account routes     |
-| `apps/admin`    | Next.js 16, server render | Sign-in, inquiries, teammates                      |
+| `apps/admin`    | Next.js 16, server render | Sign-in, inquiries, vouchers, email, refunds       |
 | `packages/core` | TypeScript source package | Domain, database, sign-in, email, abuse protection |
 | PostgreSQL      | Railway database          | Inquiries, accounts, sessions                      |
 
@@ -127,23 +129,41 @@ terms (English required, other languages fall back to it). A paid order is the v
 - Nights are deducted when the team confirms a request or records a stay. Waiting requests also
   count against what a guest can still ask for. Cancelling a confirmed stay returns its nights.
 - A full refund or an open dispute blocks use. A partial refund does not reduce the nights: the team
-  records them as used. Refunds are made in Stripe's dashboard.
-- Neither the team nor the guest is emailed about requests or decisions (as D-010): the team checks
-  the panel and contacts the guest.
+  records them as used (without the guest email).
+- Confirming, declining, cancelling or recording a stay emails the guest in the order's language,
+  with an optional message from the team (a cancellation can be made without the email). The
+  decision is saved first; if the email fails, the panel
+  says so. The team is not emailed about requests (as D-010): the panel shows how many are waiting.
+- Refunds are made in the panel (`STRIPE_REFUND_KEY` on `admin`) or in Stripe's dashboard. The panel
+  first reads from Stripe what has already gone back; the amount must fit in what is left and the
+  confirmation must have been made against that figure, with an idempotency key. It then records the
+  new total the same way the `charge.refunded` webhook does (the larger figure wins). Each loaded
+  confirmation form has its own key: it refunds once, and a reloaded one can try again. When a
+  refund fails after it was recorded, the refund page offers to set the record to Stripe's lower
+  figure (no money moves). Disputed payments cannot be refunded there.
 
 ## 5. Team panel
 
-| Screen      | Does                                                                          |
-| ----------- | ----------------------------------------------------------------------------- |
-| `/login`    | Email and password sign-in                                                    |
-| `/`         | Inquiries, newest first, 50 per page, filter by status; edit status and owner |
-| `/products` | Create and edit voucher products, put them on sale                            |
-| `/vouchers` | Sold vouchers; confirm or decline date requests, record stays                 |
-| `/users`    | Add teammates, reset their passwords, disable and enable them                 |
-| `/account`  | Change your own password                                                      |
+| Screen                  | Does                                                                       |
+| ----------------------- | -------------------------------------------------------------------------- |
+| `/login`                | Email and password sign-in                                                 |
+| `/`                     | Inquiries, newest first, 50 per page, filter by status; edit; email sender |
+| `/products`             | Create and edit voucher products, put them on sale                         |
+| `/vouchers`             | Sold vouchers; decide date requests, record stays, email the buyer         |
+| `/vouchers/[id]/refund` | Full or partial refund, with a confirmation step                           |
+| `/users`                | Add teammates, reset their passwords, disable and enable them              |
+| `/account`              | Change your own password                                                   |
 
 Every operation goes through `apps/admin/src/server/panel.ts`, which checks the session and the
 input itself. The panel's text is Korean.
+
+The navigation shows how many inquiries are `New` and how many date requests are waiting; the
+numbers update when a page is opened, not by themselves.
+
+Emails written in the panel are plain text between a greeting and the company signature in the
+recipient's language. The address comes from the stored inquiry or order, never from the browser.
+Replies go to `MAIL_REPLY_TO`, otherwise hello@dunepr.com. Each email is listed next to its item with
+sender, time and whether the provider accepted it.
 
 Accounts have a role, `admin` or `member`. Only `admin` can use the panel; `member` is a visitor who
 signed up on the website.
@@ -160,6 +180,7 @@ signed up on the website.
 | `voucher_products`  | `id`, `nights`, `price` (fils), `valid_months`, `texts`, `published`, `created_at`, `updated_at`                                                                    |
 | `voucher_orders`    | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `valid_until`, `refunded`, `disputed_at`                         |
 | `voucher_stays`     | `id`, `order_id`, `check_in`, `nights`, `status`, `note`, `created_at`, `decided_at`                                                                                |
+| `sent_emails`       | `id`, `inquiry_id` or `order_id`, `subject`, `message`, `sent_by`, `sent_at`, `failed` (deleted with its inquiry or order)                                          |
 | `schema_migrations` | `version`, `applied_at`                                                                                                                                             |
 
 Both apps apply pending migrations on first use, under a database lock. Add a new entry in

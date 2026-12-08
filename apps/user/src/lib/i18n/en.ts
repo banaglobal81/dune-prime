@@ -317,7 +317,6 @@ export const en = {
     title: "Let’s talk.",
     lead: "Tell us whether you are an investor, an owner, a broker or a financial partner. A person replies, usually within the same day.",
     emailLabel: "Email",
-    whatsappLabel: "WhatsApp",
     hours: "Replies 9:00 to 21:00, Gulf Standard Time.",
     tabs: { form: "Inquiry form", chat: "Chat with us" },
     chatIntro: "Ask about how we operate. For partnership details, we connect you with our team.",
@@ -668,13 +667,14 @@ export const en = {
           "To keep our forms free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
           "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up, log-in and password-reset attempts. If you continue with Google, Google gives us your name, email address and an account identifier; we do not receive your Google password.",
           "If you buy a stay voucher, we record what you bought, the amount, the time you agreed to its terms, and the dates and notes you send us. You pay on Stripe’s page: we give Stripe your email address, Stripe receives your card details, and we do not receive your card number.",
+          "We keep a copy of the emails our team sends you about an inquiry or a voucher, for as long as we keep that inquiry or purchase.",
         ],
       },
       {
         heading: "How we use it",
         body: [],
         items: [
-          "to reply to your inquiry and continue the conversation you started, usually by email, phone or WhatsApp;",
+          "to reply to your inquiry and continue the conversation you started, usually by email or phone;",
           "to send you an automatic confirmation that we received your message;",
           "to keep the website and the form secure;",
           "with your consent, to understand how the site is used and improve it;",

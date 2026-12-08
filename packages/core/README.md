@@ -34,7 +34,7 @@ are set (see `apps/user/.env.example`), the server logs instead of sending.
 ## Database
 
 PostgreSQL: `inquiries`, `users`, `sessions`, `email_tokens`, `google_identities`,
-`voucher_products`, `voucher_orders`, `voucher_stays`. The tables are created and updated on first use
+`voucher_products`, `voucher_orders`, `voucher_stays`, `sent_emails`. The tables are created and updated on first use
 (`src/adapters/schema.ts`; add a new entry for every change, never edit a released one).
 
 The team moves **status** along `New → Contacted → Meeting → NDA → Materials → Agreement` and

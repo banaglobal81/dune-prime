@@ -77,7 +77,7 @@ export async function updateInquiry(_: FormState, form: FormData): Promise<FormS
       status: field(form, "status"),
       owner: field(form, "owner"),
     });
-    revalidatePath("/");
+    revalidatePath("/", "layout"); // the count of new inquiries too
     return outcome(result);
   });
 }
@@ -142,6 +142,19 @@ export async function saveProduct(_: FormState, form: FormData): Promise<FormSta
   });
 }
 
+/**
+ * Back to the list with a notice at the top: the form itself, and with the "waiting" filter
+ * its whole card, is gone once the stay is saved.
+ */
+function backToVouchers(form: FormData, emailed: boolean | null): never {
+  revalidatePath("/", "layout");
+  const search = new URLSearchParams({
+    ...(field(form, "requests") === "1" ? { requests: "1" } : {}),
+    notice: emailed === null ? "saved" : emailed ? "sent" : "unsent",
+  });
+  redirect(`/vouchers?${search}`);
+}
+
 export async function addStay(_: FormState, form: FormData): Promise<FormState> {
   return guarded(async () => {
     const { panel } = await runtime();
@@ -150,8 +163,10 @@ export async function addStay(_: FormState, form: FormData): Promise<FormState> 
       checkIn: field(form, "checkIn"),
       nights: field(form, "nights"),
       note: field(form, "note"),
+      message: field(form, "message"),
+      notify: form.get("notify") === "on",
     });
-    revalidatePath("/vouchers");
+    if (result.ok) backToVouchers(form, result.emailed);
     return outcome(result, { not_available: strings.vouchers.notAvailable });
   });
 }
@@ -159,12 +174,71 @@ export async function addStay(_: FormState, form: FormData): Promise<FormState> 
 export async function decideStay(_: FormState, form: FormData): Promise<FormState> {
   return guarded(async () => {
     const { panel } = await runtime();
+    const decision = field(form, "decision");
     const result = await panel.decideStay(
       await sessionToken(),
       field(form, "id"),
-      field(form, "decision"),
+      decision,
+      field(form, "message"),
+      decision !== "cancelled" || form.get("notify") === "on",
     );
-    revalidatePath("/vouchers");
+    if (result.ok) backToVouchers(form, result.emailed);
     return outcome(result, { not_available: strings.vouchers.notAvailable });
+  });
+}
+
+export async function sendEmail(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.sendEmail(
+      await sessionToken(),
+      field(form, "target"),
+      field(form, "id"),
+      { subject: field(form, "subject"), message: field(form, "message") },
+    );
+    // The record of the attempt is shown next to the item.
+    revalidatePath("/", "layout");
+    if (result.ok) return { done: strings.email.sent };
+    return outcome(result, {
+      invalid: strings.email.invalid,
+      no_mail: strings.email.notConfigured,
+      not_sent: strings.email.failed,
+    });
+  });
+}
+
+export async function refundOrder(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const id = field(form, "id");
+    const result = await panel.refund(await sessionToken(), id, {
+      amount: field(form, "amount"),
+      expected: field(form, "expected"),
+      attempt: field(form, "attempt"),
+      confirmed: form.get("confirmed") === "on",
+    });
+    if (result.ok) {
+      revalidatePath("/", "layout");
+      // Leaves the confirmation step, so that it cannot be pressed a second time.
+      redirect(`/vouchers/${id}/refund?done=${result.recorded ? "1" : "late"}`);
+    }
+    return outcome(result, strings.refund.errors);
+  });
+}
+
+export async function correctRefund(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const id = field(form, "id");
+    const result = await panel.correctRefund(await sessionToken(), id, {
+      expected: field(form, "expected"),
+      recorded: field(form, "recorded"),
+      confirmed: form.get("confirmed") === "on",
+    });
+    if (result.ok) {
+      revalidatePath("/", "layout");
+      redirect(`/vouchers/${id}/refund?done=corrected`);
+    }
+    return outcome(result, strings.refund.errors);
   });
 }

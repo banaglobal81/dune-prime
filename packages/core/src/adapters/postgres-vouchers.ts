@@ -157,6 +157,23 @@ export class PostgresVoucherRepository implements VoucherRepository {
     return voucher ?? null;
   }
 
+  async findByStay(stayId: string) {
+    const [voucher] = await this.vouchers(
+      `${ORDERS} WHERE o.id = (SELECT order_id FROM voucher_stays WHERE id = $1)`,
+      [stayId],
+    );
+    return voucher ?? null;
+  }
+
+  async countRequests() {
+    const { rows } = await this.pool.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM voucher_stays s
+       JOIN voucher_orders o ON o.id = s.order_id
+       WHERE s.status = 'requested' AND o.paid_at IS NOT NULL`,
+    );
+    return rows[0]?.total ?? 0;
+  }
+
   async markPaid(orderId: string, paymentIntentId: string, paidAt: Date, validUntil: string) {
     const result = await this.pool.query(
       `UPDATE voucher_orders SET payment_intent_id = $2, paid_at = $3, valid_until = $4
@@ -173,6 +190,14 @@ export class PostgresVoucherRepository implements VoucherRepository {
       [ref.orderId ?? null, ref.paymentIntentId, total],
     );
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async correctRefund(orderId: string, from: number, to: number) {
+    const result = await this.pool.query(
+      "UPDATE voucher_orders SET refunded = $3 WHERE id = $1 AND refunded = $2",
+      [orderId, from, to],
+    );
+    return result.rowCount === 1;
   }
 
   async setDispute(paymentIntentId: string, at: Date | null) {

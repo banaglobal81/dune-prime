@@ -181,8 +181,31 @@ export class VoucherService {
 
   /* The team. */
 
+  /** Lowers or raises the record to the provider's figure, if it is still `from`. */
+  async correctRefund(orderId: string, from: number, to: number): Promise<boolean> {
+    return this.repository.correctRefund(orderId, from, to);
+  }
+
   async list(query: VoucherQuery) {
     return this.repository.listPaid(query);
+  }
+
+  async find(orderId: string): Promise<Voucher | null> {
+    return this.repository.findVoucher(orderId);
+  }
+
+  async findByStay(stayId: string): Promise<Voucher | null> {
+    return this.repository.findByStay(stayId);
+  }
+
+  async countRequests(): Promise<number> {
+    return this.repository.countRequests();
+  }
+
+  /** The same record the provider's message makes: `total` is everything given back so far. */
+  async recordRefund(order: Order, total: number): Promise<boolean> {
+    const ref = { orderId: order.id, paymentIntentId: order.paymentIntentId! };
+    return this.repository.recordRefund(ref, total);
   }
 
   /** The team records a stay arranged outside the site. */

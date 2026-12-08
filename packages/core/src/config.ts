@@ -61,6 +61,9 @@ const envSchema = z.object({
   STRIPE_SECRET_KEY: z.string().trim().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
 
+  // Refunds from the admin panel: a restricted key that can only make refunds.
+  STRIPE_REFUND_KEY: z.string().trim().optional(),
+
   // Abuse protection
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(10),
@@ -84,6 +87,7 @@ export interface AppConfig {
   turnstileSecret?: string;
   google?: { clientId: string; clientSecret: string };
   stripe?: { secretKey: string; webhookSecret: string };
+  stripeRefundKey?: string;
   rateLimit: { max: number; windowMs: number };
 }
 
@@ -145,6 +149,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET
         ? { secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET }
         : undefined,
+    stripeRefundKey: env.STRIPE_REFUND_KEY,
     rateLimit: { max: env.RATE_LIMIT_MAX, windowMs: env.RATE_LIMIT_WINDOW_MINUTES * 60_000 },
   };
 }

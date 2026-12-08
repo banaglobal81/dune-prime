@@ -1,4 +1,5 @@
 import type { InquiryRecord, InquiryStatus, SupportedLocale } from "./domain/inquiry";
+import type { EmailTarget, SentEmail } from "./domain/message";
 import type { Role, TokenPurpose, User } from "./domain/user";
 import type { Order, Product, Stay, StayStatus, Voucher } from "./domain/voucher";
 
@@ -14,6 +15,7 @@ export interface InquiryRepository {
   /** Releases connections so a one-off job can exit. */
   close?(): Promise<void>;
   save(record: InquiryRecord): Promise<void>;
+  find(id: string): Promise<InquiryRecord | null>;
   /** Newest first, for the admin panel. */
   list(query: InquiryQuery): Promise<{ inquiries: InquiryRecord[]; total: number }>;
   /** False when there is no such inquiry. */
@@ -97,6 +99,10 @@ export interface VoucherRepository {
   createOrder(order: Order): Promise<void>;
   setCheckout(orderId: string, checkoutId: string): Promise<void>;
   findVoucher(orderId: string): Promise<Voucher | null>;
+  /** The voucher a stay belongs to. */
+  findByStay(stayId: string): Promise<Voucher | null>;
+  /** Date requests waiting for the team, on paid vouchers. */
+  countRequests(): Promise<number>;
   /** True only the first time, however often the payment is reported. */
   markPaid(
     orderId: string,
@@ -109,6 +115,11 @@ export interface VoucherRepository {
    * the order id or the payment. False when neither is known.
    */
   recordRefund(ref: { orderId?: string; paymentIntentId: string }, total: number): Promise<boolean>;
+  /**
+   * Sets the refunded figure, lower included, only while it is still `from`. For a refund that
+   * failed after it was recorded; `recordRefund` never lowers it.
+   */
+  correctRefund(orderId: string, from: number, to: number): Promise<boolean>;
   /** Null lifts the hold. False when the payment is not known. */
   setDispute(paymentIntentId: string, at: Date | null): Promise<boolean>;
   /** A visitor's paid vouchers, newest first. */
@@ -162,6 +173,19 @@ export interface PaymentGateway {
   readEvent(body: string, signature: string): PaymentEvent | null;
 }
 
+/** Giving money back, from the team panel. */
+export interface RefundGateway {
+  /** The money of a payment given back or on its way, as the provider has it now. */
+  refunded(paymentIntentId: string): Promise<number>;
+  /** False when the provider reports the refund as failed. The same `key` refunds once. */
+  refund(input: {
+    paymentIntentId: string;
+    orderId: string;
+    amount: number;
+    key: string;
+  }): Promise<boolean>;
+}
+
 /** What Google says about a visitor, after its signature was checked. */
 export interface GoogleClaims {
   subject: string;
@@ -199,6 +223,12 @@ export interface EmailMessage {
 export interface Mailer {
   readonly name: string;
   send(message: EmailMessage): Promise<void>;
+}
+
+export interface SentEmailRepository {
+  add(email: SentEmail): Promise<void>;
+  /** Oldest first. */
+  list(target: EmailTarget, targetIds: string[]): Promise<SentEmail[]>;
 }
 
 export interface SpamGuard {

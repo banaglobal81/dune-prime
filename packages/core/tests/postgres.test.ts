@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { PostgresSentEmailRepository } from "../src/adapters/sent-emails";
 import { PostgresUserRepository } from "../src/adapters/postgres-users";
 import { PostgresInquiryRepository } from "../src/adapters/postgres";
 import { PostgresVoucherRepository } from "../src/adapters/postgres-vouchers";
@@ -40,7 +41,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     admin = new pg.Client({ connectionString: url });
     await admin.connect();
     await admin.query(
-      "DROP TABLE IF EXISTS voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
+      "DROP TABLE IF EXISTS sent_emails, voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
     );
     repository = new PostgresInquiryRepository(url!, silentLogger);
   });
@@ -60,6 +61,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 3 },
       { version: 4 },
       { version: 5 },
+      { version: 6 },
     ]);
   });
 
@@ -239,6 +241,26 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     expect((await vouchers.findVoucher(id))?.refunded).toBe(500_000);
     expect(await vouchers.recordRefund({ paymentIntentId: "pi_none" }, 1)).toBe(false);
     expect(await vouchers.setDispute("pi_1", new Date(at))).toBe(true);
+    expect(await vouchers.correctRefund(id, 1, 0)).toBe(false); // the record has moved on
+    expect(await vouchers.correctRefund(id, 500_000, 0)).toBe(true);
+
+    expect(await vouchers.countRequests()).toBe(0);
+    expect((await vouchers.findByStay(waiting.id))?.id).toBe(id);
+
+    const emails = new PostgresSentEmailRepository(repository.pool);
+    const email = {
+      id: randomUUID(),
+      target: "order" as const,
+      targetId: id,
+      subject: "Hello",
+      message: "",
+      sentBy: "team@example.com",
+      sentAt: at,
+      failed: false,
+    };
+    await emails.add(email);
+    expect(await emails.list("order", [id])).toEqual([email]);
+    expect(await emails.list("inquiry", [id])).toEqual([]);
   });
 
   it("rejects a status outside the pipeline", async () => {

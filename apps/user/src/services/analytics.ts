@@ -4,9 +4,7 @@
  * so call sites never need to check consent themselves.
  */
 
-type AnalyticsEvent =
-  | { name: "generate_lead"; params: { inquirer_type: string; locale: string } }
-  | { name: "whatsapp_click"; params: { location: string } };
+type AnalyticsEvent = { name: "generate_lead"; params: { inquirer_type: string; locale: string } };
 
 declare global {
   interface Window {

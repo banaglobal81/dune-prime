@@ -105,6 +105,13 @@ export class PostgresInquiryRepository implements InquiryRepository {
     );
   }
 
+  async find(id: string) {
+    const { rows } = await this.pool.query<InquiryRow>("SELECT * FROM inquiries WHERE id = $1", [
+      id,
+    ]);
+    return rows[0] ? toRecord(rows[0]) : null;
+  }
+
   async list({ status, limit, offset }: InquiryQuery) {
     const filter = [status ?? null];
     const [page, count] = await Promise.all([

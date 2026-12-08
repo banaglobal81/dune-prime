@@ -1,6 +1,14 @@
+import { randomUUID } from "node:crypto";
+
 import { z } from "zod";
 
+import { stayEmail, teamEmail, type StayNotice } from "@dune-prime/core/domain/emails";
 import type { InquiryRecord } from "@dune-prime/core/domain/inquiry";
+import {
+  stayMessageSchema,
+  teamEmailSchema,
+  type SentEmail,
+} from "@dune-prime/core/domain/message";
 import {
   changePasswordSchema,
   createUserSchema,
@@ -24,6 +32,9 @@ import type { AuthService } from "@dune-prime/core/services/AuthService";
 import { BusyError } from "@dune-prime/core/services/password";
 import type { VoucherService } from "@dune-prime/core/services/VoucherService";
 
+import type { Messenger } from "./messages";
+import { amountSchema, type RefundError, type Refunds, type RefundState } from "./refunds";
+
 export const PAGE_SIZE = 50;
 const LOGIN_WINDOW_MS = 15 * 60_000;
 
@@ -36,7 +47,10 @@ export type PanelError =
   | "email_taken"
   | "own_account"
   | "not_available"
-  | "busy";
+  | "busy"
+  | "no_mail"
+  | "not_sent"
+  | RefundError;
 
 type Failure = { ok: false; error: PanelError };
 export type Result<T = object> = ({ ok: true } & T) | Failure;
@@ -49,6 +63,22 @@ const listVouchersSchema = z.object({
   page: z.number().int().min(1).max(10_000).default(1),
 });
 const decisionSchema = z.enum(["confirmed", "declined", "cancelled"]);
+const stayNoticeSchema = z.object({
+  message: stayMessageSchema,
+  notify: z.boolean().default(true),
+});
+const targetSchema = z.enum(["inquiry", "order"]);
+const refundSchema = z.object({
+  amount: amountSchema,
+  expected: z.coerce.number().int().min(0),
+  attempt: z.uuid(),
+  confirmed: z.literal(true),
+});
+const correctionSchema = z.object({
+  expected: z.coerce.number().int().min(0),
+  recorded: z.coerce.number().int().min(0),
+  confirmed: z.literal(true),
+});
 
 /** A flood of password hashing is answered, not thrown. */
 async function whenFree<T>(work: () => Promise<T>): Promise<T | Failure> {
@@ -79,6 +109,8 @@ export class AdminPanel {
     private readonly auth: AuthService,
     private readonly inquiries: InquiryRepository,
     private readonly vouchers: VoucherService,
+    private readonly messenger: Messenger,
+    private readonly refunds: Refunds,
   ) {}
 
   async login(input: unknown, ip = "unknown"): Promise<Result<{ token: string; expiresAt: Date }>> {
@@ -133,10 +165,30 @@ export class AdminPanel {
     });
   }
 
+  /** What is waiting for the team, for the navigation. */
+  async counts(
+    token: string | undefined,
+  ): Promise<Result<{ newInquiries: number; openRequests: number }>> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const [inquiries, openRequests] = await Promise.all([
+      this.inquiries.list({ status: "New", limit: 0, offset: 0 }),
+      this.vouchers.countRequests(),
+    ]);
+    return { ...done, newInquiries: inquiries.total, openRequests };
+  }
+
   async listInquiries(
     token: string | undefined,
     query: unknown,
-  ): Promise<Result<{ inquiries: InquiryRecord[]; total: number; page: number }>> {
+  ): Promise<
+    Result<{
+      inquiries: InquiryRecord[];
+      total: number;
+      page: number;
+      emails: SentEmail[];
+      canEmail: boolean;
+    }>
+  > {
     if (!(await this.admin(token))) return fail("unauthorized");
     const parsed = listInquiriesSchema.safeParse(query);
     if (!parsed.success) return fail("invalid");
@@ -146,7 +198,9 @@ export class AdminPanel {
       limit: PAGE_SIZE,
       offset: (page - 1) * PAGE_SIZE,
     });
-    return { ...done, ...result, page };
+    const ids = result.inquiries.map((inquiry) => inquiry.id);
+    const emails = await this.messenger.history("inquiry", ids);
+    return { ...done, ...result, page, emails, canEmail: this.messenger.ready };
   }
 
   async updateInquiry(token: string | undefined, id: string, input: unknown): Promise<Result> {
@@ -203,7 +257,16 @@ export class AdminPanel {
   async listVouchers(
     token: string | undefined,
     query: unknown,
-  ): Promise<Result<{ vouchers: Voucher[]; total: number; page: number }>> {
+  ): Promise<
+    Result<{
+      vouchers: Voucher[];
+      total: number;
+      page: number;
+      emails: SentEmail[];
+      canEmail: boolean;
+      canRefund: boolean;
+    }>
+  > {
     if (!(await this.admin(token))) return fail("unauthorized");
     const parsed = listVouchersSchema.safeParse(query);
     if (!parsed.success) return fail("invalid");
@@ -213,21 +276,151 @@ export class AdminPanel {
       limit: PAGE_SIZE,
       offset: (page - 1) * PAGE_SIZE,
     });
-    return { ...done, ...result, page };
+    const ids = result.vouchers.map((voucher) => voucher.id);
+    const emails = await this.messenger.history("order", ids);
+    const can = { canEmail: this.messenger.ready, canRefund: this.refunds.ready };
+    return { ...done, ...result, page, emails, ...can };
   }
 
-  async addStay(token: string | undefined, input: unknown): Promise<Result> {
-    if (!(await this.admin(token))) return fail("unauthorized");
+  /* `emailed` in the next two: null when no email was asked for, false when it was not sent. */
+
+  async addStay(
+    token: string | undefined,
+    input: unknown,
+  ): Promise<Result<{ emailed: boolean | null }>> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
     const parsed = teamStaySchema.safeParse(input);
-    if (!parsed.success) return fail("invalid");
-    return (await this.vouchers.addStay(parsed.data)) ? done : fail("not_available");
+    const notice = stayNoticeSchema.safeParse(input);
+    if (!parsed.success || !notice.success) return fail("invalid");
+    if (!(await this.vouchers.addStay(parsed.data))) return fail("not_available");
+    const { message, notify } = notice.data;
+    if (!notify) return { ...done, emailed: null };
+    const emailed = await this.tellGuest(user, "recorded", message, async () => {
+      const voucher = await this.vouchers.find(parsed.data.orderId);
+      return voucher && { voucher, stay: parsed.data };
+    });
+    return { ...done, emailed };
   }
 
-  async decideStay(token: string | undefined, id: string, decision: unknown): Promise<Result> {
-    if (!(await this.admin(token))) return fail("unauthorized");
+  async decideStay(
+    token: string | undefined,
+    id: string,
+    decision: unknown,
+    message?: unknown,
+    /** Only a cancellation can be made without telling the guest. */
+    notify: unknown = true,
+  ): Promise<Result<{ emailed: boolean | null }>> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
     const parsed = decisionSchema.safeParse(decision);
-    if (!parsed.success) return fail("invalid");
+    const words = stayMessageSchema.safeParse(message);
+    const tell = z.boolean().safeParse(notify);
+    if (!parsed.success || !words.success || !tell.success) return fail("invalid");
     const changed = isId(id) && (await this.vouchers.decideStay(id, parsed.data));
-    return changed ? done : fail("not_available");
+    if (!changed) return fail("not_available");
+    if (parsed.data === "cancelled" && !tell.data) return { ...done, emailed: null };
+    const stayId = id.toLowerCase();
+    const emailed = await this.tellGuest(user, parsed.data, words.data, async () => {
+      const voucher = await this.vouchers.findByStay(stayId);
+      const stay = voucher?.stays.find((s) => s.id === stayId);
+      return voucher && stay ? { voucher, stay } : null;
+    });
+    return { ...done, emailed };
+  }
+
+  /** The decision is already saved: whatever goes wrong here only means "not sent". */
+  private async tellGuest(
+    user: User,
+    notice: StayNotice,
+    message: string,
+    find: () => Promise<{ voucher: Voucher; stay: { checkIn: string; nights: number } } | null>,
+  ): Promise<boolean> {
+    try {
+      const found = await find();
+      if (!found) return false;
+      const { voucher, stay } = found;
+      const about = { target: "order", targetId: voucher.id, message, sentBy: user.email } as const;
+      const email = stayEmail(voucher, notice, stay, message, this.messenger.replyTo);
+      return await this.messenger.send(about, email);
+    } catch (error) {
+      console.error("Stay notice failed:", error instanceof Error ? error.message : error);
+      return false;
+    }
+  }
+
+  /** An email the team writes to an inquiry's sender or a voucher's buyer. */
+  async sendEmail(
+    token: string | undefined,
+    target: unknown,
+    id: string,
+    input: unknown,
+  ): Promise<Result> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const kind = targetSchema.safeParse(target);
+    const parsed = teamEmailSchema.safeParse(input);
+    if (!kind.success || !parsed.success) return fail("invalid");
+    if (!isId(id)) return fail("not_found");
+    const recipient = await this.recipient(kind.data, id.toLowerCase());
+    if (!recipient) return fail("not_found");
+    if (!this.messenger.ready) return fail("no_mail");
+    const { subject, message } = parsed.data;
+    const { to, locale } = recipient;
+    const sent = await this.messenger.send(
+      { target: kind.data, targetId: id.toLowerCase(), message, sentBy: user.email },
+      teamEmail(to, locale, subject, message, this.messenger.replyTo),
+    );
+    return sent ? done : fail("not_sent");
+  }
+
+  /** The address and language always come from the stored item, never from the browser. */
+  private async recipient(target: "inquiry" | "order", id: string) {
+    if (target === "inquiry") {
+      const inquiry = await this.inquiries.find(id);
+      return inquiry && { to: inquiry.email, locale: inquiry.locale };
+    }
+    const voucher = await this.vouchers.find(id);
+    return voucher?.paidAt ? { to: voucher.buyer.email, locale: voucher.locale } : null;
+  }
+
+  /** `attempt` belongs to the one confirmation form this answer is shown in. */
+  async refundState(
+    token: string | undefined,
+    orderId: string,
+  ): Promise<Result<RefundState & { attempt: string }>> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    if (!isId(orderId)) return fail("not_found");
+    const state = await this.refunds.state(orderId.toLowerCase());
+    return typeof state === "string" ? fail(state) : { ...done, ...state, attempt: randomUUID() };
+  }
+
+  /** Moves real money. `confirmed` is the teammate's explicit tick on the confirmation step. */
+  async refund(
+    token: string | undefined,
+    orderId: string,
+    input: unknown,
+  ): Promise<Result<{ recorded: boolean }>> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = refundSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    if (!isId(orderId)) return fail("not_found");
+    const { amount, expected, attempt } = parsed.data;
+    const id = orderId.toLowerCase();
+    const result = await this.refunds.refund(id, amount, expected, attempt, user.id);
+    return typeof result === "string" ? fail(result) : { ...done, ...result };
+  }
+
+  /** Sets the refunded record to the provider's lower figure. No money moves. */
+  async correctRefund(token: string | undefined, orderId: string, input: unknown): Promise<Result> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = correctionSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    if (!isId(orderId)) return fail("not_found");
+    const { expected, recorded } = parsed.data;
+    const result = await this.refunds.correct(orderId.toLowerCase(), expected, recorded, user.id);
+    return result === true ? done : fail(result);
   }
 }
