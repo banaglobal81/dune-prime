@@ -5,6 +5,7 @@ import { AccountForm } from "@/components/account/AccountForm";
 import styles from "@/components/account/Account.module.css";
 import { GoogleButton } from "@/components/account/GoogleButton";
 import { GoogleSignUp } from "@/components/account/GoogleSignUp";
+import { MemberInquiries } from "@/components/account/MemberInquiries";
 import { PageShell } from "@/components/layout/PageShell";
 import { Section } from "@/components/ui/Section";
 import { MyVouchers } from "@/components/vouchers/MyVouchers";
@@ -25,6 +26,7 @@ export function AccountPage({ locale, route }: { locale: LanguageCode; route: Ac
       <>
         <AccountDetails locale={locale} copy={copy} />
         <MyVouchers locale={locale} copy={dict.vouchers} onSale={vouchersOnSale()} />
+        <MemberInquiries locale={locale} copy={dict.memberInquiries} />
       </>
     ) : route === "google" ? (
       <GoogleSignUp locale={locale} copy={copy} />

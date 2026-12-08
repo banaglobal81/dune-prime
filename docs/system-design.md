@@ -5,7 +5,8 @@ Status: describes the code as of 8 December 2026. Owner: backend.
 ## 1. What the system does
 
 The public website of Dune Prime Holiday Homes (Dubai) in five languages, an inquiry form, visitor
-accounts, prepaid stay cards ("vouchers" in code and routes), and a team panel where inquiries and vouchers are handled.
+accounts, prepaid stay cards ("vouchers" in code and routes), one-to-one inquiries from members, and a
+team panel where inquiries and vouchers are handled.
 
 ## 2. Parts
 
@@ -142,8 +143,8 @@ that any order refers to is only marked deleted (`deleted_at`), and its cards ar
   expires after 31 minutes; the other 5 are for its message to arrive. Buying the same card again
   within 25 minutes shows the open page instead of a new one. An order whose page could not be
   opened is removed.
-- Policy refund: the buyer asks by the end of the 14th Dubai day after the payment date. The team
-  enters that day (from the payment date to today; stored as `policy_requested_on`). For a card with
+- Policy refund: the buyer asks, by a one-to-one inquiry (section 4c), by the end of the 14th Dubai
+  day after the payment date. The team enters that day (from the payment date to today; stored as `policy_requested_on`). For a card with
   no confirmed deduction and nothing refunded, 95% goes back and the card is closed for good
   (`policy_refunded_at`): balance zero, shown as refunded, no exception refund, and later
   `charge.refunded` messages do not open it. One per account (a unique index). The shop tells a
@@ -171,12 +172,31 @@ that any order refers to is only marked deleted (`deleted_at`), and its cards ar
   figure (no money moves; a card closed for a policy refund that failed opens again). Disputed
   payments cannot be refunded there.
 
+## 4c. One-to-one inquiries
+
+A signed-in member writes to the team in "My account", optionally naming one of their own paid
+cards, and reads the answer there. It is how a refund is asked for. Nothing is emailed in either
+direction, and it works whether or not Stripe is set. Separate from the public inquiry form
+(section 4).
+
+| Route                         | Does                                                       |
+| ----------------------------- | ---------------------------------------------------------- |
+| `GET /api/member-inquiries/`  | The member's latest 50 inquiries, and their cards          |
+| `POST /api/member-inquiries/` | Stores a message (2,000 characters), 10 an hour per member |
+
+- A card that is not the member's own is refused.
+- The team answers in the panel (5,000 characters) and can correct an answer. A form loaded before
+  another answer was saved is refused.
+- The panel links to the card's refund page with the inquiry's Dubai date as the request date; the
+  refund rules are checked there as for any date.
+
 ## 5. Team panel
 
 | Screen                  | Does                                                                       |
 | ----------------------- | -------------------------------------------------------------------------- |
 | `/login`                | Email and password sign-in                                                 |
 | `/`                     | Inquiries, newest first, 50 per page, filter by status; edit; email sender |
+| `/member-inquiries`     | Members' one-to-one inquiries; filter waiting ones, answer, open refund    |
 | `/products`             | Create, edit and delete card products, show or hide them on the site       |
 | `/vouchers`             | Sold cards, search by serial; decide requests, deduct, email the buyer     |
 | `/vouchers/[id]/refund` | Policy refund, or an exception refund of any unused amount                 |
@@ -186,7 +206,8 @@ that any order refers to is only marked deleted (`deleted_at`), and its cards ar
 Every operation goes through `apps/admin/src/server/panel.ts`, which checks the session and the
 input itself. The panel's text is Korean.
 
-The navigation shows how many inquiries are `New` and how many date requests are waiting; the
+The navigation shows how many inquiries are `New`, how many one-to-one inquiries are unanswered and
+how many date requests are waiting; the
 numbers update when a page is opened, not by themselves.
 
 Emails written in the panel are plain text between a greeting and the company signature in the
@@ -210,6 +231,7 @@ signed up on the website.
 | `voucher_orders`    | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `serial`, `valid_until`, `refunded`, refund hold, `disputed_at`, `policy_refunded_at`, `policy_requested_on` |
 | `voucher_stays`     | `id`, `order_id`, `check_in`, `nights`, `status`, `amount`, `note`, `created_at`, `decided_at`                                                                                                                  |
 | `sent_emails`       | `id`, `inquiry_id` or `order_id`, `subject`, `message`, `sent_by`, `sent_at`, `failed` (deleted with its inquiry or order)                                                                                      |
+| `member_inquiries`  | `id`, `user_id` (deleted with the account), `order_id` (optional), `message`, `created_at`, `answer`, `answered_at`, `answered_by`                                                                              |
 | `schema_migrations` | `version`, `applied_at`                                                                                                                                                                                         |
 
 Both apps apply pending migrations on first use, under a database lock. Add a new entry in

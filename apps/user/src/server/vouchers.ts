@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import { purchaseEmail } from "@dune-prime/core/domain/emails";
 import { SUPPORTED_LOCALES, type SupportedLocale } from "@dune-prime/core/domain/inquiry";
-import type { User } from "@dune-prime/core/domain/user";
 import {
   balanceOf,
   checkoutSchema,
@@ -19,10 +18,9 @@ import type { VoucherService } from "@dune-prime/core/services/VoucherService";
 
 import { localizedPath } from "../lib/i18n/routes";
 import type { ProductList, ProductView, VoucherView } from "../lib/vouchers";
-import { isJson, readLimited, reply } from "./http";
-import { readCookie, sessionCookies } from "./session-cookies";
+import { readLimited, reply } from "./http";
+import { memberRequests } from "./member-requests";
 
-const MAX_BODY_BYTES = 8 * 1024;
 const MAX_EVENT_BYTES = 512 * 1024;
 
 const orderSchema = z.object({ orderId: z.uuid() });
@@ -51,51 +49,10 @@ const localeOf = (request: Request): SupportedLocale => {
  */
 export function createVoucherHandlers(deps: Deps) {
   const { auth, vouchers, mailer, replyTo, siteUrl, logger } = deps;
-  const cookieName = sessionCookies(deps.secureCookies).name;
+  const { guarded, member, post } = memberRequests(deps);
   const checkouts = new RateLimiter(10, 15 * 60_000);
   const confirms = new RateLimiter(20, 15 * 60_000);
   const requests = new RateLimiter(20, 60 * 60_000);
-
-  async function guarded(path: string, work: () => Promise<Response>): Promise<Response> {
-    try {
-      return await work();
-    } catch (error) {
-      logger.error("Unhandled error", {
-        error: error instanceof Error ? error.message : String(error),
-        path,
-      });
-      return reply(500, { error: "server_error" });
-    }
-  }
-
-  async function member(request: Request): Promise<User | null> {
-    const token = readCookie(request, cookieName);
-    const user = token ? await auth.authenticate(token) : null;
-    return user?.role === "member" ? user : null;
-  }
-
-  /** A signed-in member's JSON request, within its limit, or the response that rejects it. */
-  async function post<T>(
-    request: Request,
-    schema: z.ZodType<T>,
-    limit: RateLimiter,
-  ): Promise<{ user: User; data: T } | Response> {
-    if (!isJson(request)) return reply(415, { error: "unsupported_media_type" });
-    const user = await member(request);
-    if (!user) return reply(401, { error: "signed_out" });
-    const wait = limit.hit(user.id);
-    if (wait) return reply(429, { error: "rate_limited" }, { "Retry-After": String(wait) });
-    const text = await readLimited(request, MAX_BODY_BYTES);
-    if (text === null) return reply(413, { error: "too_large" });
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      return reply(400, { error: "invalid" });
-    }
-    const parsed = schema.safeParse(body);
-    return parsed.success ? { user, data: parsed.data } : reply(400, { error: "invalid" });
-  }
 
   /** In the background: the voucher exists whether or not the email gets through. */
   function announce(voucher: Voucher | null): void {

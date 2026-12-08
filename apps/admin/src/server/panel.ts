@@ -5,6 +5,10 @@ import { z } from "zod";
 import { stayEmail, teamEmail, type StayNotice } from "@dune-prime/core/domain/emails";
 import type { InquiryRecord } from "@dune-prime/core/domain/inquiry";
 import {
+  memberAnswerSchema,
+  type MemberInquiryEntry,
+} from "@dune-prime/core/domain/member-inquiry";
+import {
   stayMessageSchema,
   teamEmailSchema,
   type SentEmail,
@@ -28,7 +32,7 @@ import {
   type Product,
   type Voucher,
 } from "@dune-prime/core/domain/voucher";
-import type { InquiryRepository } from "@dune-prime/core/ports";
+import type { InquiryRepository, MemberInquiryRepository } from "@dune-prime/core/ports";
 import { RateLimiter } from "@dune-prime/core/security/rateLimit";
 import type { AuthService } from "@dune-prime/core/services/AuthService";
 import { BusyError } from "@dune-prime/core/services/password";
@@ -63,6 +67,10 @@ const isId = (id: string) => z.uuid().safeParse(id).success;
 const listVouchersSchema = z.object({
   openRequests: z.boolean().default(false),
   serial: z.string().max(40).default("").transform(serialSearch),
+  page: z.number().int().min(1).max(10_000).default(1),
+});
+const listMemberInquiriesSchema = z.object({
+  waiting: z.boolean().default(false),
   page: z.number().int().min(1).max(10_000).default(1),
 });
 const decisionSchema = z.enum(["confirmed", "declined", "cancelled"]);
@@ -118,6 +126,7 @@ export class AdminPanel {
     private readonly vouchers: VoucherService,
     private readonly messenger: Messenger,
     private readonly refunds: Refunds,
+    private readonly memberInquiries: MemberInquiryRepository,
   ) {}
 
   async login(input: unknown, ip = "unknown"): Promise<Result<{ token: string; expiresAt: Date }>> {
@@ -175,13 +184,68 @@ export class AdminPanel {
   /** What is waiting for the team, for the navigation. */
   async counts(
     token: string | undefined,
-  ): Promise<Result<{ newInquiries: number; openRequests: number }>> {
+  ): Promise<
+    Result<{ newInquiries: number; openRequests: number; waitingMemberInquiries: number }>
+  > {
     if (!(await this.admin(token))) return fail("unauthorized");
-    const [inquiries, openRequests] = await Promise.all([
+    const [inquiries, openRequests, waiting] = await Promise.all([
       this.inquiries.list({ status: "New", limit: 0, offset: 0 }),
       this.vouchers.countRequests(),
+      this.memberInquiries.list({ waiting: true, limit: 0, offset: 0 }),
     ]);
-    return { ...done, newInquiries: inquiries.total, openRequests };
+    return {
+      ...done,
+      newInquiries: inquiries.total,
+      openRequests,
+      waitingMemberInquiries: waiting.total,
+    };
+  }
+
+  /** Members' one-to-one inquiries, each with the stay card it names. */
+  async listMemberInquiries(
+    token: string | undefined,
+    query: unknown,
+  ): Promise<
+    Result<{
+      inquiries: (MemberInquiryEntry & { card: Voucher | null })[];
+      total: number;
+      page: number;
+      canRefund: boolean;
+    }>
+  > {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const parsed = listMemberInquiriesSchema.safeParse(query);
+    if (!parsed.success) return fail("invalid");
+    const { waiting, page } = parsed.data;
+    const result = await this.memberInquiries.list({
+      waiting,
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+    });
+    const inquiries = await Promise.all(
+      result.inquiries.map(async (inquiry) => ({
+        ...inquiry,
+        card: inquiry.orderId ? await this.vouchers.find(inquiry.orderId) : null,
+      })),
+    );
+    return { ...done, inquiries, total: result.total, page, canRefund: this.refunds.ready };
+  }
+
+  /** The answer is shown to the member in "My account"; nothing is emailed. */
+  async answerMemberInquiry(
+    token: string | undefined,
+    id: string,
+    input: unknown,
+  ): Promise<Result> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = memberAnswerSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    if (!isId(id)) return fail("not_found");
+    const { answer, previous } = parsed.data;
+    const reply = { answer, by: user.email, at: new Date().toISOString() };
+    const saved = await this.memberInquiries.answer(id.toLowerCase(), reply, previous || null);
+    return saved ? done : fail("not_available");
   }
 
   async listInquiries(

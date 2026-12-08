@@ -153,4 +153,20 @@ export const MIGRATIONS: readonly string[] = [
      ADD COLUMN policy_requested_on date;
    CREATE UNIQUE INDEX voucher_orders_policy_refund ON voucher_orders (user_id)
      WHERE policy_refunded_at IS NOT NULL;`,
+  // One-to-one inquiries from "My account". They go with their account.
+  `CREATE TABLE member_inquiries (
+     id          uuid        PRIMARY KEY,
+     user_id     uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+     order_id    uuid        REFERENCES voucher_orders (id) ON DELETE SET NULL,
+     message     text        NOT NULL,
+     created_at  timestamptz NOT NULL,
+     answer      text,
+     answered_at timestamptz,
+     answered_by text,
+     CHECK (num_nonnulls(answer, answered_at, answered_by) IN (0, 3))
+   );
+   CREATE INDEX member_inquiries_user_id ON member_inquiries (user_id, created_at DESC);
+   CREATE INDEX member_inquiries_created_at ON member_inquiries (created_at DESC);
+   CREATE INDEX member_inquiries_waiting ON member_inquiries (created_at DESC)
+     WHERE answered_at IS NULL;`,
 ];

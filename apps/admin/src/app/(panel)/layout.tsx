@@ -7,7 +7,9 @@ import { strings } from "@/lib/strings";
 export default async function PanelLayout({ children }: { children: ReactNode }) {
   const { panel, token, user } = await requireAdmin();
   const counts = await panel.counts(token);
-  const { newInquiries, openRequests } = counts.ok ? counts : { newInquiries: 0, openRequests: 0 };
+  const { newInquiries, openRequests, waitingMemberInquiries } = counts.ok
+    ? counts
+    : { newInquiries: 0, openRequests: 0, waitingMemberInquiries: 0 };
   const badge = (n: number) => (n ? <span className="badge">{n}</span> : null);
   return (
     <>
@@ -19,6 +21,10 @@ export default async function PanelLayout({ children }: { children: ReactNode })
           <a href="/">
             {strings.nav.inquiries}
             {badge(newInquiries)}
+          </a>
+          <a href={waitingMemberInquiries ? "/member-inquiries?waiting=1" : "/member-inquiries"}>
+            {strings.nav.memberInquiries}
+            {badge(waitingMemberInquiries)}
           </a>
           <a href="/products">{strings.nav.products}</a>
           <a href={openRequests ? "/vouchers?requests=1" : "/vouchers"}>

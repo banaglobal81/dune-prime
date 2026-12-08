@@ -78,3 +78,4 @@ is public: record no secrets, internal addresses, account names of the panel, or
 | A member reaches only their own vouchers                         | `services/VoucherService.ts`       |
 | A card cannot be overspent by simultaneous changes (row lock)    | `adapters/postgres-vouchers.ts`    |
 | Signed-in member, exact JSON type, size and rate limits on POSTs | `apps/user/src/server/vouchers.ts` |
+| One-to-one inquiries: the same checks, own cards only            | `server/member-inquiries.ts`       |

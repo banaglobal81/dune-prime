@@ -77,6 +77,9 @@ are still listed, with a link to the inquiry form instead of payment. Locally, u
 `stripe listen --forward-to localhost:3000/api/stripe/webhook/`. Flow and rules:
 [system design](../../docs/system-design.md), section 4b.
 
+"My account" also has the one-to-one inquiry (`/api/member-inquiries/`), used to ask for a refund;
+the team answers in the panel and nothing is emailed (system design, section 4c).
+
 ## Switches and placeholders
 
 Section switches in `src/config/site.ts` → `features`:

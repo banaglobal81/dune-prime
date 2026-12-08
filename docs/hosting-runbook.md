@@ -120,7 +120,13 @@ in the `Postgres` service, with the address in lower case:
 DELETE FROM users WHERE email = 'visitor@example.com' AND role = 'member';
 ```
 
-Their sessions are deleted with it.
+Their sessions and one-to-one inquiries, with the answers, are deleted with it.
 
 An account with a voucher order cannot be deleted this way. Unpaid orders (`paid_at IS NULL`) may be
-removed first; paid ones are accounting records, so ask the owner.
+removed first; paid ones are accounting records, so ask the owner. While such an account is kept,
+delete its one-to-one inquiries:
+
+```sql
+DELETE FROM member_inquiries WHERE user_id =
+  (SELECT id FROM users WHERE email = 'visitor@example.com' AND role = 'member');
+```

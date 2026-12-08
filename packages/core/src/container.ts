@@ -4,7 +4,13 @@ import { StripeGateway } from "./adapters/stripe";
 import { AllowAllGuard, TurnstileGuard } from "./adapters/turnstile";
 import type { AppConfig } from "./config";
 import { createStorage } from "./storage";
-import type { InquiryRepository, Logger, Mailer, SpamGuard } from "./ports";
+import type {
+  InquiryRepository,
+  Logger,
+  Mailer,
+  MemberInquiryRepository,
+  SpamGuard,
+} from "./ports";
 import type { AuthService } from "./services/AuthService";
 import { InquiryService } from "./services/InquiryService";
 import { VoucherService } from "./services/VoucherService";
@@ -18,6 +24,7 @@ export interface Container {
   inquiries: InquiryService;
   auth: AuthService;
   vouchers: VoucherService;
+  memberInquiries: MemberInquiryRepository;
   /** "stripe", or "none" when vouchers cannot be bought. */
   payments: string;
 }
@@ -34,7 +41,7 @@ export function buildContainer(config: AppConfig): Container {
   const logger = new ConsoleLogger(config.env === "production");
 
   const storage = createStorage(config, logger);
-  const { repository, auth } = storage;
+  const { repository, auth, memberInquiries } = storage;
   const gateway = config.stripe && new StripeGateway(config.stripe);
   const vouchers = new VoucherService(storage.vouchers, logger, gateway);
 
@@ -71,6 +78,7 @@ export function buildContainer(config: AppConfig): Container {
     inquiries,
     auth,
     vouchers,
+    memberInquiries,
     payments,
   };
 }

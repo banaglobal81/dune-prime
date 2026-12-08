@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { MemoryMemberInquiryRepository } from "@dune-prime/core/adapters/member-inquiries";
 import { MemorySentEmailRepository } from "@dune-prime/core/adapters/sent-emails";
 import { MemoryUserRepository } from "@dune-prime/core/adapters/memory-users";
 import { MemoryVoucherRepository } from "@dune-prime/core/adapters/memory-vouchers";
@@ -25,6 +26,7 @@ const ADMIN = { email: "boss@example.com", password: "correct-horse-battery" };
 const ID = "3f1c2b7a-9d4e-4c1a-8b2f-0a1b2c3d4e5f";
 
 let panel: AdminPanel;
+let memberInquiries: MemoryMemberInquiryRepository;
 let users: MemoryUserRepository;
 let clock: Date;
 let vouchers: MemoryVoucherRepository;
@@ -71,7 +73,8 @@ beforeEach(async () => {
     mailer,
   );
   const refunds = new Refunds(service, silentLogger, stripe);
-  panel = new AdminPanel(auth, repository, service, messenger, refunds);
+  memberInquiries = new MemoryMemberInquiryRepository(async (id) => users.findById(id));
+  panel = new AdminPanel(auth, repository, service, messenger, refunds, memberInquiries);
 });
 
 async function signIn(email = ADMIN.email, password = ADMIN.password): Promise<string> {
@@ -666,5 +669,63 @@ describe("policy refund", () => {
     await exception(token);
     expect(balanceOf(await card(token))).toBe(499_000);
     expect(await send(token)).toMatchObject({ error: "not_eligible" });
+  });
+});
+
+describe("members' one-to-one inquiries", () => {
+  const INQUIRY = randomUUID();
+
+  async function asked() {
+    await sold();
+    const { userId } = (await vouchers.findVoucher(ORDER))!;
+    await memberInquiries.add({
+      id: INQUIRY,
+      userId,
+      orderId: ORDER,
+      message: "Please refund this card.",
+      createdAt: clock.toISOString(),
+    });
+  }
+
+  it("needs a team session", async () => {
+    await asked();
+    const refused = { ok: false, error: "unauthorized" };
+    expect(await panel.listMemberInquiries("nope", {})).toEqual(refused);
+    expect(await panel.answerMemberInquiry(undefined, INQUIRY, { answer: "Hi" })).toEqual(refused);
+  });
+
+  it("lists what is waiting with the card, and answers without sending mail", async () => {
+    await asked();
+    const token = await signIn();
+    expect(await panel.counts(token)).toMatchObject({ waitingMemberInquiries: 1 });
+    expect(await panel.listMemberInquiries(token, { waiting: true })).toMatchObject({
+      total: 1,
+      inquiries: [{ id: INQUIRY, card: { serial: "DP-ABCD-EFGH-JKMN" } }],
+    });
+
+    for (const answer of ["  ", "a".repeat(5001)]) {
+      expect(await panel.answerMemberInquiry(token, INQUIRY, { answer })).toEqual({
+        ok: false,
+        error: "invalid",
+      });
+    }
+    expect(await panel.answerMemberInquiry(token, "x", { answer: "Hi" })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(await panel.answerMemberInquiry(token, INQUIRY, { answer: "Done." })).toEqual({
+      ok: true,
+    });
+    // A form loaded before that answer does not overwrite it.
+    expect(await panel.answerMemberInquiry(token, INQUIRY, { answer: "Other" })).toEqual({
+      ok: false,
+      error: "not_available",
+    });
+    const [saved] = await memberInquiries.listByUser((await vouchers.findVoucher(ORDER))!.userId);
+    expect(saved).toMatchObject({ answer: "Done.", answeredBy: ADMIN.email });
+    const edit = { answer: "Corrected.", previous: saved!.answeredAt };
+    expect(await panel.answerMemberInquiry(token, INQUIRY, edit)).toEqual({ ok: true });
+    expect(await panel.counts(token)).toMatchObject({ waitingMemberInquiries: 0 });
+    expect(mailer.sent).toEqual([]);
   });
 });

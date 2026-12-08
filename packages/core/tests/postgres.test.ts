@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { PostgresMemberInquiryRepository } from "../src/adapters/member-inquiries";
 import { PostgresSentEmailRepository } from "../src/adapters/sent-emails";
 import { PostgresUserRepository } from "../src/adapters/postgres-users";
 import { PostgresInquiryRepository } from "../src/adapters/postgres";
@@ -42,7 +43,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     admin = new pg.Client({ connectionString: url });
     await admin.connect();
     await admin.query(
-      "DROP TABLE IF EXISTS sent_emails, voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
+      "DROP TABLE IF EXISTS member_inquiries, sent_emails, voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
     );
     repository = new PostgresInquiryRepository(url!, silentLogger);
   });
@@ -66,6 +67,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 7 },
       { version: 8 },
       { version: 9 },
+      { version: 10 },
     ]);
   });
 
@@ -382,6 +384,50 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     expect(await vouchers.claimPolicyRefund(closed.id, now, "2026-12-08")).toBe(false);
     expect(await vouchers.correctRefund(closed.id, 95_000, 0, true)).toBe(true);
     expect(await vouchers.hasPolicyRefund(userId)).toBe(false);
+  });
+
+  it("keeps one-to-one inquiries and removes them with their account", async () => {
+    const inquiries = new PostgresMemberInquiryRepository(repository.pool);
+    const userId = randomUUID();
+    await new PostgresUserRepository(repository.pool).create({
+      id: userId,
+      email: "asks@example.com",
+      name: "Asks",
+      role: "member",
+      createdAt: "2026-12-08T00:00:00.000Z",
+    });
+    const inquiry = {
+      id: randomUUID(),
+      userId,
+      message: "'); DROP TABLE users; -- 환불",
+      createdAt: "2026-12-08T10:00:00.000Z",
+    };
+    await inquiries.add(inquiry);
+    expect(await inquiries.listByUser(userId)).toEqual([inquiry]);
+    expect(await inquiries.list({ waiting: true, limit: 0, offset: 0 })).toMatchObject({
+      total: 1,
+    });
+
+    const at = "2026-12-08T11:00:00.123Z";
+    const reply = { answer: "Yes.", by: "boss@example.com", at };
+    expect(await inquiries.answer(inquiry.id, reply, null)).toBe(true);
+    expect(await inquiries.answer(inquiry.id, reply, null)).toBe(false);
+    expect(await inquiries.answer(inquiry.id, { ...reply, answer: "No." }, at)).toBe(true);
+    expect(await inquiries.list({ waiting: true, limit: 10, offset: 0 })).toMatchObject({
+      total: 0,
+    });
+    expect((await inquiries.list({ waiting: false, limit: 10, offset: 0 })).inquiries).toEqual([
+      {
+        ...inquiry,
+        answer: "No.",
+        answeredBy: "boss@example.com",
+        answeredAt: at,
+        member: { name: "Asks", email: "asks@example.com" },
+      },
+    ]);
+
+    await admin.query("DELETE FROM users WHERE id = $1", [userId]);
+    expect(await inquiries.listByUser(userId)).toEqual([]);
   });
 
   it("turns night voucher products into unpublished cards, and refuses paid vouchers", async () => {

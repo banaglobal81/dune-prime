@@ -297,3 +297,28 @@ export async function correctRefund(_: FormState, form: FormData): Promise<FormS
     return outcome(result, strings.refund.errors);
   });
 }
+
+export async function answerMemberInquiry(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.answerMemberInquiry(await sessionToken(), field(form, "id"), {
+      answer: field(form, "answer"),
+      previous: field(form, "previous"),
+    });
+    if (result.ok) {
+      revalidatePath("/", "layout");
+      // With the "waiting" filter the card is gone, so the notice is shown on the list.
+      const page = Math.floor(Number(field(form, "page")));
+      const search = new URLSearchParams({
+        ...(field(form, "waiting") === "1" ? { waiting: "1" } : {}),
+        ...(page > 1 ? { page: String(page) } : {}),
+        saved: "1",
+      });
+      redirect(`/member-inquiries?${search}`);
+    }
+    return outcome(result, {
+      invalid: strings.memberInquiries.invalid,
+      not_available: strings.memberInquiries.changed,
+    });
+  });
+}

@@ -14,7 +14,8 @@ import { Refunds } from "./refunds";
 async function start() {
   const config = loadConfig();
   const logger = new ConsoleLogger(config.env === "production");
-  const { repository, auth, vouchers, sentEmails } = createStorage(config, logger);
+  const storage = createStorage(config, logger);
+  const { repository, auth, vouchers, sentEmails, memberInquiries } = storage;
   // No payment gateway here: nothing is sold in the panel. Refunds have their own key.
   const voucherService = new VoucherService(vouchers, logger);
   const mailer = createMailer(config, logger);
@@ -37,7 +38,14 @@ async function start() {
     await repository.close?.().catch(() => undefined);
     throw error;
   }
-  const panel = new AdminPanel(auth, repository, voucherService, messenger, refunds);
+  const panel = new AdminPanel(
+    auth,
+    repository,
+    voucherService,
+    messenger,
+    refunds,
+    memberInquiries,
+  );
   return { panel, storage: repository.name };
 }
 

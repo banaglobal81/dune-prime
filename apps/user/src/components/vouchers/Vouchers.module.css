@@ -179,6 +179,7 @@ summary.label {
 }
 
 .request input,
+.request select,
 .request textarea {
   width: 100%;
   padding: 10px 12px;
@@ -187,6 +188,28 @@ summary.label {
   color: #fff;
   color-scheme: dark;
   font: inherit;
+}
+
+.request select option {
+  color: #000;
+}
+
+.inquiries {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inquiries li {
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 14.5px;
+}
+
+.answer {
+  margin-top: 12px;
+  padding-left: 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.4);
 }
 
 .termsLink {

@@ -508,6 +508,26 @@ export const en = {
     },
   },
 
+  memberInquiries: {
+    loading: "Loading your cards…",
+    loadFailed: "Your cards could not be loaded, so you cannot send yet. Please reload the page.",
+    title: "1:1 inquiry",
+    hint: "Ask our team a question or ask for a refund. For a refund, choose the card. Our answer appears here; we do not send it by email.",
+    card: "Stay card (optional)",
+    noCard: "No card",
+    message: "Your message",
+    send: "Send inquiry",
+    sending: "Sending…",
+    sent: "Inquiry sent. Our answer will appear here.",
+    rateLimited: "Too many attempts. Please try again later.",
+    failed: "Something went wrong. Please try again.",
+    history: "My inquiries",
+    sentOn: "Sent {date}",
+    waiting: "Waiting for an answer",
+    answered: "Answered",
+    answer: "Our answer",
+  },
+
   story: {
     hero: {
       title: "Wake up above the city.",
@@ -650,7 +670,7 @@ export const en = {
         heading: "Refunds and payment disputes",
         body: [
           "If you ask within 14 days of payment, and nothing has been deducted from the card and nothing of it has been refunded, we refund 95% (a 5% fee is kept) and the card is cancelled. Nothing of a cancelled card can be used.",
-          "To ask, write to hello@dunepr.com. The 14 days end with the 14th day after the payment date, Dubai time. What counts is the day you ask, not the day we make the refund.",
+          "To ask, send a 1:1 inquiry in My account and choose the card. The 14 days end with the 14th day after the payment date, Dubai time. What counts is the day you send the inquiry, not the day we make the refund.",
           "One such refund per account. After it, other cards of that account cannot be refunded under this rule.",
           "Otherwise we refund only for a problem on our side. Such a refund is no more than the unused balance and reduces it; a card refunded in full can no longer be used. All refunds are returned through Stripe.",
           "While the payment for a card is disputed, the card is on hold. If the dispute is not decided in our favour, the card stays blocked.",
@@ -688,6 +708,7 @@ export const en = {
           "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up, log-in and password-reset attempts. If you continue with Google, Google gives us your name, email address and an account identifier; we do not receive your Google password.",
           "If you buy a stay card, we record what you bought, its card number, the amount, the time you agreed to its terms, the dates and notes you send us, and the amounts deducted or refunded. You pay on Stripe’s page: we give Stripe your email address, Stripe receives your card details, and we do not receive your credit or debit card number.",
           "We keep a copy of the emails our team sends you about an inquiry or a stay card, for as long as we keep that inquiry or purchase.",
+          "If you send a 1:1 inquiry in My account, we store your message, the stay card you chose, the time you sent it and our answer. We keep them until you ask us to delete them or your account.",
         ],
       },
       {

@@ -9,6 +9,7 @@ import { siteConfig } from "@/config/site";
 import { createAuthHandlers } from "./auth";
 import { createGoogleHandlers } from "./google";
 import { createInquiryHandler } from "./inquiries";
+import { createMemberInquiryHandlers } from "./member-inquiries";
 import { createVoucherHandlers } from "./vouchers";
 
 async function start() {
@@ -55,6 +56,13 @@ async function start() {
       mailer: container.mailer,
       replyTo: config.mail.replyTo,
       siteUrl: siteConfig.url,
+      logger: container.logger,
+      secureCookies,
+    }),
+    memberInquiries: createMemberInquiryHandlers({
+      auth: container.auth,
+      vouchers: container.vouchers,
+      memberInquiries: container.memberInquiries,
       logger: container.logger,
       secureCookies,
     }),

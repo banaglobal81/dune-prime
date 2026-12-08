@@ -3,6 +3,7 @@ export const strings = {
   appName: "Dune Prime 관리자",
   nav: {
     inquiries: "문의",
+    memberInquiries: "1:1 문의",
     products: "숙박 카드 상품",
     vouchers: "판매·예약",
     users: "팀원",
@@ -136,6 +137,23 @@ export const strings = {
       unsent:
         "저장은 되었지만 안내 메일은 보내지 못했습니다. 아래 ‘메일 보내기’나 다른 방법으로 고객에게 알려 주세요.",
     },
+  },
+  memberInquiries: {
+    title: "1:1 문의",
+    note: "회원이 ‘내 계정’에서 보낸 문의입니다. 답변은 ‘내 계정’에만 표시되며 메일은 보내지 않습니다.",
+    all: "전체",
+    waiting: "답변 대기",
+    answered: "답변 완료",
+    empty: "문의가 없습니다.",
+    sent: "접수 (두바이)",
+    card: "카드",
+    answer: "답변 (회원에게 그대로 보입니다)",
+    submit: "답변 등록",
+    edit: "답변 수정",
+    saved: "답변을 저장했습니다.",
+    invalid: "답변을 5,000자 이내로 입력해 주세요.",
+    changed: "그 사이 다른 답변이 저장되었습니다. 화면을 새로 고쳐 확인해 주세요.",
+    refund: (date: string) => `환불 화면 열기 (요청일 ${date})`,
   },
   email: {
     open: "메일 보내기",

@@ -1,4 +1,5 @@
 import type { InquiryRecord, InquiryStatus, SupportedLocale } from "./domain/inquiry";
+import type { MemberInquiry, MemberInquiryEntry } from "./domain/member-inquiry";
 import type { EmailTarget, SentEmail } from "./domain/message";
 import type { Role, TokenPurpose, User } from "./domain/user";
 import type { Order, Product, Stay, StayStatus, Voucher } from "./domain/voucher";
@@ -26,6 +27,27 @@ export interface InquiryQuery {
   status?: InquiryStatus;
   limit: number;
   offset: number;
+}
+
+export interface MemberInquiryRepository {
+  add(inquiry: MemberInquiry): Promise<void>;
+  /** A member's own, newest first (the latest 50). */
+  listByUser(userId: string): Promise<MemberInquiry[]>;
+  /** Newest first, for the admin panel. `waiting`: only those without an answer. */
+  list(query: {
+    waiting: boolean;
+    limit: number;
+    offset: number;
+  }): Promise<{ inquiries: MemberInquiryEntry[]; total: number }>;
+  /**
+   * Writes or replaces the answer, only while the one stored was written at `previous` (null:
+   * none yet), so two teammates cannot silently overwrite each other.
+   */
+  answer(
+    id: string,
+    reply: { answer: string; by: string; at: string },
+    previous: string | null,
+  ): Promise<boolean>;
 }
 
 export interface UserChange {

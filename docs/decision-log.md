@@ -162,3 +162,8 @@ The 14 days count to the day the buyer asks, by email, not the day the team refu
 ## D-032: Sales reopened (2026-12-08, owner)
 
 The D-031 rules are live, the four cards carry the new terms, and sales are open again.
+
+## D-033: One-to-one inquiries (2026-12-08, owner)
+
+Members ask for refunds, and anything else, through a one-to-one inquiry in My account. The team reads
+and answers it in the panel; no email is sent for it. This replaces asking by email in D-031.
