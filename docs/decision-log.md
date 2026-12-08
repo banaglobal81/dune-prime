@@ -158,3 +158,7 @@ Within 14 days, an unused card is refunded less a 5% fee and cancelled, once per
 buys at most two cards a day. This replaces the full refund of D-027. Sales are closed until these are
 live.
 The 14 days count to the day the buyer asks, by email, not the day the team refunds.
+
+## D-032: Sales reopened (2026-12-08, owner)
+
+The D-031 rules are live, the four cards carry the new terms, and sales are open again.

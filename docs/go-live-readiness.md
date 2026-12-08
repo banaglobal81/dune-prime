@@ -24,9 +24,6 @@ Owner: pm. Open items as of 8 December 2026. "Owner" means the project owner mus
 - Member features: a signed-in visitor sees only their name and email (D-011).
 - Google sign-in.
 
-## Stay cards (sales closed since 8 December 2026)
+## Stay cards
 
-| Item                                                                                   | Who    |
-| -------------------------------------------------------------------------------------- | ------ |
-| Deploy the D-031 rules, update the product terms, then reopen sales (owner's approval) | devops |
-| Refund the USD 1 test purchase (owner's approval)                                      | devops |
+On sale since 8 December 2026 (D-032). A real USD 1 purchase and full refund passed that day.
