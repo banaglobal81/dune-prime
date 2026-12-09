@@ -8,6 +8,24 @@ the card's serial number, we email a 6-digit code to the buyer, and you send the
 is immediate. An approved redemption cannot be undone through this API, and the card can no longer
 be refunded.
 
+## Quick start
+
+```sh
+# 1. Start: we email a 6-digit code to the card's buyer
+curl -X POST https://dunepr.com/api/partner/v1/redemptions/ \
+  -H "Authorization: Bearer $DUNE_PRIME_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"serial":"DP-AB23-CD45-EF67"}'
+
+# 2. Confirm: your customer reads you the code from the email
+curl -X POST https://dunepr.com/api/partner/v1/redemptions/<redemptionId>/confirm/ \
+  -H "Authorization: Bearer $DUNE_PRIME_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"code":"482913","reference":"your-order-1234"}'
+```
+
+Keep the key in your server's secret storage, never in code, a repository, a browser or an app.
+
 ## Basics
 
 - Base address: `https://dunepr.com/api/partner/v1/`
@@ -86,3 +104,13 @@ seconds. A wrong content type or a body over 4 KB is `invalid_request`.
 | 429  | `too_many`         | Too many requests, starts for this card or attempts for this code           |
 | 502  | `email_failed`     | The code could not be emailed: start again later                            |
 | 503  | `unavailable`      | Try again later                                                             |
+
+## Before you go live
+
+- Credit your customer only after the `approved` answer of step 2, and with that answer's `amount`.
+- Store `redemptionId` and your `reference` for every start, so a lost answer can be looked up.
+- Treat `429` as "wait": respect `Retry-After`. Do not retry `card_unavailable` or `wrong_code`
+  automatically.
+- Your key belongs to your company alone. If it may have leaked, tell us at once: we replace it and
+  the old key stops within seconds. We may also suspend a key, after which every request is `401`.
+- Questions, key replacement and problems: hello@dunepr.com.
