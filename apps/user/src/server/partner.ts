@@ -1,11 +1,10 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-
 import { z } from "zod";
 
 import { redemptionEmail } from "@dune-prime/core/domain/emails";
 import { CURRENCY } from "@dune-prime/core/domain/voucher";
 import type { Logger, Mailer, RedemptionRecord } from "@dune-prime/core/ports";
 import { RateLimiter } from "@dune-prime/core/security/rateLimit";
+import type { PartnerService } from "@dune-prime/core/services/PartnerService";
 import type { VoucherService } from "@dune-prime/core/services/VoucherService";
 
 import { isJson, readLimited } from "./http";
@@ -44,8 +43,6 @@ const answer = (status: number, body: object, headers: Record<string, string> = 
 export const partnerError = (error: keyof typeof STATUS, headers: Record<string, string> = {}) =>
   answer(STATUS[error], { error }, headers);
 
-const digest = (key: string) => createHash("sha256").update(key).digest();
-
 const approved = (r: RedemptionRecord) => ({
   redemptionId: r.id,
   status: "approved",
@@ -68,7 +65,7 @@ const unapproved = (
 });
 
 interface Deps {
-  keys: readonly { name: string; key: string }[];
+  partners: PartnerService;
   vouchers: VoucherService;
   mailer: Mailer;
   replyTo?: string;
@@ -77,21 +74,17 @@ interface Deps {
 
 /**
  * The stay card partner API under /api/partner/v1/, for partners' servers. The key in the
- * Authorization header names the partner; the buyer's emailed code approves a redemption.
+ * Authorization header names the partner in the registry (suspended ones are refused); the buyer's emailed code approves a redemption.
  */
 export function createPartnerHandlers(deps: Deps) {
   const { vouchers, mailer, replyTo, logger } = deps;
-  const keys = deps.keys.map(({ name, key }) => ({ name, digest: digest(key) }));
   const limit = new RateLimiter(REQUESTS_PER_MINUTE, 60_000);
 
-  /** Every key is compared, in constant time. */
-  function partnerOf(request: Request): string | null {
+  /** The registry hashes the key and looks the hash up; only an active partner is found. */
+  async function partnerOf(request: Request): Promise<string | null> {
     const token = /^Bearer +(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
     if (!token) return null;
-    const given = digest(token);
-    let name: string | null = null;
-    for (const key of keys) if (timingSafeEqual(key.digest, given)) name = key.name;
-    return name;
+    return (await deps.partners.authenticate(token))?.name ?? null;
   }
 
   async function guarded(
@@ -99,7 +92,7 @@ export function createPartnerHandlers(deps: Deps) {
     work: (partner: string) => Promise<Response>,
   ): Promise<Response> {
     try {
-      const partner = partnerOf(request);
+      const partner = await partnerOf(request);
       if (!partner) return partnerError("unauthorized");
       const wait = limit.hit(partner);
       if (wait) return partnerError("too_many", { "Retry-After": String(wait) });

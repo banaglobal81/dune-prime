@@ -78,7 +78,7 @@ seconds. A wrong content type or a body over 4 KB is `invalid_request`.
 | HTTP | `error`            | Meaning                                                                     |
 | ---- | ------------------ | --------------------------------------------------------------------------- |
 | 400  | `invalid_request`  | The body is not as described                                                |
-| 401  | `unauthorized`     | Missing or unknown key                                                      |
+| 401  | `unauthorized`     | Missing, unknown, replaced or suspended key                                 |
 | 404  | `not_found`        | No such card or redemption (a redemption is visible only to you)            |
 | 409  | `card_unavailable` | No balance, expired, fully refunded or disputed, or a refund is in progress |
 | 410  | `expired`          | The code is no longer valid: start again                                    |

@@ -13,6 +13,7 @@ import type {
 } from "./ports";
 import type { AuthService } from "./services/AuthService";
 import { InquiryService } from "./services/InquiryService";
+import { PartnerService } from "./services/PartnerService";
 import { VoucherService } from "./services/VoucherService";
 
 export interface Container {
@@ -24,6 +25,7 @@ export interface Container {
   inquiries: InquiryService;
   auth: AuthService;
   vouchers: VoucherService;
+  partners: PartnerService;
   memberInquiries: MemberInquiryRepository;
   /** "stripe", or "none" when vouchers cannot be bought. */
   payments: string;
@@ -45,6 +47,7 @@ export function buildContainer(config: AppConfig): Container {
   const gateway = config.stripe && new StripeGateway(config.stripe);
   const vouchers = new VoucherService(storage.vouchers, logger, gateway);
 
+  const partners = new PartnerService(storage.partners, storage.vouchers, logger);
   const mailer = createMailer(config, logger);
 
   const spamGuard: SpamGuard = config.turnstileSecret
@@ -78,6 +81,7 @@ export function buildContainer(config: AppConfig): Container {
     inquiries,
     auth,
     vouchers,
+    partners,
     memberInquiries,
     payments,
   };

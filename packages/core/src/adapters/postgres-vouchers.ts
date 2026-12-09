@@ -22,6 +22,7 @@ import {
 import type {
   ApprovalResult,
   NewRedemption,
+  PartnerRedemptions,
   RedemptionRecord,
   VoucherQuery,
   VoucherRepository,
@@ -644,6 +645,33 @@ export class PostgresVoucherRepository implements VoucherRepository {
           approvedAt: row.approved_at?.toISOString(),
         }
       : null;
+  }
+
+  async approvedRedemptionsOf(partner: string, limit: number): Promise<PartnerRedemptions> {
+    const [list, totals] = await Promise.all([
+      this.pool.query<RedemptionRow & { serial: string }>(
+        `SELECT r.*, o.serial FROM voucher_redemptions r JOIN voucher_orders o ON o.id = r.order_id
+         WHERE r.partner = $1 AND r.approved_at IS NOT NULL
+         ORDER BY r.approved_at DESC, r.id LIMIT $2`,
+        [partner, limit],
+      ),
+      this.pool.query<{ count: number; total: number }>(
+        `SELECT count(*)::int AS count, COALESCE(sum(amount), 0)::int AS total
+         FROM voucher_redemptions WHERE partner = $1 AND approved_at IS NOT NULL`,
+        [partner],
+      ),
+    ]);
+    return {
+      redemptions: list.rows.map((row) => ({
+        id: row.id,
+        serial: row.serial,
+        amount: row.amount,
+        reference: row.reference!,
+        approvedAt: row.approved_at!.toISOString(),
+      })),
+      count: totals.rows[0]!.count,
+      total: totals.rows[0]!.total,
+    };
   }
 
   /** What a partner could take at `at`: the balance of a usable card still valid. */

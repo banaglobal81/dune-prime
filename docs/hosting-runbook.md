@@ -44,8 +44,8 @@ production:
   Cloudflare. `SMTP_*` values, if still set, are used only when `RESEND_API_KEY` is removed.
 - Images: the R2 bucket `dune-prime` with the custom domain `cdn.dunepr.com`. The build needs no
   photos; `NEXT_PUBLIC_CDN_URL` is set on `website` and defaults to the same address.
-- Partner API, on `website`: `PARTNER_API_KEYS` as `name:key` pairs separated by commas, keys of 32
-  characters or more. The buyer and the panel see the name. Unset, every partner request is refused.
+- Partner API: no variable. Partners and their keys are made in the admin panel (D-037) and live in
+  the database; the buyer and the panel see the partner's name.
 - Stripe, on `website`: `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (section 2a).
 - On `admin`, for email from the panel: `RESEND_API_KEY` and `MAIL_FROM`, as on `website`.
 - On `admin`, for refunds from the panel: `STRIPE_REFUND_KEY`, a separate restricted key with

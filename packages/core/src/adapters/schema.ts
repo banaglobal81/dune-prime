@@ -188,4 +188,19 @@ export const MIGRATIONS: readonly string[] = [
      CHECK (num_nonnulls(reference, approved_at) IN (0, 2))
    );
    CREATE INDEX voucher_redemptions_order_id ON voucher_redemptions (order_id, created_at);`,
+  // Partner companies allowed to call the partner API. Keys are kept only as SHA-256 hashes.
+  `CREATE TABLE partners (
+     id            uuid        PRIMARY KEY,
+     name          text        NOT NULL,
+     contact_email text        NOT NULL,
+     note          text        NOT NULL DEFAULT '',
+     status        text        NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
+     key_hash      text        NOT NULL UNIQUE,
+     key_hint      text        NOT NULL,
+     created_at    timestamptz NOT NULL,
+     key_issued_at timestamptz NOT NULL,
+     last_used_at  timestamptz,
+     suspended_at  timestamptz
+   );
+   CREATE UNIQUE INDEX partners_name_lower ON partners (lower(name));`,
 ];

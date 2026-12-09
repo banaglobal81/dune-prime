@@ -5,11 +5,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryMemberInquiryRepository } from "@dune-prime/core/adapters/member-inquiries";
 import { MemorySentEmailRepository } from "@dune-prime/core/adapters/sent-emails";
 import { MemoryUserRepository } from "@dune-prime/core/adapters/memory-users";
+import { MemoryPartnerRepository } from "@dune-prime/core/adapters/memory-partners";
 import { MemoryVoucherRepository } from "@dune-prime/core/adapters/memory-vouchers";
 import { inquirySubmissionSchema, type InquiryRecord } from "@dune-prime/core/domain/inquiry";
 import { balanceOf, dubaiDate, voucherState } from "@dune-prime/core/domain/voucher";
 import { RefundRefusedError, type RefundGateway } from "@dune-prime/core/ports";
 import { AuthService } from "@dune-prime/core/services/AuthService";
+import { PartnerService } from "@dune-prime/core/services/PartnerService";
 import { VoucherService } from "@dune-prime/core/services/VoucherService";
 import {
   FakeMailer,
@@ -32,6 +34,7 @@ let clock: Date;
 let vouchers: MemoryVoucherRepository;
 let mailer: FakeMailer;
 let stripe: FakeRefunds;
+let partnerRepository: MemoryPartnerRepository;
 
 /** Saves the answer to each key, refusals too, as Stripe does. */
 class FakeRefunds implements RefundGateway {
@@ -65,6 +68,7 @@ beforeEach(async () => {
   vouchers = new MemoryVoucherRepository(async (id) => users.findById(id));
   mailer = new FakeMailer();
   stripe = new FakeRefunds();
+  partnerRepository = new MemoryPartnerRepository();
   const service = new VoucherService(vouchers, silentLogger, undefined, () => clock);
   const messenger = new Messenger(
     new MemorySentEmailRepository(),
@@ -74,7 +78,16 @@ beforeEach(async () => {
   );
   const refunds = new Refunds(service, silentLogger, stripe);
   memberInquiries = new MemoryMemberInquiryRepository(async (id) => users.findById(id));
-  panel = new AdminPanel(auth, repository, service, messenger, refunds, memberInquiries);
+  panel = new AdminPanel(
+    auth,
+    repository,
+    service,
+    messenger,
+    refunds,
+    memberInquiries,
+    new PartnerService(partnerRepository, vouchers, silentLogger, () => clock),
+    silentLogger,
+  );
 });
 
 async function signIn(email = ADMIN.email, password = ADMIN.password): Promise<string> {
@@ -751,5 +764,91 @@ describe("members' one-to-one inquiries", () => {
     expect(await panel.answerMemberInquiry(token, INQUIRY, edit)).toEqual({ ok: true });
     expect(await panel.counts(token)).toMatchObject({ waitingMemberInquiries: 0 });
     expect(mailer.sent).toEqual([]);
+  });
+});
+
+describe("partner companies", () => {
+  const details = { name: "Acme Stays", contactEmail: "ops@acme.example", note: "Contract 42" };
+
+  it("is for signed-in admins only", async () => {
+    const calls = [
+      () => panel.listPartners(undefined),
+      () => panel.getPartner(undefined, ID),
+      () => panel.createPartner(undefined, details),
+      () => panel.rotatePartnerKey(undefined, ID, { confirmed: true }),
+      () => panel.suspendPartner(undefined, ID, { confirmed: true }),
+      () => panel.reactivatePartner(undefined, ID, { confirmed: true }),
+      () => panel.updatePartner(undefined, ID, details),
+    ];
+    for (const call of calls) expect(await call()).toEqual({ ok: false, error: "unauthorized" });
+    expect(await partnerRepository.list()).toEqual([]);
+  });
+
+  it("creates a partner, shows the key once and refuses bad input or a taken name", async () => {
+    const token = await signIn();
+    const created = await panel.createPartner(token, details);
+    if (!created.ok) throw new Error(created.error);
+    expect(created.key).toMatch(/^dpk_/);
+    expect(JSON.stringify(created.partner)).not.toContain(created.key);
+    expect(await panel.createPartner(token, details)).toEqual({ ok: false, error: "name_taken" });
+    for (const bad of [{ ...details, name: "<b>" }, { ...details, contactEmail: "x" }, "no"]) {
+      expect(await panel.createPartner(token, bad)).toEqual({ ok: false, error: "invalid" });
+    }
+    const listed = await panel.listPartners(token);
+    if (!listed.ok) throw new Error(listed.error);
+    expect(JSON.stringify(listed)).not.toContain(created.key);
+    expect(listed.partners.map((p) => p.name)).toEqual(["Acme Stays"]);
+  });
+
+  it("rotates, suspends, reactivates and edits only with the confirmation tick", async () => {
+    const token = await signIn();
+    const created = await panel.createPartner(token, details);
+    if (!created.ok) throw new Error(created.error);
+    const id = created.partner.id;
+    const partners = () =>
+      new PartnerService(partnerRepository, vouchers, silentLogger, () => clock);
+
+    for (const call of [panel.rotatePartnerKey, panel.suspendPartner, panel.reactivatePartner]) {
+      expect(await call.call(panel, token, id, {})).toEqual({ ok: false, error: "invalid" });
+    }
+    const rotated = await panel.rotatePartnerKey(token, id, { confirmed: true });
+    if (!rotated.ok) throw new Error(rotated.error);
+    expect(await partners().authenticate(created.key)).toBeNull();
+    expect(await partners().authenticate(rotated.key)).toEqual({ name: "Acme Stays" });
+
+    expect(await panel.suspendPartner(token, id, { confirmed: true })).toEqual({ ok: true });
+    expect(await partners().authenticate(rotated.key)).toBeNull();
+    expect(await panel.reactivatePartner(token, id.toUpperCase(), { confirmed: true })).toEqual({
+      ok: true,
+    });
+    expect(await partners().authenticate(rotated.key)).not.toBeNull();
+
+    expect(
+      await panel.updatePartner(token, id, { contactEmail: "new@acme.example", note: "" }),
+    ).toEqual({ ok: true });
+    expect(await panel.updatePartner(token, id, { contactEmail: "x", note: "" })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    const shown = await panel.getPartner(token, id);
+    if (!shown.ok) throw new Error(shown.error);
+    expect(shown.partner).toMatchObject({
+      name: "Acme Stays",
+      contactEmail: "new@acme.example",
+      status: "active",
+    });
+    expect(shown.redemptions).toEqual({ redemptions: [], count: 0, total: 0 });
+
+    const unknown = "00000000-0000-4000-8000-000000000009";
+    expect(await panel.getPartner(token, unknown)).toEqual({ ok: false, error: "not_found" });
+    expect(await panel.getPartner(token, "nope")).toEqual({ ok: false, error: "not_found" });
+    expect(await panel.suspendPartner(token, unknown, { confirmed: true })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(await panel.rotatePartnerKey(token, unknown, { confirmed: true })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
   });
 });

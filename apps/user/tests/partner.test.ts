@@ -3,25 +3,28 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { MemoryVoucherRepository } from "@dune-prime/core/adapters/memory-vouchers";
+import { MemoryPartnerRepository } from "@dune-prime/core/adapters/memory-partners";
+import { PartnerService } from "@dune-prime/core/services/PartnerService";
 import { VoucherService } from "@dune-prime/core/services/VoucherService";
 import { FakeMailer, silentLogger } from "@dune-prime/core/testing/fakes";
 
 import { createPartnerHandlers } from "../src/server/partner";
 
-const KEY = "a".repeat(32);
-const OTHER_KEY = "b".repeat(32);
+let KEY = "";
+let OTHER_KEY = "";
 const SERIAL = "DP-AB23-CD45-EF67";
-const keys = [
-  { name: "Partner One", key: KEY },
-  { name: "Partner Two", key: OTHER_KEY },
-];
+const details = { contactEmail: "ops@partner.example", note: "" };
 
 let mailer: FakeMailer;
 let vouchers: VoucherService;
+let registry: PartnerService;
+let partnerRepository: MemoryPartnerRepository;
+let cards: MemoryVoucherRepository;
+let partnerOneId = "";
 let app: ReturnType<typeof createPartnerHandlers>;
 
 beforeEach(async () => {
-  const cards = new MemoryVoucherRepository(async () => ({
+  cards = new MemoryVoucherRepository(async () => ({
     name: "Guest",
     email: "guest@example.com",
   }));
@@ -42,7 +45,12 @@ beforeEach(async () => {
   await cards.markPaid(id, "pi_1", at, "2099-01-01", SERIAL);
   mailer = new FakeMailer();
   vouchers = new VoucherService(cards, silentLogger);
-  app = createPartnerHandlers({ keys, vouchers, mailer, logger: silentLogger });
+  partnerRepository = new MemoryPartnerRepository();
+  registry = new PartnerService(partnerRepository, cards, silentLogger);
+  const one = (await registry.create({ name: "Partner One", ...details }))!;
+  const two = (await registry.create({ name: "Partner Two", ...details }))!;
+  [KEY, OTHER_KEY, partnerOneId] = [one.key, two.key, one.partner.id];
+  app = createPartnerHandlers({ partners: registry, vouchers, mailer, logger: silentLogger });
 });
 
 const request = (body?: unknown, key = KEY, type = "application/json") =>
@@ -107,7 +115,12 @@ describe("partner API", () => {
         { error: "unauthorized" },
       ]);
     }
-    const closed = createPartnerHandlers({ keys: [], vouchers, mailer, logger: silentLogger });
+    const closed = createPartnerHandlers({
+      partners: new PartnerService(new MemoryPartnerRepository(), cards, silentLogger),
+      vouchers,
+      mailer,
+      logger: silentLogger,
+    });
     expect((await closed.start(request({ serial: SERIAL }))).status).toBe(401);
     expect((await closed.find(request(), randomUUID())).status).toBe(401);
     expect((await closed.confirm(request({}), randomUUID())).status).toBe(401);
@@ -166,5 +179,42 @@ describe("partner API", () => {
     expect(limited.status).toBe(429);
     expect(limited.headers.get("retry-after")).toBeTruthy();
     expect((await app.find(request(undefined, OTHER_KEY), randomUUID())).status).toBe(404);
+  });
+
+  it("refuses a suspended partner, also for a code already sent, and takes a new key only", async () => {
+    const start = await (await app.start(request({ serial: SERIAL }))).json();
+    const code = sentCode();
+    const body = { code, reference: "order-1" };
+    await registry.suspend(partnerOneId);
+    expect(await result(await app.confirm(request(body), start.redemptionId))).toEqual([
+      401,
+      { error: "unauthorized" },
+    ]);
+    expect((await app.start(request({ serial: SERIAL }))).status).toBe(401);
+    expect((await app.find(request(), start.redemptionId)).status).toBe(401);
+    // The other partner is untouched.
+    expect((await app.find(request(undefined, OTHER_KEY), randomUUID())).status).toBe(404);
+
+    await registry.reactivate(partnerOneId);
+    const oldKey = KEY;
+    const fresh = (await registry.rotateKey(partnerOneId))!;
+    expect((await app.confirm(request(body, oldKey), start.redemptionId)).status).toBe(401);
+    const [status] = await result(await app.confirm(request(body, fresh), start.redemptionId));
+    expect(status).toBe(200);
+    // What the partner moved shows in the registry.
+    expect(await registry.redemptionsOf("Partner One", 10)).toEqual({
+      redemptions: [
+        {
+          id: start.redemptionId,
+          serial: SERIAL,
+          amount: 50_000,
+          reference: "order-1",
+          approvedAt: expect.any(String),
+        },
+      ],
+      count: 1,
+      total: 50_000,
+    });
+    expect(await registry.redemptionsOf("Partner Two", 10)).toMatchObject({ count: 0, total: 0 });
   });
 });

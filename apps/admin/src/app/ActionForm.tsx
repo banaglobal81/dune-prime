@@ -11,6 +11,8 @@ import {
 
 import type { FormState } from "@/lib/types";
 
+import { KeyNotice } from "./KeyNotice";
+
 /** A form bound to a server action that shows its result and blocks double submits. */
 export function ActionForm({
   action,
@@ -50,6 +52,7 @@ export function ActionForm({
           {state.error}
         </p>
       ) : null}
+      {state.key ? <KeyNotice secret={state.key} /> : null}
       {state.done ? (
         <p role="status" className="done">
           {state.done}

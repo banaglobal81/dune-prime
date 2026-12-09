@@ -322,3 +322,70 @@ export async function answerMemberInquiry(_: FormState, form: FormData): Promise
     });
   });
 }
+
+/*
+ * Partner companies. The keys of `createPartner` and `rotatePartnerKey` come back in `state.key`,
+ * to be shown once: they are never stored or logged.
+ */
+
+export async function createPartner(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.createPartner(await sessionToken(), {
+      name: field(form, "name"),
+      contactEmail: field(form, "contactEmail"),
+      note: field(form, "note"),
+    });
+    revalidatePath("/partners");
+    return result.ok
+      ? { done: strings.saved, key: result.key }
+      : outcome(result, strings.partners.errors);
+  });
+}
+
+export async function rotatePartnerKey(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.rotatePartnerKey(await sessionToken(), field(form, "id"), {
+      confirmed: form.get("confirmed") === "on",
+    });
+    revalidatePath("/partners");
+    return result.ok
+      ? { done: strings.saved, key: result.key }
+      : outcome(result, strings.partners.errors);
+  });
+}
+
+export async function suspendPartner(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.suspendPartner(await sessionToken(), field(form, "id"), {
+      confirmed: form.get("confirmed") === "on",
+    });
+    revalidatePath("/partners");
+    return outcome(result, strings.partners.errors);
+  });
+}
+
+export async function reactivatePartner(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.reactivatePartner(await sessionToken(), field(form, "id"), {
+      confirmed: form.get("confirmed") === "on",
+    });
+    revalidatePath("/partners");
+    return outcome(result, strings.partners.errors);
+  });
+}
+
+export async function updatePartner(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.updatePartner(await sessionToken(), field(form, "id"), {
+      contactEmail: field(form, "contactEmail"),
+      note: field(form, "note"),
+    });
+    revalidatePath("/partners");
+    return outcome(result, strings.partners.errors);
+  });
+}

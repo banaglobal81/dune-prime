@@ -25,6 +25,11 @@ import {
   type User,
 } from "@dune-prime/core/domain/user";
 import {
+  newPartnerSchema,
+  partnerDetailsSchema,
+  type Partner,
+} from "@dune-prime/core/domain/partner";
+import {
   moneySchema,
   productSchema,
   serialSearch,
@@ -32,10 +37,16 @@ import {
   type Product,
   type Voucher,
 } from "@dune-prime/core/domain/voucher";
-import type { InquiryRepository, MemberInquiryRepository } from "@dune-prime/core/ports";
+import type {
+  InquiryRepository,
+  Logger,
+  MemberInquiryRepository,
+  PartnerRedemptions,
+} from "@dune-prime/core/ports";
 import { RateLimiter } from "@dune-prime/core/security/rateLimit";
 import type { AuthService } from "@dune-prime/core/services/AuthService";
 import { BusyError } from "@dune-prime/core/services/password";
+import type { PartnerService } from "@dune-prime/core/services/PartnerService";
 import type { VoucherService } from "@dune-prime/core/services/VoucherService";
 
 import type { Messenger } from "./messages";
@@ -56,6 +67,7 @@ export type PanelError =
   | "busy"
   | "no_mail"
   | "not_sent"
+  | "name_taken"
   | RefundError;
 
 type Failure = { ok: false; error: PanelError };
@@ -78,6 +90,9 @@ const stayNoticeSchema = z.object({
   message: stayMessageSchema,
   notify: z.boolean().default(true),
 });
+/** The teammate's explicit tick on the confirmation step of a key or status change. */
+const confirmedSchema = z.object({ confirmed: z.literal(true) });
+const PARTNER_REDEMPTIONS_SHOWN = 100;
 const targetSchema = z.enum(["inquiry", "order"]);
 const refundSchema = z.object({
   amount: moneySchema,
@@ -127,6 +142,8 @@ export class AdminPanel {
     private readonly messenger: Messenger,
     private readonly refunds: Refunds,
     private readonly memberInquiries: MemberInquiryRepository,
+    private readonly partners: PartnerService,
+    private readonly logger: Logger,
   ) {}
 
   async login(input: unknown, ip = "unknown"): Promise<Result<{ token: string; expiresAt: Date }>> {
@@ -542,5 +559,104 @@ export class AdminPanel {
     const { expected, recorded } = parsed.data;
     const result = await this.refunds.correct(orderId.toLowerCase(), expected, recorded, user.id);
     return result === true ? done : fail(result);
+  }
+
+  /*
+   * Partner companies. Keys are shown once, in the answer of `createPartner` or
+   * `rotatePartnerKey`, and never stored or logged; the log names the partner and the teammate.
+   */
+
+  async listPartners(token: string | undefined): Promise<Result<{ partners: Partner[] }>> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    return { ...done, partners: await this.partners.list() };
+  }
+
+  /** The partner with its most recent approved redemptions and the totals. */
+  async getPartner(
+    token: string | undefined,
+    id: string,
+  ): Promise<Result<{ partner: Partner; redemptions: PartnerRedemptions }>> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const partner = isId(id) ? await this.partners.get(id.toLowerCase()) : null;
+    if (!partner) return fail("not_found");
+    const redemptions = await this.partners.redemptionsOf(partner.name, PARTNER_REDEMPTIONS_SHOWN);
+    return { ...done, partner, redemptions };
+  }
+
+  /** `input`: { name, contactEmail, note }. The name cannot be changed afterwards. */
+  async createPartner(
+    token: string | undefined,
+    input: unknown,
+  ): Promise<Result<{ partner: Partner; key: string }>> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = newPartnerSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    const created = await this.partners.create(parsed.data);
+    if (!created) return fail("name_taken");
+    this.logger.info("Partner created from the panel", {
+      partnerId: created.partner.id,
+      by: user.id,
+    });
+    return { ...done, ...created };
+  }
+
+  /** `input`: { confirmed: true }. The old key stops working at once. */
+  async rotatePartnerKey(
+    token: string | undefined,
+    id: string,
+    input: unknown,
+  ): Promise<Result<{ key: string }>> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    if (!confirmedSchema.safeParse(input).success) return fail("invalid");
+    const key = isId(id) ? await this.partners.rotateKey(id.toLowerCase()) : null;
+    if (!key) return fail("not_found");
+    this.logger.info("Partner key replaced from the panel", {
+      partnerId: id.toLowerCase(),
+      by: user.id,
+    });
+    return { ...done, key };
+  }
+
+  /** `input`: { confirmed: true }. The API answers 401 from now on; approved redemptions stay. */
+  async suspendPartner(token: string | undefined, id: string, input: unknown): Promise<Result> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    if (!confirmedSchema.safeParse(input).success) return fail("invalid");
+    if (!isId(id) || !(await this.partners.suspend(id.toLowerCase()))) return fail("not_found");
+    this.logger.info("Partner suspended from the panel", {
+      partnerId: id.toLowerCase(),
+      by: user.id,
+    });
+    return done;
+  }
+
+  async reactivatePartner(token: string | undefined, id: string, input: unknown): Promise<Result> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    if (!confirmedSchema.safeParse(input).success) return fail("invalid");
+    if (!isId(id) || !(await this.partners.reactivate(id.toLowerCase()))) return fail("not_found");
+    this.logger.info("Partner reactivated from the panel", {
+      partnerId: id.toLowerCase(),
+      by: user.id,
+    });
+    return done;
+  }
+
+  /** `input`: { contactEmail, note }. */
+  async updatePartner(token: string | undefined, id: string, input: unknown): Promise<Result> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = partnerDetailsSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    if (!isId(id) || !(await this.partners.updateDetails(id.toLowerCase(), parsed.data))) {
+      return fail("not_found");
+    }
+    this.logger.info("Partner details saved from the panel", {
+      partnerId: id.toLowerCase(),
+      by: user.id,
+    });
+    return done;
   }
 }

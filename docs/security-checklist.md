@@ -82,13 +82,14 @@ is public: record no secrets, internal addresses, account names of the panel, or
 
 ## Partner API (`/api/partner/v1/redemptions/`, `.../{id}/`, `.../{id}/confirm/`)
 
-| Control                                                        | Where                             |
-| -------------------------------------------------------------- | --------------------------------- |
-| Bearer key of 32 characters or more, compared in constant time | `apps/user/src/server/partner.ts` |
-| No keys configured: every route refuses                        | `apps/user/src/server/partner.ts` |
-| Rate limit per partner, exact JSON type, 4 KB limit            | `apps/user/src/server/partner.ts` |
-| A partner sees only its own redemptions                        | `adapters/postgres-vouchers.ts`   |
-| Only the buyer's emailed code approves; stored as a hash       | `services/VoucherService.ts`      |
-| 5 tries a code; 5 starts a card an hour, 10 a day; row lock    | `adapters/postgres-vouchers.ts`   |
-| Balance moved once, under the lock stays and refunds use       | `adapters/postgres-vouchers.ts`   |
-| Code only in the email body; serial masked there               | `domain/emails.ts`                |
+| Control                                                                                 | Where                             |
+| --------------------------------------------------------------------------------------- | --------------------------------- |
+| Bearer key made by the server (47 characters), only its SHA-256 hash stored, shown once | `services/PartnerService.ts`      |
+| Unknown, suspended or replaced key: every route answers 401 (cache of 5 seconds)        | `services/PartnerService.ts`      |
+| Partner changes need an admin session and a confirmation tick; keys never logged        | `apps/admin/src/server/panel.ts`  |
+| Rate limit per partner, exact JSON type, 4 KB limit                                     | `apps/user/src/server/partner.ts` |
+| A partner sees only its own redemptions                                                 | `adapters/postgres-vouchers.ts`   |
+| Only the buyer's emailed code approves; stored as a hash                                | `services/VoucherService.ts`      |
+| 5 tries a code; 5 starts a card an hour, 10 a day; row lock                             | `adapters/postgres-vouchers.ts`   |
+| Balance moved once, under the lock stays and refunds use                                | `adapters/postgres-vouchers.ts`   |
+| Code only in the email body; serial masked there                                        | `domain/emails.ts`                |

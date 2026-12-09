@@ -186,8 +186,11 @@ bodies and errors, is [partner-api.md](partner-api.md).
 | `POST /api/partner/v1/redemptions/{id}/confirm/` | The buyer's code approves; the balance is moved |
 | `GET /api/partner/v1/redemptions/{id}/`          | The redemption, for the partner who started it  |
 
-- Partners are listed in `PARTNER_API_KEYS` on the website. The key names the partner; each partner
-  has 60 requests a minute.
+- Partners are companies the team has vetted and registered in the panel (D-037): the panel issues
+  a key, shown once and stored only as a SHA-256 hash. The key names the partner; each partner has
+  60 requests a minute. Suspending a partner or replacing its key refuses the old key within 5
+  seconds (the website caches a lookup that long); approved redemptions stay. Partners have no
+  logins or data of their own.
 - The 6-digit code goes to the buyer in the order's language, works for 10 minutes and 5 attempts,
   and replaces the card's earlier code. A card accepts 5 starts an hour and 10 a day, and none while a refund is in progress.
 - Approval is automatic and is one step under the order's row lock: the balance at that moment is
@@ -255,6 +258,7 @@ signed up on the website.
 | `voucher_orders`      | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `serial`, `valid_until`, `refunded`, `external_amount`, refund hold, `disputed_at`, `policy_refunded_at`, `policy_requested_on` |
 | `voucher_stays`       | `id`, `order_id`, `check_in`, `nights`, `status`, `amount`, `note`, `created_at`, `decided_at`                                                                                                                                     |
 | `voucher_redemptions` | `id`, `order_id`, `partner`, `code_hash`, `attempts`, `amount`, `created_at`, `expires_at`, `reference`, `approved_at`                                                                                                             |
+| `partners`            | `id`, `name` (unique in any case, never changed), `contact_email`, `note`, `status` (`active`/`suspended`), `key_hash` (unique), `key_hint`, `created_at`, `key_issued_at`, `last_used_at`, `suspended_at` |
 | `sent_emails`         | `id`, `inquiry_id` or `order_id`, `subject`, `message`, `sent_by`, `sent_at`, `failed` (deleted with its inquiry or order)                                                                                                         |
 | `member_inquiries`    | `id`, `user_id` (deleted with the account), `order_id` (optional), `message`, `created_at`, `answer`, `answered_at`, `answered_by`                                                                                                 |
 | `schema_migrations`   | `version`, `applied_at`                                                                                                                                                                                                            |

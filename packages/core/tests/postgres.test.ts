@@ -4,6 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { PostgresMemberInquiryRepository } from "../src/adapters/member-inquiries";
+import { PostgresPartnerRepository } from "../src/adapters/postgres-partners";
 import { PostgresSentEmailRepository } from "../src/adapters/sent-emails";
 import { PostgresUserRepository } from "../src/adapters/postgres-users";
 import { PostgresInquiryRepository } from "../src/adapters/postgres";
@@ -43,7 +44,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     admin = new pg.Client({ connectionString: url });
     await admin.connect();
     await admin.query(
-      "DROP TABLE IF EXISTS member_inquiries, sent_emails, voucher_redemptions, voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
+      "DROP TABLE IF EXISTS partners, member_inquiries, sent_emails, voucher_redemptions, voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
     );
     repository = new PostgresInquiryRepository(url!, silentLogger);
   });
@@ -70,6 +71,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 10 },
       { version: 11 },
       { version: 12 },
+      { version: 13 },
     ]);
   });
 
@@ -532,6 +534,24 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       approvedAt: at,
     });
     expect(await vouchers.findRedemption(next.id, "Other")).toBeNull();
+    expect(await vouchers.approvedRedemptionsOf("Partner", 10)).toEqual({
+      redemptions: [
+        {
+          id: next.id,
+          serial: "DP-CCCC-CCCC-CCC1",
+          amount: 100_000,
+          reference: "'); DROP TABLE users; --",
+          approvedAt: at,
+        },
+      ],
+      count: 1,
+      total: 100_000,
+    });
+    expect(await vouchers.approvedRedemptionsOf("Other", 10)).toEqual({
+      redemptions: [],
+      count: 0,
+      total: 0,
+    });
     expect((await start(first)).result).toBe("unavailable");
     expect(await vouchers.claimPolicyRefund(first, now, "2026-12-08")).toBe(false);
     expect(await vouchers.holdRefund(first, 0, 1, now)).toBe(false);
@@ -632,6 +652,62 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       await client.query("ROLLBACK");
       client.release();
     }
+  });
+
+  it("keeps partners by name and key hash, and counts a use once a minute", async () => {
+    const partners = new PostgresPartnerRepository(repository.pool);
+    const at = "2026-12-09T10:00:00.000Z";
+    const partner = {
+      id: randomUUID(),
+      name: "Acme Stays",
+      contactEmail: "ops@acme.example",
+      note: "'); DROP TABLE partners; --",
+      status: "active" as const,
+      keyHash: "h".repeat(64),
+      keyHint: "wxyz",
+      createdAt: at,
+      keyIssuedAt: at,
+    };
+    expect(await partners.create(partner)).toBe(true);
+    // The name is unique in any case, and so is a key.
+    expect(
+      await partners.create({ ...partner, id: randomUUID(), name: "ACME stays", keyHash: "x" }),
+    ).toBe(false);
+    expect(await partners.create({ ...partner, id: randomUUID(), name: "Other" })).toBe(false);
+    const { keyHash, ...stored } = partner;
+    expect(keyHash).toBeTruthy();
+    expect(await partners.find(partner.id)).toEqual(stored);
+    expect(await partners.findByKeyHash(partner.keyHash)).toEqual(stored);
+    expect(await partners.findByKeyHash("nope")).toBeNull();
+    expect(JSON.stringify(await partners.list())).not.toContain(partner.keyHash);
+
+    const later = new Date("2026-12-09T11:00:00.000Z");
+    expect(await partners.setKey(partner.id, "n".repeat(64), "abcd", later)).toBe(true);
+    expect(await partners.findByKeyHash(partner.keyHash)).toBeNull();
+    expect(await partners.findByKeyHash("n".repeat(64))).toMatchObject({
+      keyHint: "abcd",
+      keyIssuedAt: later.toISOString(),
+    });
+    expect(await partners.setStatus(partner.id, "suspended", later)).toBe(true);
+    await partners.setStatus(partner.id, "suspended", new Date("2026-12-09T12:00:00.000Z"));
+    expect(await partners.find(partner.id)).toMatchObject({
+      status: "suspended",
+      suspendedAt: later.toISOString(),
+    });
+    await partners.setStatus(partner.id, "active", later);
+    expect((await partners.find(partner.id))!.suspendedAt).toBeUndefined();
+    expect(await partners.updateDetails(partner.id, { contactEmail: "b@c.d", note: "n" })).toBe(
+      true,
+    );
+    expect(await partners.updateDetails(randomUUID(), { contactEmail: "b@c.d", note: "n" })).toBe(
+      false,
+    );
+
+    await partners.touch(partner.id, later, 60_000);
+    await partners.touch(partner.id, new Date(later.getTime() + 30_000), 60_000);
+    expect((await partners.find(partner.id))!.lastUsedAt).toBe(later.toISOString());
+    await partners.touch(partner.id, new Date(later.getTime() + 61_000), 60_000);
+    expect((await partners.find(partner.id))!.lastUsedAt).toBe("2026-12-09T11:01:01.000Z");
   });
 
   it("rejects a status outside the pipeline", async () => {

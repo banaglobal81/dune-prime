@@ -31,6 +31,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             {strings.nav.vouchers}
             {badge(openRequests)}
           </a>
+          <a href="/partners">{strings.nav.partners}</a>
           <a href="/users">{strings.nav.users}</a>
           <a href="/account">{strings.nav.account}</a>
         </nav>

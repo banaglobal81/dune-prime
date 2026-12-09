@@ -1,6 +1,7 @@
 import type { InquiryRecord, InquiryStatus, SupportedLocale } from "./domain/inquiry";
 import type { MemberInquiry, MemberInquiryEntry } from "./domain/member-inquiry";
 import type { EmailTarget, SentEmail } from "./domain/message";
+import type { Partner, PartnerStatus } from "./domain/partner";
 import type { Role, TokenPurpose, User } from "./domain/user";
 import type { Order, Product, Stay, StayStatus, Voucher } from "./domain/voucher";
 
@@ -262,6 +263,42 @@ export interface VoucherRepository {
   ): Promise<ApprovalResult>;
   /** Null unless this partner started it. */
   findRedemption(id: string, partner: string): Promise<RedemptionRecord | null>;
+  /** Newest first, at most `limit`; the totals cover every approved redemption of the partner. */
+  approvedRedemptionsOf(partner: string, limit: number): Promise<PartnerRedemptions>;
+}
+
+export interface PartnerRedemptions {
+  redemptions: {
+    id: string;
+    serial: string;
+    amount: number;
+    reference: string;
+    approvedAt: string;
+  }[];
+  count: number;
+  /** Sum of the approved amounts, in USD. */
+  total: number;
+}
+
+export interface StoredPartner extends Partner {
+  /** SHA-256 hex of the key. Never leaves the repository except as this input. */
+  keyHash: string;
+}
+
+/** The partner registry. Methods that change one partner answer false when it does not exist. */
+export interface PartnerRepository {
+  /** False when the name (in any case) or the key hash is already taken. */
+  create(partner: StoredPartner): Promise<boolean>;
+  /** By name. */
+  list(): Promise<Partner[]>;
+  find(id: string): Promise<Partner | null>;
+  findByKeyHash(keyHash: string): Promise<Partner | null>;
+  setKey(id: string, keyHash: string, keyHint: string, at: Date): Promise<boolean>;
+  /** Keeps the first suspension time when suspended again. */
+  setStatus(id: string, status: PartnerStatus, at: Date): Promise<boolean>;
+  updateDetails(id: string, details: { contactEmail: string; note: string }): Promise<boolean>;
+  /** Sets last use to `at` unless it was set less than `minGapMs` earlier. */
+  touch(id: string, at: Date, minGapMs: number): Promise<void>;
 }
 
 export type PaymentEvent =

@@ -3,6 +3,8 @@ import {
   MemoryMemberInquiryRepository,
   PostgresMemberInquiryRepository,
 } from "./adapters/member-inquiries";
+import { MemoryPartnerRepository } from "./adapters/memory-partners";
+import { PostgresPartnerRepository } from "./adapters/postgres-partners";
 import { MemorySentEmailRepository, PostgresSentEmailRepository } from "./adapters/sent-emails";
 import { MemoryUserRepository } from "./adapters/memory-users";
 import { MemoryVoucherRepository } from "./adapters/memory-vouchers";
@@ -27,6 +29,7 @@ export function createStorage(config: AppConfig, logger: Logger) {
   const memberInquiries = pool
     ? new PostgresMemberInquiryRepository(pool)
     : new MemoryMemberInquiryRepository(async (id) => users.findById(id));
+  const partners = pool ? new PostgresPartnerRepository(pool) : new MemoryPartnerRepository();
   const auth = new AuthService(users, logger);
-  return { repository, vouchers, memberInquiries, sentEmails, auth };
+  return { repository, vouchers, partners, memberInquiries, sentEmails, auth };
 }

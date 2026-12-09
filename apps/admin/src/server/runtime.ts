@@ -4,6 +4,7 @@ import { ConsoleLogger } from "@dune-prime/core/adapters/logger";
 import { StripeRefunds } from "@dune-prime/core/adapters/stripe";
 import { loadConfig } from "@dune-prime/core/config";
 import { createMailer } from "@dune-prime/core/container";
+import { PartnerService } from "@dune-prime/core/services/PartnerService";
 import { VoucherService } from "@dune-prime/core/services/VoucherService";
 import { createStorage } from "@dune-prime/core/storage";
 
@@ -16,6 +17,7 @@ async function start() {
   const logger = new ConsoleLogger(config.env === "production");
   const storage = createStorage(config, logger);
   const { repository, auth, vouchers, sentEmails, memberInquiries } = storage;
+  const partners = new PartnerService(storage.partners, vouchers, logger);
   // No payment gateway here: nothing is sold in the panel. Refunds have their own key.
   const voucherService = new VoucherService(vouchers, logger);
   const mailer = createMailer(config, logger);
@@ -45,6 +47,8 @@ async function start() {
     messenger,
     refunds,
     memberInquiries,
+    partners,
+    logger,
   );
   return { panel, storage: repository.name };
 }

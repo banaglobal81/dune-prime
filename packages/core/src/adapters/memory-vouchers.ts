@@ -21,6 +21,7 @@ import {
 import type {
   ApprovalResult,
   NewRedemption,
+  PartnerRedemptions,
   RedemptionRecord,
   VoucherQuery,
   VoucherRepository,
@@ -326,6 +327,23 @@ export class MemoryVoucherRepository implements VoucherRepository {
       expiresAt,
       reference,
       approvedAt,
+    };
+  }
+
+  async approvedRedemptionsOf(partner: string, limit: number): Promise<PartnerRedemptions> {
+    const approved = this.redemptions
+      .filter((r) => r.partner === partner && r.approvedAt)
+      .sort((a, b) => b.approvedAt!.localeCompare(a.approvedAt!));
+    return {
+      redemptions: approved.slice(0, limit).map((r) => ({
+        id: r.id,
+        serial: this.orders.get(r.orderId)!.serial!,
+        amount: r.amount,
+        reference: r.reference!,
+        approvedAt: r.approvedAt!,
+      })),
+      count: approved.length,
+      total: approved.reduce((sum, r) => sum + r.amount, 0),
     };
   }
 

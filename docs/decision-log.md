@@ -186,3 +186,19 @@ policy's partner exception. The period is counted for each inquiry, not for each
 A partner platform can use a stay card through the partner API (`partner-api.md`). It takes the whole
 remaining balance, the buyer confirms with an emailed 6-digit code, the system approves
 automatically, and a card used this way can never be refunded.
+
+## D-037: Partner registry (2026-12-09, owner)
+
+Partner platforms are companies the owner has vetted before a key is issued. The team keeps them in
+a registry in the admin panel (table `partners`) instead of `PARTNER_API_KEYS`, which is removed.
+Not multi-tenancy: partners have no logins or data of their own and only call the API.
+
+- A partner has a name (letters, digits, spaces, dots, dashes; unique in any case; never changed,
+  because redemptions store it), a contact email, an internal note, and a status `active` or `suspended`.
+- The server makes the key (`dpk_` and 32 random bytes). It is shown once, when the partner is
+  created or the key replaced, and only its SHA-256 hash and last 4 characters are stored. Replacing
+  the key ends the old one.
+- Suspending makes the partner API answer 401, also to a code already sent. Redemptions already
+  approved stay. The website caches a key lookup for 5 seconds, so a change in the panel reaches it
+  within that time.
+- No partner was live, so no environment keys are migrated.

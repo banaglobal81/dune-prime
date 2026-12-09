@@ -6,7 +6,7 @@ the Next.js apps compile it (`transpilePackages`).
 | Path           | Contents                                                                      |
 | -------------- | ----------------------------------------------------------------------------- |
 | `domain/`      | Inquiry and account schemas and types, email texts                            |
-| `services/`    | `InquiryService`, `AuthService`, `VoucherService`                             |
+| `services/`    | `InquiryService`, `AuthService`, `VoucherService`, `PartnerService`           |
 | `adapters/`    | PostgreSQL, Resend/SMTP, Turnstile, plus logging fallbacks                    |
 | `ports.ts`     | Interfaces the services depend on (swap an adapter without touching services) |
 | `security/`    | Visitor address and rate limit                                                |
@@ -34,7 +34,7 @@ are set (see `apps/user/.env.example`), the server logs instead of sending.
 ## Database
 
 PostgreSQL: `inquiries`, `users`, `sessions`, `email_tokens`, `google_identities`,
-`voucher_products`, `voucher_orders`, `voucher_stays`, `voucher_redemptions`, `sent_emails`, `member_inquiries`. The tables are created and updated on first use
+`voucher_products`, `voucher_orders`, `voucher_stays`, `voucher_redemptions`, `partners`, `sent_emails`, `member_inquiries`. The tables are created and updated on first use
 (`src/adapters/schema.ts`; add a new entry for every change, never edit a released one).
 
 The team moves **status** along `New → Contacted → Meeting → NDA → Materials → Agreement` and
@@ -50,8 +50,9 @@ phone or from the mailbox is not seen: save the inquiry in the panel to record i
 `VoucherService` moves a stay card's whole balance to a partner platform
 (`docs/partner-api.md`): a start makes a 6-digit code, stored only as a hash, and the code approves
 it. Approval, and the count of starts and attempts, happen while the order's row is locked. The
-website emails the code and checks the partner's key. `PARTNER_API_KEYS` (website only,
-`name:key` pairs separated by commas) is validated in `config.ts`; unset means no partner can call.
+website emails the code and checks the partner's key with `PartnerService`, the registry of partner
+companies (D-037): it makes keys, stores only their hash, suspends partners and lists what each
+partner redeemed. The team manages it in the admin panel; no variable is involved.
 
 ## Notes
 

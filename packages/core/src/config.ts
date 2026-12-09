@@ -28,36 +28,6 @@ const ownersSchema = z
   })
   .pipe(z.partialRecord(z.enum([...INQUIRER_TYPES, "default"]), ownerSchema));
 
-/** "name:key,name2:key2". A name may repeat while its key is being replaced. */
-const partnerKeysSchema = z
-  .string()
-  .default("")
-  .transform((raw, ctx) => {
-    const partners = raw
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter(Boolean)
-      .map((entry) => {
-        const colon = entry.indexOf(":");
-        if (colon < 0) return { name: "", key: "" };
-        return { name: entry.slice(0, colon).trim(), key: entry.slice(colon + 1).trim() };
-      });
-    // The messages never repeat what was typed: it holds secrets. The name goes into emails.
-    const valid = partners.every(
-      ({ name, key }) =>
-        /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(name) && /^[\x21-\x7e]{32,}$/.test(key),
-    );
-    if (!valid || new Set(partners.map((p) => p.key)).size !== partners.length) {
-      ctx.addIssue({
-        code: "custom",
-        message:
-          "must be name:key pairs separated by commas; names of letters, digits, spaces, dots or dashes (40 at most), keys different and at least 32 characters",
-      });
-      return z.NEVER;
-    }
-    return partners;
-  });
-
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
 
@@ -94,9 +64,6 @@ const envSchema = z.object({
   // Refunds from the admin panel: a restricted key that can only make refunds.
   STRIPE_REFUND_KEY: z.string().trim().optional(),
 
-  // Platforms that may redeem stay cards (website only).
-  PARTNER_API_KEYS: partnerKeysSchema,
-
   // Abuse protection
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   RATE_LIMIT_WINDOW_MINUTES: z.coerce.number().int().positive().default(10),
@@ -121,8 +88,6 @@ export interface AppConfig {
   google?: { clientId: string; clientSecret: string };
   stripe?: { secretKey: string; webhookSecret: string };
   stripeRefundKey?: string;
-  /** Platforms that may call the partner API; none when unset. */
-  partnerKeys?: { name: string; key: string }[];
   rateLimit: { max: number; windowMs: number };
 }
 
@@ -185,7 +150,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
         ? { secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET }
         : undefined,
     stripeRefundKey: env.STRIPE_REFUND_KEY,
-    partnerKeys: env.PARTNER_API_KEYS,
     rateLimit: { max: env.RATE_LIMIT_MAX, windowMs: env.RATE_LIMIT_WINDOW_MINUTES * 60_000 },
   };
 }

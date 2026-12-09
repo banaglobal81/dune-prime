@@ -61,7 +61,7 @@ async function start() {
       secureCookies,
     }),
     partner: createPartnerHandlers({
-      keys: config.partnerKeys ?? [],
+      partners: container.partners,
       vouchers: container.vouchers,
       mailer: container.mailer,
       replyTo: config.mail.replyTo,
