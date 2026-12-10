@@ -43,7 +43,7 @@ function setup() {
       locale: "en",
       ...changes,
     });
-  const pay = (orderId: string, amount = 20_000) =>
+  const pay = (orderId: string, amount = 20_000, currency = "aed") =>
     service.receive(
       JSON.stringify({
         type: "paid",
@@ -51,7 +51,7 @@ function setup() {
         orderId,
         paymentIntentId: `pi_${orderId}`,
         amount,
-        currency: "aed",
+        currency,
       }),
       "signed",
     );
@@ -92,6 +92,19 @@ describe("room bookings", () => {
     expect(await service.checkout(guest("a"), request({ amount: 25_000 }), urls)).toHaveProperty(
       "url",
     );
+  });
+
+  it("charges the same total in US dollars when the guest chooses them", async () => {
+    const { service, request, price, pay, pages } = setup();
+    await price();
+    await service.checkout(guest("a"), request({ currency: "usd" }), urls);
+    // AED 200.00 at 3.6725 is USD 54.46; the dirham figure or currency does not pay it.
+    expect((await pay(pages[0]!, 20_000, "aed")).paid).toBeNull();
+    expect((await pay(pages[0]!, 5_446, "aed")).paid).toBeNull();
+    expect((await pay(pages[0]!, 5_446, "usd")).paid).toMatchObject({
+      amount: 5_446,
+      currency: "usd",
+    });
   });
 
   it("keeps the dates while one guest pays, but not from that guest", async () => {

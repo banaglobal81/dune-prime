@@ -229,3 +229,15 @@ Defaults chosen, open to change:
 - The team is emailed about each paid booking (unlike inquiries, D-010), because a guest is coming.
 - No calendar sync with other booking sites and no link to stay card date requests: the team blocks
   those dates by hand.
+
+## D-039: Guests choose AED or USD for a room booking (2026-12-10, owner; details by default)
+
+Replaces the payment currency of D-038. The booking page offers "Pay in AED" (preselected) or USD.
+
+- Room prices, special prices and the panel calendar stay in dirhams. A dollar payment is the total
+  in dirhams / 3.6725, rounded to the cent.
+- The booking keeps its currency. The amount paid, refunds, emails, the member's list and the panel
+  are in that currency, so a refund returns what was paid.
+- Stripe's local currency choice stays off. A dollar payment settles into the dirham account with
+  Stripe's conversion fee, as stay card sales already do.
+- The changed booking terms are for the owner's review.

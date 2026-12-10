@@ -6,7 +6,7 @@ import { ActionForm } from "@/app/ActionForm";
 import { strings } from "@/lib/strings";
 import type { BookingRefundState } from "@/server/booking-refunds";
 import { LOGIN_PATH, requireAdmin } from "@/server/session";
-import { aed, bookingState, FREE_CANCEL_DAYS, ROOM_NAMES } from "@dune-prime/core/domain/booking";
+import { bookingState, FREE_CANCEL_DAYS, money, ROOM_NAMES } from "@dune-prime/core/domain/booking";
 import { addDays, dubaiDate, moneySchema } from "@dune-prime/core/domain/voucher";
 
 import { BookingState } from "../../state";
@@ -29,16 +29,17 @@ function RefundSteps({
 }) {
   const parsed = moneySchema.safeParse(typed);
   const amount = parsed.success && parsed.data <= left ? parsed.data : null;
+  const show = (value: number) => money(value, booking.currency);
   return (
     <>
       <p>
-        {t.refund.paid} {aed(booking.amount)} · {t.refund.refunded} {aed(refunded)} ·{" "}
+        {t.refund.paid} {show(booking.amount)} · {t.refund.refunded} {show(refunded)} ·{" "}
         <strong>
-          {t.refund.left} {aed(left)}
+          {t.refund.left} {show(left)}
         </strong>
       </p>
       {booking.refunded > provider ? (
-        <p className="error">{t.refund.mismatch(aed(booking.refunded), aed(provider))}</p>
+        <p className="error">{t.refund.mismatch(show(booking.refunded), show(provider))}</p>
       ) : null}
       {left === 0 ? (
         <p>{t.refund.nothingLeft}</p>
@@ -47,7 +48,7 @@ function RefundSteps({
           {typed === undefined ? null : <p className="error">{t.refund.badAmount}</p>}
           {requested ? <input type="hidden" name="requested" value={requested} /> : null}
           <label>
-            {t.refund.amount}
+            {t.refund.amount(booking.currency.toUpperCase())}
             <input
               name="amount"
               inputMode="decimal"
@@ -61,7 +62,7 @@ function RefundSteps({
         </form>
       ) : (
         <>
-          <h3>{t.refund.confirmTitle(aed(amount), booking.guest.name)}</h3>
+          <h3>{t.refund.confirmTitle(show(amount), booking.guest.name)}</h3>
           {bookingState(booking) === "confirmed" ? (
             <p className="error">{t.refund.stillBooked}</p>
           ) : null}
@@ -75,7 +76,7 @@ function RefundSteps({
               <input name="confirmed" type="checkbox" required />
               {t.refund.irreversible}
             </label>
-            <button type="submit">{t.refund.execute(aed(amount))}</button>
+            <button type="submit">{t.refund.execute(show(amount))}</button>
           </ActionForm>
           <p>
             <Link href={`/bookings/${booking.id}/refund`}>{t.refund.again}</Link>

@@ -5,7 +5,8 @@ import { addDays, moneySchema } from "./voucher";
 
 /**
  * Room bookings: a guest picks dates of one of our homes and pays for them at once. Prices are in
- * UAE dirhams and kept in fils (1/100); every date is a Dubai calendar date.
+ * UAE dirhams and kept in fils (1/100); the guest pays in dirhams or in US dollars. Every date is a
+ * Dubai calendar date.
  */
 
 /** Added to the `rooms` table by a migration; their texts and photos are on the website. */
@@ -18,11 +19,14 @@ export const ROOM_NAMES: Record<RoomId, string> = {
   "capital-603": "Capital Bay Tower B, Unit 603",
 };
 
-export const BOOKING_CURRENCY = "aed";
+export const BOOKING_CURRENCIES = ["aed", "usd"] as const;
+export type BookingCurrency = (typeof BOOKING_CURRENCIES)[number];
 
-/** Dirhams as shown in emails and the panel. */
-export const aed = (fils: number) =>
-  `AED ${(fils / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** An amount in fils or cents, as shown in emails and the panel: "AED 322.00", "USD 87.68". */
+export const money = (minor: number, currency: BookingCurrency) =>
+  `${currency.toUpperCase()} ${(minor / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export const aed = (fils: number) => money(fils, "aed");
 
 export const MAX_NIGHTS = 30;
 /** The last night that can be booked is this many days from today. */
@@ -68,7 +72,9 @@ export interface Booking {
   checkOut: string;
   /** The price of every night as it was when the guest went to pay. */
   nightly: NightPrice[];
+  /** What the guest pays, in fils or cents of `currency`; `refunded` is in the same. */
   amount: number;
+  currency: BookingCurrency;
   locale: SupportedLocale;
   note: string;
   /** When the guest agreed to the terms and went to pay. */
@@ -136,8 +142,10 @@ export const bookingRequestSchema = z.object({
   roomId,
   checkIn: day,
   checkOut: day,
-  /** The total the guest saw: another one means a price changed. */
+  /** The total in fils the guest saw: another one means a price changed. */
   amount: z.number().int().min(1),
+  /** What to pay in. */
+  currency: z.enum(BOOKING_CURRENCIES).default("aed"),
   agreed: z.literal(true),
   locale: z.enum(SUPPORTED_LOCALES),
   note: z.string().trim().max(500).default(""),

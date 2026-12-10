@@ -889,6 +889,7 @@ describe("room bookings", () => {
         { night: "2027-01-11", price: 20_000 },
       ],
       amount: 40_000,
+      currency: "aed",
       locale: "ko",
       note: "",
       createdAt: clock.toISOString(),

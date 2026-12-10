@@ -1,4 +1,4 @@
-import { aed, ROOM_NAMES, bookingState, FREE_CANCEL_DAYS, type GuestBooking } from "./booking";
+import { money, ROOM_NAMES, bookingState, FREE_CANCEL_DAYS, type GuestBooking } from "./booking";
 import type { SupportedLocale } from "./inquiry";
 import type { EmailMessage } from "../ports";
 
@@ -139,7 +139,7 @@ const details = (booking: GuestBooking, copy: Copy) => [
   `${copy.room}: ${ROOM_NAMES[booking.roomId]}`,
   `${copy.checkIn}: ${booking.checkIn}`,
   `${copy.checkOut}: ${booking.checkOut}`,
-  `${copy.total}: ${aed(booking.amount)}`,
+  `${copy.total}: ${money(booking.amount, booking.currency)}`,
 ];
 
 const message = (booking: GuestBooking, subject: string, lines: string[], replyTo?: string) => ({
@@ -214,7 +214,7 @@ export function bookingNoticeEmail(booking: GuestBooking, to: string): EmailMess
       "",
       ROOM_NAMES[booking.roomId],
       `${booking.checkIn} → ${booking.checkOut}`,
-      aed(booking.amount),
+      money(booking.amount, booking.currency),
     ].join("\n"),
   };
 }

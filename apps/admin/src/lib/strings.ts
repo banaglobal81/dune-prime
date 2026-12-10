@@ -441,7 +441,7 @@ export const strings = {
       mismatch: (recorded: string, actual: string) =>
         `패널 기록은 ${recorded} 환불이지만 Stripe 기준은 ${actual}입니다. 환불이 실패했거나 취소되었을 수 있으니 Stripe 대시보드에서 확인하고 처리해 주세요.`,
       nothingLeft: "환불할 금액이 남아 있지 않습니다.",
-      amount: "환불할 금액 (AED)",
+      amount: (currency: string) => `환불할 금액 (${currency})`,
       next: "다음: 확인",
       badAmount: "0보다 크고 환불 가능 금액 이하인 금액을 입력해 주세요.",
       confirmTitle: (amount: string, name: string) => `${name} 님에게 ${amount}을 환불합니다.`,

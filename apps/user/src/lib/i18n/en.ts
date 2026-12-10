@@ -518,7 +518,7 @@ export const en = {
 
   stay: {
     title: "Book a stay.",
-    lead: "Choose your dates in one of our furnished studios in Business Bay, Dubai. Prices are per night, in UAE dirhams (AED).",
+    lead: "Choose your dates in one of our furnished studios in Business Bay, Dubai. Prices are per night, in UAE dirhams (AED). You can pay in AED or US dollars (USD).",
     rooms: {
       "elite-706": {
         name: "Elite Business Bay Residence, Unit 706",
@@ -586,9 +586,10 @@ export const en = {
       clear: "Clear dates",
     },
     note: "Note to our team (optional)",
+    payIn: "Pay in",
     termsTitle: "Booking terms",
     terms: [
-      "You pay the full amount when you book, in UAE dirhams (AED), by card on Stripe’s secure payment page.",
+      "You pay the full amount when you book, in UAE dirhams (AED) or US dollars (USD) as you choose, by card on Stripe’s secure payment page. A refund is made in the currency you paid in.",
       "If you ask to cancel at least {days} days before check-in, we refund the full amount. Later cancellations are not refunded.",
       "To cancel, send a 1:1 inquiry from My account.",
       "If we cancel your booking, we refund the full amount.",

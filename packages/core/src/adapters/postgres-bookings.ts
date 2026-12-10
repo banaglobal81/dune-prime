@@ -18,6 +18,7 @@ interface Row {
   check_out: string;
   nightly: Booking["nightly"];
   amount: number;
+  currency: Booking["currency"];
   locale: Booking["locale"];
   note: string;
   created_at: Date;
@@ -44,6 +45,7 @@ const toBooking = (row: Row): GuestBooking => ({
   checkOut: row.check_out,
   nightly: row.nightly,
   amount: row.amount,
+  currency: row.currency,
   locale: row.locale,
   note: row.note,
   createdAt: row.created_at.toISOString(),
@@ -142,8 +144,8 @@ export class PostgresBookingRepository implements BookingRepository {
       if (await this.unavailable(client, booking.roomId, nights, at)) return "taken";
       await client.query(
         `INSERT INTO bookings (id, room_id, user_id, check_in, check_out, nightly, amount, locale,
-           note, created_at, hold_until)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+           note, created_at, hold_until, currency)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
         [
           booking.id,
           booking.roomId,
@@ -156,6 +158,7 @@ export class PostgresBookingRepository implements BookingRepository {
           booking.note,
           booking.createdAt,
           booking.holdUntil,
+          booking.currency,
         ],
       );
       return "created";

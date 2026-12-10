@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { strings } from "@/lib/strings";
 import { PAGE_SIZE } from "@/server/panel";
 import { LOGIN_PATH, requireAdmin } from "@/server/session";
-import { aed, ROOM_NAMES } from "@dune-prime/core/domain/booking";
+import { money, ROOM_NAMES } from "@dune-prime/core/domain/booking";
 
 import { BookingState } from "./state";
 
@@ -56,8 +56,10 @@ export default async function BookingsPage({
             <strong>{t.stay(booking.checkIn, booking.checkOut, booking.nightly.length)}</strong>
           </p>
           <p>
-            {t.amount} {aed(booking.amount)}
-            {booking.refunded ? ` · ${t.refunded} ${aed(booking.refunded)}` : ""}
+            {t.amount} {money(booking.amount, booking.currency)}
+            {booking.refunded
+              ? ` · ${t.refunded} ${money(booking.refunded, booking.currency)}`
+              : ""}
           </p>
           {booking.note ? (
             <p className="message">

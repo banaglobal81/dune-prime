@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import {
-  BOOKING_CURRENCY,
+  aed,
   BOOKING_WINDOW_DAYS,
   MAX_NIGHTS,
   nightlyPrice,
@@ -118,7 +118,7 @@ export class BookingService {
     urls: (bookingId: string) => { successUrl: string; cancelUrl: string },
   ): Promise<{ url: string } | "closed" | "invalid" | "taken" | "changed" | "limit"> {
     if (!this.gateway) return "closed";
-    const { roomId, checkIn, checkOut, locale, note } = request;
+    const { roomId, checkIn, checkOut, currency, locale, note } = request;
     const { first, last } = this.window();
     if (checkIn < first || checkIn >= checkOut || checkOut > addDays(last, 1)) return "invalid";
     const nights = nightsBetween(checkIn, checkOut, MAX_NIGHTS + 1);
@@ -135,8 +135,11 @@ export class BookingService {
       return price ? [{ night, price }] : [];
     });
     if (nightly.length < nights.length) return "taken";
-    const amount = nightly.reduce((sum, n) => sum + n.price, 0);
-    if (amount !== request.amount) return "changed";
+    const total = nightly.reduce((sum, n) => sum + n.price, 0);
+    if (total !== request.amount) return "changed";
+    const amount = currency === "usd" ? usdCentsOfFils(total) : total;
+    // The payment page names the same price in the other currency.
+    const other = currency === "usd" ? aed(total) : `≈ ${usd(usdCentsOfFils(total))}`;
 
     const booking: Booking = {
       id: randomUUID(),
@@ -146,6 +149,7 @@ export class BookingService {
       checkOut,
       nightly,
       amount,
+      currency,
       locale,
       note,
       createdAt: now.toISOString(),
@@ -158,9 +162,9 @@ export class BookingService {
       const checkout = await this.gateway.createCheckout({
         kind: "booking",
         orderId: booking.id,
-        name: `${ROOM_NAMES[roomId]} · ${checkIn} – ${checkOut} · ≈ ${usd(usdCentsOfFils(amount))}`,
+        name: `${ROOM_NAMES[roomId]} · ${checkIn} – ${checkOut} · ${other}`,
         amount,
-        currency: BOOKING_CURRENCY,
+        currency,
         email: guest.email,
         locale,
         expiresAt: new Date(now.getTime() + CHECKOUT_MS),
@@ -236,7 +240,7 @@ export class BookingService {
       this.logger.error("Payment for an unknown booking", { bookingId: payment.orderId });
       return null;
     }
-    if (payment.amount !== booking.amount || payment.currency !== BOOKING_CURRENCY) {
+    if (payment.amount !== booking.amount || payment.currency !== booking.currency) {
       this.logger.error("Payment does not match its booking; not confirmed", {
         bookingId: booking.id,
         paid: `${payment.amount} ${payment.currency}`,

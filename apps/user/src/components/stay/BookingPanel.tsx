@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { BOOKING_CURRENCIES, type BookingCurrency } from "@dune-prime/core/domain/booking";
 import { AED_PER_USD } from "@dune-prime/core/domain/dirham";
 import { useContext, useState, type FormEvent } from "react";
 
 import formStyles from "@/components/inquiry/InquiryForm.module.css";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { BOOKING_API, formatAed, formatAedWithUsd, type RoomCalendar } from "@/lib/bookings";
+import { BOOKING_API, formatAed, formatPrice, type RoomCalendar } from "@/lib/bookings";
 import { localizedPath } from "@/lib/i18n/routes";
 import type { Catalog } from "@/lib/i18n/server";
 import { languageByCode, type LanguageCode } from "@/lib/languages";
@@ -70,6 +71,7 @@ export function BookingPanel({ roomId, locale, copy, terms, maxNights }: Props) 
   const { list, signedIn, failed, reload } = useContext(RoomsContext);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [month, setMonth] = useState<string | null>(null);
+  const [currency, setCurrency] = useState<BookingCurrency>("aed");
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
 
@@ -146,6 +148,7 @@ export function BookingPanel({ roomId, locale, copy, terms, maxNights }: Props) 
         checkIn,
         checkOut,
         amount: stay.total,
+        currency,
         agreed: true,
         locale,
         note: data.get("note"),
@@ -254,7 +257,7 @@ export function BookingPanel({ roomId, locale, copy, terms, maxNights }: Props) 
 
       <p className={stay ? "visually-hidden" : styles.note} role="status">
         {stay
-          ? `${shortDate(checkIn!)} – ${shortDate(checkOut!)}, ${t.nights}: ${stay.count}, ${t.total}: ${formatAedWithUsd(locale, stay.total)}`
+          ? `${shortDate(checkIn!)} – ${shortDate(checkOut!)}, ${t.nights}: ${stay.count}, ${t.total}: ${formatPrice(locale, stay.total, currency)}`
           : picking
             ? fill(t.pickCheckOut, { date: shortDate(checkIn!), max: maxNights })
             : t.pickCheckIn}
@@ -284,8 +287,22 @@ export function BookingPanel({ roomId, locale, copy, terms, maxNights }: Props) 
             <dt>{t.nights}</dt>
             <dd>{stay.count}</dd>
             <dt>{t.total}</dt>
-            <dd className={styles.total}>{formatAedWithUsd(locale, stay.total)}</dd>
+            <dd className={styles.total}>{formatPrice(locale, stay.total, currency)}</dd>
           </dl>
+          <fieldset className={styles.currency}>
+            <legend>{copy.payIn}</legend>
+            {BOOKING_CURRENCIES.map((code) => (
+              <label key={code}>
+                <input
+                  type="radio"
+                  name={`${roomId}-currency`}
+                  checked={currency === code}
+                  onChange={() => setCurrency(code)}
+                />
+                <span>{code.toUpperCase()}</span>
+              </label>
+            ))}
+          </fieldset>
           <h4 className={styles.label}>{copy.termsTitle}</h4>
           <ul className={styles.terms}>
             {terms.map((term) => (

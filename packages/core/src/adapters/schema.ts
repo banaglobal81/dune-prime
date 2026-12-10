@@ -244,4 +244,7 @@ export const MIGRATIONS: readonly string[] = [
    );
    CREATE INDEX bookings_room ON bookings (room_id, check_out);
    CREATE INDEX bookings_user ON bookings (user_id, created_at DESC);`,
+  // The currency a booking is paid in: `amount` and `refunded` are in it, nightly prices stay AED.
+  `ALTER TABLE bookings ADD COLUMN currency text NOT NULL DEFAULT 'aed'
+     CHECK (currency IN ('aed', 'usd'));`,
 ];

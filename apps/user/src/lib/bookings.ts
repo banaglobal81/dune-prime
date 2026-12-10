@@ -1,19 +1,30 @@
-/** Shared by the booking routes and the pages that call them. All money is in fils (AED 1/100). */
+/**
+ * Shared by the booking routes and the pages that call them. Prices are in fils (AED 1/100); a
+ * booking's own amounts are in fils or US cents, by its currency.
+ */
+import type { BookingCurrency } from "@dune-prime/core/domain/booking";
 import { usdCentsOfFils } from "@dune-prime/core/domain/dirham";
 
 import type { LanguageCode } from "./languages";
 
-export const formatAed = (locale: LanguageCode, fils: number) =>
-  new Intl.NumberFormat(locale, { style: "currency", currency: "AED" }).format(fils / 100);
-
-/** The price with its dollar figure: "AED 322.00 (≈ USD 87.68)". Payment is in dirhams. */
-export function formatAedWithUsd(locale: LanguageCode, fils: number): string {
-  const usd = new Intl.NumberFormat(locale, {
+export const formatMoney = (locale: LanguageCode, minor: number, currency: BookingCurrency) =>
+  new Intl.NumberFormat(locale, {
     style: "currency",
-    currency: "USD",
-    currencyDisplay: "code",
-  }).format(usdCentsOfFils(fils) / 100);
-  return `${formatAed(locale, fils)} (≈ ${usd})`;
+    currency: currency.toUpperCase(),
+    // "$" alone could be another country's dollar.
+    ...(currency === "usd" && { currencyDisplay: "code" }),
+  }).format(minor / 100);
+
+export const formatAed = (locale: LanguageCode, fils: number) => formatMoney(locale, fils, "aed");
+
+/**
+ * A price with the currency to be paid first: "AED 322.00 (≈ USD 87.68)" or
+ * "USD 87.68 (AED 322.00)".
+ */
+export function formatPrice(locale: LanguageCode, fils: number, pay: BookingCurrency): string {
+  const aed = formatAed(locale, fils);
+  const usd = formatMoney(locale, usdCentsOfFils(fils), "usd");
+  return pay === "usd" ? `${usd} (${aed})` : `${aed} (≈ ${usd})`;
 }
 
 export const BOOKING_API = {
@@ -41,8 +52,8 @@ export interface RoomList {
 }
 
 /**
- * The body of `BOOKING_API.checkout`: { roomId, checkIn, checkOut, amount, agreed: true, locale,
- * note }. `amount` is the total shown to the guest. Answers { url } of the payment page, or
+ * The body of `BOOKING_API.checkout`: { roomId, checkIn, checkOut, amount, currency, agreed: true,
+ * locale, note }. `amount` is the total in fils shown to the guest; `currency` is "aed" or "usd". Answers { url } of the payment page, or
  * 401 `signed_out`, 409 `taken` | `changed` | `limit`, 400 `invalid`, 429 `rate_limited`,
  * 503 `unavailable`.
  *
@@ -59,6 +70,7 @@ export interface BookingView {
   nights: number;
   amount: number;
   refunded: number;
+  currency: BookingCurrency;
   /** "conflict": paid, but the dates had gone; it will be refunded. */
   state: "confirmed" | "cancelled" | "conflict";
 }

@@ -220,8 +220,9 @@ direction, and it works whether or not Stripe is set. Separate from the public i
 ## 4d. Room bookings
 
 The two homes at `/stay/` are booked by date and paid at once (D-038). Their ids are in
-`domain/booking.ts`; texts and photos are on the website. Dates are Dubai calendar dates, money is
-AED in fils (stay cards are USD), and the check-out day is not a night.
+`domain/booking.ts`; texts and photos are on the website. Dates are Dubai calendar dates, prices are
+AED in fils (stay cards are USD), and the check-out day is not a night. The guest pays in AED or USD
+(D-039); a booking's `amount` and `refunded` are in its `currency`.
 
 | Route                          | Does                                                         |
 | ------------------------------ | ------------------------------------------------------------ |

@@ -59,7 +59,7 @@ export class StripeGateway implements PaymentGateway {
       {
         mode: "payment",
         allowed_payment_method_types: ["card"],
-        // A booking is shown and paid in dirhams: no local currency with a conversion fee on top.
+        // The guest has chosen dirhams or dollars: no local currency with a conversion fee on top.
         ...(input.kind === "booking" && { adaptive_pricing: { enabled: false } }),
         line_items: [
           {

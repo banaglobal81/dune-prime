@@ -43,6 +43,7 @@ const view = (booking: GuestBooking): BookingView => {
     nights: booking.nightly.length,
     amount: booking.amount,
     refunded: booking.refunded,
+    currency: booking.currency,
     state: state === "unpaid" ? "confirmed" : state,
   };
 };

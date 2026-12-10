@@ -16,10 +16,11 @@ give both apps the same `DATABASE_URL`.
 
 ## Rooms and bookings
 
-- **Room prices** (`/rooms`): the nightly base price in USD (empty: not bookable), an open/closed
-  switch, and a month calendar to set special prices or block dates. Stays arranged by stay card or
+- **Room prices** (`/rooms`): the yearly figure in AED and the multiplier that give the nightly price
+  (empty figure: not bookable), an open/closed switch, and a month calendar to set special prices or block dates. Stays arranged by stay card or
   on other booking sites must be blocked here, or they can be booked twice.
-- **Room bookings** (`/bookings`): coming and past or cancelled. A booking paid after its dates were
+- **Room bookings** (`/bookings`): coming and past or cancelled, with amounts in the currency the
+  guest paid in (AED or USD). A booking paid after its dates were
   taken is marked for refund and counted in the navigation. On `/bookings/<id>` the team cancels
   (no money moves; optional email to the guest, not recorded in the sent-email history). Refunds are
   on `/bookings/<id>/refund` (`STRIPE_REFUND_KEY`, up to the amount not yet refunded; the

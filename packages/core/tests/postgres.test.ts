@@ -74,6 +74,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 12 },
       { version: 13 },
       { version: 14 },
+      { version: 15 },
     ]);
   });
 
@@ -731,6 +732,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       checkOut,
       nightly: [{ night: checkIn, price: 10_000 }],
       amount: 10_000,
+      currency: "usd" as const,
       locale: "en" as const,
       note: "",
       createdAt: at.toISOString(),
@@ -746,7 +748,11 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     ]);
     expect(results.sort()).toEqual(["created", "taken"]);
     const [held] = await bookings.listOccupying("elite-706", "2027-01-10", "2027-01-20", at);
-    expect(held).toMatchObject({ checkIn: "2027-01-10", checkOut: "2027-01-12" });
+    expect(held).toMatchObject({
+      checkIn: "2027-01-10",
+      checkOut: "2027-01-12",
+      currency: "usd",
+    });
     expect(await bookings.listOpenHolds(held!.userId, at)).toHaveLength(1);
 
     const block = { price: null, blocked: true };

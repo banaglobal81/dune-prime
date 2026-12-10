@@ -6,7 +6,7 @@ import { ActionForm } from "@/app/ActionForm";
 import { shortAed, when } from "@/lib/format";
 import { strings } from "@/lib/strings";
 import { LOGIN_PATH, requireAdmin } from "@/server/session";
-import { aed, bookingState, ROOM_NAMES } from "@dune-prime/core/domain/booking";
+import { money, bookingState, ROOM_NAMES } from "@dune-prime/core/domain/booking";
 
 import { BookingState } from "../state";
 
@@ -59,8 +59,8 @@ export default async function BookingPage({
           <strong>{t.stay(booking.checkIn, booking.checkOut, booking.nightly.length)}</strong>
         </p>
         <p>
-          {t.amount} {aed(booking.amount)}
-          {booking.refunded ? ` · ${t.refunded} ${aed(booking.refunded)}` : ""}
+          {t.amount} {money(booking.amount, booking.currency)}
+          {booking.refunded ? ` · ${t.refunded} ${money(booking.refunded, booking.currency)}` : ""}
         </p>
         {booking.note ? (
           <p className="message">

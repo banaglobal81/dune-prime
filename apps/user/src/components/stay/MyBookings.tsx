@@ -5,11 +5,10 @@ import { useEffect, useState } from "react";
 
 import formStyles from "@/components/inquiry/InquiryForm.module.css";
 import styles from "@/components/vouchers/Vouchers.module.css";
-import { BOOKING_API, type BookingList, type BookingView } from "@/lib/bookings";
+import { BOOKING_API, formatMoney, type BookingList, type BookingView } from "@/lib/bookings";
 import { localizedPath } from "@/lib/i18n/routes";
 import type { Catalog } from "@/lib/i18n/server";
 import type { LanguageCode } from "@/lib/languages";
-import { formatAed } from "@/lib/bookings";
 import { fill } from "@/lib/vouchers";
 
 /** The signed-in visitor's room bookings, shown on the account page. */
@@ -100,10 +99,16 @@ export function MyBookings({
                   <span className={styles.status}>{t.states[booking.state]}</span>
                 </div>
                 <div className={styles.amount}>
-                  <span>{fill(t.total, { amount: formatAed(locale, booking.amount) })}</span>
+                  <span>
+                    {fill(t.total, {
+                      amount: formatMoney(locale, booking.amount, booking.currency),
+                    })}
+                  </span>
                   {booking.refunded ? (
                     <span className={styles.status}>
-                      {fill(t.refunded, { amount: formatAed(locale, booking.refunded) })}
+                      {fill(t.refunded, {
+                        amount: formatMoney(locale, booking.refunded, booking.currency),
+                      })}
                     </span>
                   ) : null}
                 </div>
