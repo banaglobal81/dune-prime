@@ -7,7 +7,7 @@ is needed from the project owner.
 
 | Item                                                                                           | Who      | From the owner      |
 | ---------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| Real photos for Unit 603, the villa and the team (AI images are labelled "Illustrative image") | frontend | The photos          |
+| Real photos for the villa and the team (the AI images carry no label since website review #1)  | frontend | The photos          |
 | Website terms of use (only voucher terms of sale exist)                                        | planning | Approval of wording |
 | Google Analytics id (`NEXT_PUBLIC_GA_ID`), which also turns on the cookie banner               | devops   | Approval            |
 
