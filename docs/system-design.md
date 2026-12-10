@@ -17,7 +17,7 @@ team ───────────────────▶ admin   (apps/
                           both import packages/core
 website ──▶ email provider (confirmation and account emails)
 website ──▶ Cloudflare Turnstile (spam check)
-website ◀─▶ Stripe (card payments for stay cards)
+website ◀─▶ Stripe (card payments for stay cards and room bookings)
 admin ────▶ email provider (stay notices and messages from the team)
 admin ────▶ Stripe (refunds)
 ```
@@ -217,6 +217,33 @@ direction, and it works whether or not Stripe is set. Separate from the public i
 - The panel links to the card's refund page with the inquiry's Dubai date as the request date; the
   refund rules are checked there as for any date.
 
+## 4d. Room bookings
+
+The two homes at `/stay/` are booked by date and paid at once (D-038). Their ids are in
+`domain/booking.ts`; texts and photos are on the website. Dates are Dubai calendar dates, money is
+AED in fils (stay cards are USD), and the check-out day is not a night.
+
+| Route                          | Does                                                         |
+| ------------------------------ | ------------------------------------------------------------ |
+| `GET /api/bookings/rooms/`     | Each free night's price, 365 days ahead                      |
+| `POST /api/bookings/checkout/` | Member agrees to the terms: dates held, then Stripe Checkout |
+| `POST /api/bookings/confirm/`  | On return from payment, asks Stripe about the booking        |
+| `GET /api/bookings/mine/`      | The member's paid bookings                                   |
+
+- A night's price is the special price for that date, otherwise the room's yearly figure / 365 x its
+  multiplier, rounded to whole dirhams. The server refuses a total that differs from the one the
+  guest saw.
+- Checking and writing happen while the room's row is locked, so two guests cannot get one night.
+  An unpaid booking keeps its dates for 36 minutes; the payment page expires after 31. Trying again
+  closes the guest's earlier payment page and frees its dates.
+- Stripe messages arrive at the same webhook as the cards'; a booking's carry `kind: booking`.
+- A payment for dates since taken or blocked is stored as a conflict: it holds no dates and the team
+  refunds it.
+- The guest and the team are emailed about a payment.
+- In the panel, `/rooms` sets prices, closes rooms and blocks dates; `/bookings` lists bookings,
+  cancels them (frees the dates) and refunds them (a separate step). A refund that Stripe later
+  reports as failed stays recorded; settle it in Stripe's dashboard.
+
 ## 5. Team panel
 
 | Screen                  | Does                                                                       |
@@ -227,6 +254,8 @@ direction, and it works whether or not Stripe is set. Separate from the public i
 | `/products`             | Create, edit and delete card products, show or hide them on the site       |
 | `/vouchers`             | Sold cards, search by serial; decide requests, deduct, email the buyer     |
 | `/vouchers/[id]/refund` | Policy refund, or an exception refund of any unused amount                 |
+| `/rooms`                | Nightly prices, special prices, blocked dates, open or close a room        |
+| `/bookings`             | Room bookings; cancel and refund                                           |
 | `/users`                | Add teammates, reset their passwords, disable and enable them              |
 | `/account`              | Change your own password                                                   |
 
@@ -258,7 +287,10 @@ signed up on the website.
 | `voucher_orders`      | `id`, `user_id`, `product_id`, copy of the product, `locale`, `created_at`, Stripe ids, `paid_at`, `serial`, `valid_until`, `refunded`, `external_amount`, refund hold, `disputed_at`, `policy_refunded_at`, `policy_requested_on` |
 | `voucher_stays`       | `id`, `order_id`, `check_in`, `nights`, `status`, `amount`, `note`, `created_at`, `decided_at`                                                                                                                                     |
 | `voucher_redemptions` | `id`, `order_id`, `partner`, `code_hash`, `attempts`, `amount`, `created_at`, `expires_at`, `reference`, `approved_at`                                                                                                             |
-| `partners`            | `id`, `name` (unique in any case, never changed), `contact_email`, `note`, `status` (`active`/`suspended`), `key_hash` (unique), `key_hint`, `created_at`, `key_issued_at`, `last_used_at`, `suspended_at` |
+| `rooms`               | `id`, `annual_rent` (fils), `multiplier` (hundredths), `open`                                                                                                                                                                      |
+| `room_dates`          | `room_id`, `night`, `price`, `blocked`                                                                                                                                                                                             |
+| `bookings`            | `id`, `room_id`, `user_id`, `check_in`, `check_out`, `nightly`, `amount`, `locale`, `note`, `created_at`, `hold_until`, Stripe ids, `paid_at`, `cancelled_at`, `conflict_at`, `disputed_at`, `refunded`                            |
+| `partners`            | `id`, `name` (unique in any case, never changed), `contact_email`, `note`, `status` (`active`/`suspended`), `key_hash` (unique), `key_hint`, `created_at`, `key_issued_at`, `last_used_at`, `suspended_at`                         |
 | `sent_emails`         | `id`, `inquiry_id` or `order_id`, `subject`, `message`, `sent_by`, `sent_at`, `failed` (deleted with its inquiry or order)                                                                                                         |
 | `member_inquiries`    | `id`, `user_id` (deleted with the account), `order_id` (optional), `message`, `created_at`, `answer`, `answered_at`, `answered_by`                                                                                                 |
 | `schema_migrations`   | `version`, `applied_at`                                                                                                                                                                                                            |

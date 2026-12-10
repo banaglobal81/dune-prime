@@ -1,3 +1,4 @@
+import { FREE_CANCEL_DAYS } from "@dune-prime/core/domain/booking";
 import type { ReactNode } from "react";
 
 import { AccountDetails } from "@/components/account/AccountDetails";
@@ -7,6 +8,7 @@ import { GoogleButton } from "@/components/account/GoogleButton";
 import { GoogleSignUp } from "@/components/account/GoogleSignUp";
 import { MemberInquiries } from "@/components/account/MemberInquiries";
 import { PageShell } from "@/components/layout/PageShell";
+import { MyBookings } from "@/components/stay/MyBookings";
 import { Section } from "@/components/ui/Section";
 import { MyVouchers } from "@/components/vouchers/MyVouchers";
 import { getStrings } from "@/lib/i18n/server";
@@ -25,6 +27,12 @@ export function AccountPage({ locale, route }: { locale: LanguageCode; route: Ac
     route === "account" ? (
       <>
         <AccountDetails locale={locale} copy={copy} />
+        <MyBookings
+          locale={locale}
+          copy={dict.stay}
+          onSale={vouchersOnSale()}
+          cancelDays={FREE_CANCEL_DAYS}
+        />
         <MyVouchers locale={locale} copy={dict.vouchers} onSale={vouchersOnSale()} />
         <MemberInquiries locale={locale} copy={dict.memberInquiries} />
       </>

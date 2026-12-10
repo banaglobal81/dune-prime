@@ -18,9 +18,7 @@ interface Props {
 export function HomesSection({ locale, dict }: Props) {
   const copy = dict.home.homes;
   const viewAll = siteConfig.features.portfolio ? (
-    <TextLink href={localizedPath(locale, "portfolio")} className={styles.viewAll}>
-      {copy.viewAll}
-    </TextLink>
+    <TextLink href={localizedPath(locale, "portfolio")}>{copy.viewAll}</TextLink>
   ) : null;
 
   return (
@@ -36,7 +34,12 @@ export function HomesSection({ locale, dict }: Props) {
           previousLabel={copy.previous}
           nextLabel={copy.next}
           slideLabel={copy.slideLabel}
-          trailing={viewAll}
+          trailing={
+            <div className={styles.links}>
+              <TextLink href={localizedPath(locale, "stay")}>{copy.book}</TextLink>
+              {viewAll}
+            </div>
+          }
         >
           {HOMES.map((home) => (
             <HomeSlide key={home.id} home={home} locale={locale} dict={dict} />

@@ -35,6 +35,8 @@ interface Deps {
   siteUrl: string;
   logger: Logger;
   secureCookies: boolean;
+  /** The webhook also carries room bookings: true when the message was one of theirs. */
+  bookingMessage?: (body: string, signature: string) => Promise<boolean>;
 }
 
 const localeOf = (request: Request): SupportedLocale => {
@@ -48,7 +50,7 @@ const localeOf = (request: Request): SupportedLocale => {
  * Everything but the list and the webhook needs a signed-in member.
  */
 export function createVoucherHandlers(deps: Deps) {
-  const { auth, vouchers, mailer, replyTo, siteUrl, logger } = deps;
+  const { vouchers, mailer, replyTo, siteUrl, logger } = deps;
   const { guarded, member, post } = memberRequests(deps);
   const checkouts = new RateLimiter(10, 15 * 60_000);
   const confirms = new RateLimiter(20, 15 * 60_000);
@@ -178,6 +180,7 @@ export function createVoucherHandlers(deps: Deps) {
         if (body === null) return reply(413, { error: "too_large" });
         let issued: Voucher | null;
         try {
+          if (await deps.bookingMessage?.(body, signature)) return reply(200, {});
           issued = await vouchers.receive(body, signature);
         } catch (error) {
           if (error instanceof BadSignatureError) return reply(400, { error: "invalid" });

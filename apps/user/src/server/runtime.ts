@@ -7,6 +7,7 @@ import { buildContainer, integrationNames } from "@dune-prime/core/container";
 import { siteConfig } from "@/config/site";
 
 import { createAuthHandlers } from "./auth";
+import { createBookingHandlers } from "./bookings";
 import { createGoogleHandlers } from "./google";
 import { createInquiryHandler } from "./inquiries";
 import { createMemberInquiryHandlers } from "./member-inquiries";
@@ -27,7 +28,18 @@ async function start() {
     provider: createGoogleProvider(config.google),
     clientSecret: config.google.clientSecret,
   };
+  const bookings = createBookingHandlers({
+    auth: container.auth,
+    bookings: container.bookings,
+    mailer: container.mailer,
+    replyTo: config.mail.replyTo,
+    teamEmail: config.mail.replyTo ?? "hello@dunepr.com",
+    siteUrl: siteConfig.url,
+    logger: container.logger,
+    secureCookies,
+  });
   return {
+    bookings,
     handleInquiry: createInquiryHandler({
       inquiries: container.inquiries,
       rateLimit: config.rateLimit,
@@ -52,6 +64,7 @@ async function start() {
       }),
     },
     vouchers: createVoucherHandlers({
+      bookingMessage: bookings.receive,
       auth: container.auth,
       vouchers: container.vouchers,
       mailer: container.mailer,

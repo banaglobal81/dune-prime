@@ -1,0 +1,315 @@
+.page {
+  min-height: 60vh;
+}
+
+.wrap {
+  max-width: 1040px;
+  margin-inline: auto;
+}
+
+.title {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  font-size: clamp(36px, 5vw, 56px);
+}
+
+.lead,
+.note {
+  margin-top: 14px;
+  line-height: 1.7;
+}
+
+.note a {
+  color: #fff;
+  text-underline-offset: 3px;
+}
+
+.home {
+  margin-top: 56px;
+  padding-top: 40px;
+  border-top: 1px solid var(--on-dark-line);
+  overflow-wrap: anywhere;
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.name {
+  font-size: clamp(24px, 2.6vw, 32px);
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+
+.overview .note {
+  margin-top: 0;
+}
+
+.facts {
+  margin: 20px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--on-dark-line);
+  list-style: none;
+}
+
+.facts li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--on-dark-line);
+  font-size: 15px;
+}
+
+/* Gallery */
+.main {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+}
+
+.main img,
+.thumbs img {
+  object-fit: cover;
+}
+
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumbs button {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.thumbs button:hover,
+.thumbs button:focus-visible,
+.thumbs button[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.thumbs button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fff;
+}
+
+/* Calendar */
+.booking {
+  margin-top: 32px;
+}
+
+.label {
+  margin-top: 20px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--on-dark-mute);
+}
+
+.monthNav {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.monthNav button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.monthNav button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.monthName {
+  margin: 16px 0 8px;
+  font-size: 17px;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: 12px;
+  color: var(--on-dark-mute);
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 2px 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  color: #fff;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.day:hover:not(:disabled) {
+  border-color: #fff;
+}
+
+.day:focus-visible {
+  outline-offset: 1px;
+}
+
+.day:disabled {
+  border-color: transparent;
+  color: var(--on-dark-mute);
+  cursor: default;
+}
+
+.day[data-taken] .number {
+  text-decoration: line-through;
+}
+
+.day[data-range] {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.day[aria-pressed="true"] {
+  border-color: #fff;
+  background: #fff;
+  color: var(--ink);
+}
+
+.number {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.price {
+  min-height: 1.2em;
+  font-size: 10.5px;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.textButton {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Summary and payment */
+.checkout {
+  max-width: 560px;
+  margin-top: 8px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 24px;
+  margin: 16px 0 0;
+}
+
+.summary dt {
+  color: var(--on-dark-mute);
+}
+
+.summary dd {
+  margin: 0;
+}
+
+.total {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.terms {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--on-dark-soft);
+}
+
+.form {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  font-size: 14px;
+}
+
+.field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+}
+
+.agree {
+  display: flex;
+  gap: 10px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  .months {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .secondMonth {
+    display: none;
+  }
+}

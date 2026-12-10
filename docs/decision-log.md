@@ -202,3 +202,28 @@ Not multi-tenancy: partners have no logins or data of their own and only call th
   approved stay. The website caches a key lookup for 5 seconds, so a change in the panel reaches it
   within that time.
 - No partner was live, so no environment keys are migrated.
+
+## D-038: Room bookings paid by card (2026-12-10, owner; details by default)
+
+The owner asked for the two operated homes to be shown on the site and booked by picking dates in a
+calendar and paying, with the nightly price set in the panel. The homes and photos are the two
+listings on velseed.com: Elite Business Bay Residence 706 and Capital Bay Tower B 603. Plot, Makani
+and DEWA numbers are not published here.
+
+Defaults chosen, open to change:
+
+- Signed-in members pay in full on Stripe Checkout, in UAE dirhams (owner, same day; the Stripe
+  account is a UAE one with AED as its default currency). Stay cards stay in US dollars; their
+  balance cannot pay a booking.
+- Price per night (owner's rule): yearly figure / 365 x a multiplier of 2.3 to 2.6, rounded to whole
+  dirhams. Both rooms start at AED 48,000 and 2.45 (the middle; AED 322 a night), changeable per room
+  in the panel, as are special prices for chosen dates, closing a room and blocking dates.
+- Check-in from tomorrow, up to 30 nights, within 365 days.
+- A cancellation asked for at least 7 days before check-in is refunded in full, a later one not at
+  all; our own cancellation is refunded in full. The team cancels and refunds in the panel. Terms
+  wording is for the owner's review.
+- Dates are held while the payment page is open (36 minutes). A payment that arrives after its dates
+  went to someone else is marked for refund.
+- The team is emailed about each paid booking (unlike inquiries, D-010), because a guest is coming.
+- No calendar sync with other booking sites and no link to stay card date requests: the team blocks
+  those dates by hand.

@@ -21,6 +21,9 @@ const isRefusal = (error: unknown): error is Error =>
   error instanceof Stripe.errors.StripePermissionError ||
   error instanceof Stripe.errors.StripeRateLimitError;
 
+const kindOf = (metadata: Stripe.Metadata | null | undefined) =>
+  metadata?.kind === "booking" ? { kind: "booking" as const } : {};
+
 const idOf = (value: string | { id: string } | null | undefined) =>
   typeof value === "string" ? value : value?.id;
 
@@ -31,6 +34,7 @@ function paid(session: Stripe.Checkout.Session): Paid | null {
   if (session.payment_status !== "paid" || !orderId || !paymentIntentId) return null;
   return {
     type: "paid",
+    ...kindOf(session.metadata),
     orderId,
     paymentIntentId,
     amount: session.amount_total ?? 0,
@@ -50,7 +54,7 @@ export class StripeGateway implements PaymentGateway {
   }
 
   async createCheckout(input: Parameters<PaymentGateway["createCheckout"]>[0]) {
-    const metadata = { order_id: input.orderId };
+    const metadata = { order_id: input.orderId, ...(input.kind && { kind: input.kind }) };
     const session = await this.stripe.checkout.sessions.create(
       {
         mode: "payment",
@@ -81,6 +85,10 @@ export class StripeGateway implements PaymentGateway {
     return { id: session.id, url: session.url };
   }
 
+  async expireCheckout(checkoutId: string): Promise<void> {
+    await this.stripe.checkout.sessions.expire(checkoutId);
+  }
+
   async findPayment(checkoutId: string): Promise<Paid | null> {
     return paid(await this.stripe.checkout.sessions.retrieve(checkoutId));
   }
@@ -102,6 +110,7 @@ export class StripeGateway implements PaymentGateway {
         if (!paymentIntentId) return null;
         return {
           type: "refunded",
+          ...kindOf(charge.metadata),
           orderId: charge.metadata?.order_id,
           paymentIntentId,
           total: charge.amount_refunded,

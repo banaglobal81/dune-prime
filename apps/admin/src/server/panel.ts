@@ -2,6 +2,15 @@ import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
+import {
+  ROOM_IDS,
+  roomDatesSchema,
+  roomSchema,
+  type GuestBooking,
+  type Room,
+  type RoomId,
+} from "@dune-prime/core/domain/booking";
+import { bookingCancelledEmail } from "@dune-prime/core/domain/booking-emails";
 import { stayEmail, teamEmail, type StayNotice } from "@dune-prime/core/domain/emails";
 import type { InquiryRecord } from "@dune-prime/core/domain/inquiry";
 import {
@@ -30,6 +39,7 @@ import {
   type Partner,
 } from "@dune-prime/core/domain/partner";
 import {
+  addDays,
   moneySchema,
   productSchema,
   serialSearch,
@@ -45,10 +55,12 @@ import type {
 } from "@dune-prime/core/ports";
 import { RateLimiter } from "@dune-prime/core/security/rateLimit";
 import type { AuthService } from "@dune-prime/core/services/AuthService";
+import type { AdminNight, BookingService } from "@dune-prime/core/services/BookingService";
 import { BusyError } from "@dune-prime/core/services/password";
 import type { PartnerService } from "@dune-prime/core/services/PartnerService";
 import type { VoucherService } from "@dune-prime/core/services/VoucherService";
 
+import type { BookingRefundError, BookingRefunds, BookingRefundState } from "./booking-refunds";
 import type { Messenger } from "./messages";
 import { type RefundError, type Refunds, type RefundState } from "./refunds";
 
@@ -68,7 +80,8 @@ export type PanelError =
   | "no_mail"
   | "not_sent"
   | "name_taken"
-  | RefundError;
+  | RefundError
+  | BookingRefundError;
 
 type Failure = { ok: false; error: PanelError };
 export type Result<T = object> = ({ ok: true } & T) | Failure;
@@ -110,6 +123,20 @@ const correctionSchema = z.object({
   confirmed: z.literal(true),
 });
 
+const calendarSchema = z.object({
+  roomId: z.enum(ROOM_IDS).catch(ROOM_IDS[0]),
+  month: z
+    .string()
+    .regex(/^20\d\d-(0[1-9]|1[0-2])$/)
+    .optional()
+    .catch(undefined),
+});
+const listBookingsSchema = z.object({
+  past: z.boolean().default(false),
+  page: z.number().int().min(1).max(10_000).default(1),
+});
+const cancelBookingSchema = stayNoticeSchema.extend({ confirmed: z.literal(true) });
+
 /** A flood of password hashing is answered, not thrown. */
 async function whenFree<T>(work: () => Promise<T>): Promise<T | Failure> {
   try {
@@ -143,6 +170,8 @@ export class AdminPanel {
     private readonly refunds: Refunds,
     private readonly memberInquiries: MemberInquiryRepository,
     private readonly partners: PartnerService,
+    private readonly bookings: BookingService,
+    private readonly bookingRefunds: BookingRefunds,
     private readonly logger: Logger,
   ) {}
 
@@ -199,22 +228,27 @@ export class AdminPanel {
   }
 
   /** What is waiting for the team, for the navigation. */
-  async counts(
-    token: string | undefined,
-  ): Promise<
-    Result<{ newInquiries: number; openRequests: number; waitingMemberInquiries: number }>
+  async counts(token: string | undefined): Promise<
+    Result<{
+      newInquiries: number;
+      openRequests: number;
+      waitingMemberInquiries: number;
+      bookingConflicts: number;
+    }>
   > {
     if (!(await this.admin(token))) return fail("unauthorized");
-    const [inquiries, openRequests, waiting] = await Promise.all([
+    const [inquiries, openRequests, waiting, bookingConflicts] = await Promise.all([
       this.inquiries.list({ status: "New", limit: 0, offset: 0 }),
       this.vouchers.countRequests(),
       this.memberInquiries.list({ waiting: true, limit: 0, offset: 0 }),
+      this.bookings.countConflicts(),
     ]);
     return {
       ...done,
       newInquiries: inquiries.total,
       openRequests,
       waitingMemberInquiries: waiting.total,
+      bookingConflicts,
     };
   }
 
@@ -658,5 +692,143 @@ export class AdminPanel {
       by: user.id,
     });
     return done;
+  }
+
+  /* Room prices and bookings. */
+
+  /** The rooms, and one room's nights in one month (`YYYY-MM`, this month in Dubai unless given). */
+  async roomCalendar(
+    token: string | undefined,
+    query: unknown,
+  ): Promise<
+    Result<{ rooms: Room[]; roomId: RoomId; month: string; today: string; nights: AdminNight[] }>
+  > {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const parsed = calendarSchema.safeParse(query);
+    if (!parsed.success) return fail("invalid");
+    const today = this.bookings.today();
+    const { roomId, month = today.slice(0, 7) } = parsed.data;
+    const first = `${month}-01`;
+    // 31 days after the 1st is always in the next month.
+    const last = addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1);
+    const [rooms, nights] = await Promise.all([
+      this.bookings.rooms(),
+      this.bookings.calendar(roomId, first, last),
+    ]);
+    rooms.sort((a, b) => ROOM_IDS.indexOf(a.id) - ROOM_IDS.indexOf(b.id));
+    return { ...done, rooms, roomId, month, today, nights };
+  }
+
+  /** `input`: { id, annualRent (AED as typed, empty for none), multiplier, open }. */
+  async saveRoom(token: string | undefined, input: unknown): Promise<Result> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = roomSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    await this.bookings.saveRoom(parsed.data);
+    this.logger.info("Room saved from the panel", { ...parsed.data, by: user.id });
+    return done;
+  }
+
+  /** "not_available" when asked to block a night that a booking has. */
+  async setRoomDates(token: string | undefined, input: unknown): Promise<Result> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = roomDatesSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    if (!(await this.bookings.setDates(parsed.data))) return fail("not_available");
+    this.logger.info("Room dates changed from the panel", { ...parsed.data, by: user.id });
+    return done;
+  }
+
+  async listBookings(
+    token: string | undefined,
+    query: unknown,
+  ): Promise<Result<{ bookings: GuestBooking[]; total: number; page: number }>> {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const parsed = listBookingsSchema.safeParse(query);
+    if (!parsed.success) return fail("invalid");
+    const { past, page } = parsed.data;
+    const result = await this.bookings.list({ past, page, pageSize: PAGE_SIZE });
+    return { ...done, ...result, page };
+  }
+
+  /** A paid booking. `attempt` belongs to the one refund form this answer is shown in. */
+  async getBooking(
+    token: string | undefined,
+    id: string,
+  ): Promise<
+    Result<{
+      booking: GuestBooking;
+      today: string;
+      canEmail: boolean;
+      refund: BookingRefundState | BookingRefundError;
+      attempt: string;
+    }>
+  > {
+    if (!(await this.admin(token))) return fail("unauthorized");
+    const found = isId(id) ? await this.bookings.find(id.toLowerCase()) : null;
+    if (!found?.paidAt) return fail("not_found");
+    const refund = await this.bookingRefunds.state(found.id);
+    return {
+      ...done,
+      booking: found,
+      today: this.bookings.today(),
+      canEmail: this.messenger.ready,
+      refund,
+      attempt: randomUUID(),
+    };
+  }
+
+  /**
+   * Frees the dates; no money moves. `input`: { confirmed: true, message, notify }. `emailed` as
+   * for stays: null when no email was asked for, false when it was not sent.
+   */
+  async cancelBooking(
+    token: string | undefined,
+    id: string,
+    input: unknown,
+  ): Promise<Result<{ emailed: boolean | null }>> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = cancelBookingSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    if (!isId(id)) return fail("not_found");
+    const bookingId = id.toLowerCase();
+    if (!(await this.bookings.cancel(bookingId))) return fail("not_available");
+    this.logger.info("Booking cancelled from the panel", { bookingId, by: user.id });
+    const { message, notify } = parsed.data;
+    if (!notify) return { ...done, emailed: null };
+    return { ...done, emailed: await this.tellCancelled(bookingId, message) };
+  }
+
+  /** The cancellation is already saved: whatever goes wrong here only means "not sent". */
+  private async tellCancelled(id: string, message: string): Promise<boolean> {
+    try {
+      const booking = await this.bookings.find(id);
+      if (!booking) return false;
+      const email = bookingCancelledEmail(booking, message, this.messenger.replyTo);
+      return await this.messenger.deliver(id, email);
+    } catch (error) {
+      console.error("Booking notice failed:", error instanceof Error ? error.message : error);
+      return false;
+    }
+  }
+
+  /** Moves real money. `confirmed` is the teammate's explicit tick on the confirmation step. */
+  async refundBooking(
+    token: string | undefined,
+    id: string,
+    input: unknown,
+  ): Promise<Result<{ recorded: boolean }>> {
+    const user = await this.admin(token);
+    if (!user) return fail("unauthorized");
+    const parsed = refundSchema.safeParse(input);
+    if (!parsed.success) return fail("invalid");
+    if (!isId(id)) return fail("not_found");
+    const { amount, expected, attempt } = parsed.data;
+    const key = id.toLowerCase();
+    const result = await this.bookingRefunds.refund(key, amount, expected, attempt, user.id);
+    return typeof result === "string" ? fail(result) : { ...done, ...result };
   }
 }

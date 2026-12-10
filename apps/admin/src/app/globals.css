@@ -251,3 +251,89 @@ td {
 .table-wrap {
   overflow-x: auto;
 }
+
+h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.rooms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0 12px;
+}
+
+.notice {
+  padding: 10px 14px;
+  background: var(--paper);
+  border-left: 3px solid #a4161a;
+}
+
+.filters a[aria-current="page"] {
+  text-decoration-thickness: 2px;
+}
+
+.calendar {
+  table-layout: fixed;
+  margin-top: 8px;
+  background: var(--paper);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.calendar th,
+.calendar td {
+  padding: 4px;
+  border: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.calendar td {
+  height: 68px;
+}
+
+.calendar td > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.calendar .day {
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.calendar .special {
+  background: #fff3cd;
+}
+
+.calendar .mark {
+  color: #7a5200;
+  font-weight: 700;
+}
+
+.calendar .blocked {
+  background: #d6d6da;
+}
+
+.calendar .booked {
+  background: #dcefe2;
+  font-weight: 700;
+}
+
+.calendar .past {
+  opacity: 0.55;
+}
+
+@media (max-width: 640px) {
+  main {
+    padding: 16px 10px;
+  }
+
+  .calendar th,
+  .calendar td {
+    padding: 2px;
+    font-size: 11px;
+  }
+}

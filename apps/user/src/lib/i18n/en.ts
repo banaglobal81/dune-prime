@@ -42,6 +42,11 @@ export const en = {
       description:
         "A stay card is a US dollar balance for stays in our Dubai holiday homes, with dates requested later.",
     },
+    stay: {
+      title: "Book a stay",
+      description:
+        "Photos, nightly prices and availability of our furnished studios in Business Bay, Dubai.",
+    },
     login: {
       title: "Log in",
       description: "Log in to your Dune Prime account.",
@@ -78,6 +83,7 @@ export const en = {
   },
 
   nav: {
+    stay: "Book a stay",
     vouchers: "Stay cards",
     login: "Log in",
     account: "My account",
@@ -187,6 +193,7 @@ export const en = {
       next: "Next home",
       slideLabel: "{current} of {total}",
       viewAll: "View all homes →",
+      book: "Book a stay →",
       unit: {
         tag: "Apartment · Permitted",
         title: "Capital Bay Tower B, Unit 603",
@@ -509,6 +516,123 @@ export const en = {
     },
   },
 
+  stay: {
+    title: "Book a stay.",
+    lead: "Choose your dates in one of our furnished studios in Business Bay, Dubai. Prices are per night, in UAE dirhams (AED).",
+    rooms: {
+      "elite-706": {
+        name: "Elite Business Bay Residence, Unit 706",
+        body: "A furnished open-plan studio with a balcony that looks over Business Bay.",
+        facts: [
+          "Business Bay, Dubai",
+          "Furnished open-plan studio",
+          "Balcony",
+          "Compact kitchen, fridge and washing machine",
+        ],
+        photos: [
+          "Studio with a bed, grey sofa and coffee table by the window",
+          "Coffee table and bed facing the wall-mounted TV",
+          "Bed with blue linen and a bedside lamp, the sofa behind it",
+          "TV unit and mirror beside the bed and the window",
+          "Sofa and coffee table, with the kitchen behind a wooden slat partition",
+          "TV and dressing table, with a view through to the kitchen",
+          "TV wall and mirror, with the fridge behind the wooden slats",
+          "Grey sofa and oval coffee table",
+          "Night view from the balcony over towers and the water in Business Bay",
+          "Night view from the balcony of a tower with a lit screen and city lights",
+        ],
+      },
+      "capital-603": {
+        name: "Capital Bay Tower B, Unit 603",
+        body: "A furnished open-plan studio in Business Bay with a balcony and a view of the skyline.",
+        facts: [
+          "Business Bay, Dubai",
+          "Furnished open-plan studio",
+          "Balcony",
+          "Kitchen with oven, fridge and washing machine",
+          "Bathroom with bathtub",
+        ],
+        photos: [
+          "Bed, armchair and TV, with the balcony door behind",
+          "Bed with a padded headboard and red cushions",
+          "Bed, armchair and TV with the curtains drawn",
+          "Dining table and chairs, TV and the door to the balcony",
+          "View past the bed to the dining table and the entrance",
+          "Bed, TV and armchair, with the kitchen beyond",
+          "Dining table, TV and armchair across from the bed",
+          "Bathroom with a bathtub, toilet and washbasin",
+          "Daytime view of towers and the Dubai skyline",
+          "View of a glass tower, low houses and roads",
+          "Balcony with chairs and a wide opening to the view",
+        ],
+      },
+    },
+    gallery: {
+      label: "Photos of {home}",
+      show: "Show photo {current} of {total}: {photo}",
+    },
+    calendar: {
+      title: "Dates and prices",
+      previous: "Previous month",
+      next: "Next month",
+      pickCheckIn: "Choose your check-in date.",
+      pickCheckOut: "Check-in {date}. Now choose your check-out date (up to {max} nights).",
+      unavailable: "not available",
+      checkOutOnly: "check-out only",
+      checkIn: "Check-in",
+      checkOut: "Check-out",
+      nights: "Nights",
+      total: "Total",
+      clear: "Clear dates",
+    },
+    note: "Note to our team (optional)",
+    termsTitle: "Booking terms",
+    terms: [
+      "You pay the full amount when you book, in UAE dirhams (AED), by card on Stripe’s secure payment page.",
+      "If you ask to cancel at least {days} days before check-in, we refund the full amount. Later cancellations are not refunded.",
+      "To cancel, send a 1:1 inquiry from My account.",
+      "If we cancel your booking, we refund the full amount.",
+      "Our team sends you arrival details before your stay.",
+    ],
+    agree: "I have read and agree to these booking terms.",
+    pay: "Pay by card",
+    paying: "Opening payment…",
+    login: "Log in to book",
+    loading: "Loading…",
+    closed: "Online booking is not available for this home yet.",
+    inquire: "Send us an inquiry",
+    errors: {
+      agree: "Please agree to the booking terms first.",
+      taken:
+        "Some of these nights have just been taken. The calendar is updated; please choose again.",
+      changed: "The price has changed. The calendar is updated; please check it and choose again.",
+      limit: "You have too many unpaid bookings open. Please try again in about 35 minutes.",
+      invalid: "These dates cannot be booked. Please choose again.",
+      rateLimited: "Too many attempts. Please try again later.",
+      unavailable: "Online booking is not available right now. Please try again later.",
+      failed: "Something went wrong. Please try again.",
+    },
+    mine: {
+      title: "My bookings",
+      none: "You have no bookings yet.",
+      browse: "Book a stay",
+      booked: "Thank you. Your stay is booked.",
+      processing:
+        "We are checking your payment. This can take a minute; reload the page to see your booking.",
+      cancelHint:
+        "To cancel, send a 1:1 inquiry below with the home and dates. It is refunded in full if you ask at least {days} days before check-in, and not refunded after that.",
+      dates: "{from} to {to}",
+      nights: "Nights: {count}",
+      total: "Total: {amount}",
+      refunded: "Refunded to you: {amount}",
+      states: {
+        confirmed: "Confirmed",
+        cancelled: "Cancelled",
+        conflict: "These dates were no longer free. We will refund you.",
+      },
+    },
+  },
+
   memberInquiries: {
     loading: "Loading your cards…",
     loadFailed: "Your cards could not be loaded, so you cannot send yet. Please reload the page.",
@@ -693,7 +817,7 @@ export const en = {
 
   privacy: {
     title: "Privacy policy.",
-    updated: "Last updated: 8 December 2026",
+    updated: "Last updated: 10 December 2026",
     lead: "This policy explains what personal data Dune Prime Holiday Homes collects through this website, why, and the choices you have.",
     sections: [
       {
@@ -715,6 +839,7 @@ export const en = {
           "To keep our forms free of spam, Cloudflare Turnstile checks each visit for automated activity, and our server briefly records IP addresses to limit repeated submissions. If you accept analytics cookies, Google Analytics also records how you use the site (see Cookies below).",
           "If you create an account, we also receive your name, email address and password (stored only as a one-way hash) and the time you agreed and signed up. Our server briefly records IP addresses to limit repeated sign-up, log-in and password-reset attempts. If you continue with Google, Google gives us your name, email address and an account identifier; we do not receive your Google password.",
           "If you buy a stay card, we record what you bought, its card number, the amount, the time you agreed to its terms, the dates and notes you send us, and the amounts deducted or refunded. You pay on Stripe’s page: we give Stripe your email address, Stripe receives your card details, and we do not receive your credit or debit card number. If you use a card on a partner platform, we record the platform’s name, its reference number for the transaction, the amount and the time.",
+          "If you book a stay, we record the home, the dates, your note, the amount, the time you agreed to the booking terms, and any cancellation or refund. You pay on Stripe’s page: we give Stripe your email address, Stripe receives your card details, and we do not receive your credit or debit card number.",
           "We keep a copy of the emails our team sends you about an inquiry or a stay card, for as long as we keep that inquiry or purchase.",
           "If you send a 1:1 inquiry in My account, we store your message, the stay card you chose, the time you sent it and our answer. We keep them until you ask us to delete them or your account.",
         ],
@@ -729,10 +854,11 @@ export const en = {
           "with your consent, to understand how the site is used and improve it;",
           "to create and run your account, if you sign up, including emails to confirm your address and reset your password;",
           "to take payment for stay cards, issue them and arrange your stays.",
+          "to take payment for bookings and arrange your stays.",
         ],
         after: [
           "We rely on the consent you give in the inquiry and sign-up forms and in the cookie banner, on our legitimate interest in keeping the site secure, and on legal obligations where they apply. We do not sell your data or use it for advertising.",
-          "When you buy a stay card, we also rely on our contract with you.",
+          "When you buy a stay card or book a stay, we also rely on our contract with you.",
         ],
       },
       {
@@ -747,7 +873,7 @@ export const en = {
         body: [
           "We keep inquiries while we are in contact with you and for up to 24 months after our last contact, then delete them, unless a longer period is required by law or you become a partner, in which case our agreement applies.",
           "We keep an account until you ask us to delete it; write to hello@dunepr.com.",
-          "We keep stay card purchases and stays for as long as accounting and tax law requires, even if you ask us to delete your account.",
+          "We keep stay card purchases, bookings and stays for as long as accounting and tax law requires, even if you ask us to delete your account.",
         ],
       },
       {

@@ -4,6 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { PostgresMemberInquiryRepository } from "../src/adapters/member-inquiries";
+import { PostgresBookingRepository } from "../src/adapters/postgres-bookings";
 import { PostgresPartnerRepository } from "../src/adapters/postgres-partners";
 import { PostgresSentEmailRepository } from "../src/adapters/sent-emails";
 import { PostgresUserRepository } from "../src/adapters/postgres-users";
@@ -44,7 +45,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     admin = new pg.Client({ connectionString: url });
     await admin.connect();
     await admin.query(
-      "DROP TABLE IF EXISTS partners, member_inquiries, sent_emails, voucher_redemptions, voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
+      "DROP TABLE IF EXISTS bookings, room_dates, rooms, partners, member_inquiries, sent_emails, voucher_redemptions, voucher_stays, voucher_orders, voucher_products, google_identities, email_tokens, sessions, users, inquiries, schema_migrations",
     );
     repository = new PostgresInquiryRepository(url!, silentLogger);
   });
@@ -72,6 +73,7 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
       { version: 11 },
       { version: 12 },
       { version: 13 },
+      { version: 14 },
     ]);
   });
 
@@ -708,6 +710,84 @@ describe.skipIf(!url)("PostgresInquiryRepository", () => {
     expect((await partners.find(partner.id))!.lastUsedAt).toBe(later.toISOString());
     await partners.touch(partner.id, new Date(later.getTime() + 61_000), 60_000);
     expect((await partners.find(partner.id))!.lastUsedAt).toBe("2026-12-09T11:01:01.000Z");
+  });
+
+  it("keeps two guests from getting the same night", async () => {
+    const bookings = new PostgresBookingRepository(repository.pool);
+    const userId = randomUUID();
+    const otherId = randomUUID();
+    for (const id of [userId, otherId]) {
+      await admin.query(
+        "INSERT INTO users (id, email, name, role, created_at) VALUES ($1, $2, 'G', 'member', now())",
+        [id, `${id}@example.com`],
+      );
+    }
+    const at = new Date("2027-01-01T08:00:00.000Z");
+    const booking = (owner: string, checkIn = "2027-01-10", checkOut = "2027-01-12") => ({
+      id: randomUUID(),
+      roomId: "elite-706" as const,
+      userId: owner,
+      checkIn,
+      checkOut,
+      nightly: [{ night: checkIn, price: 10_000 }],
+      amount: 10_000,
+      locale: "en" as const,
+      note: "",
+      createdAt: at.toISOString(),
+      holdUntil: new Date(at.getTime() + 36 * 60_000).toISOString(),
+      refunded: 0,
+    });
+
+    const first = booking(userId);
+    const second = booking(otherId);
+    const results = await Promise.all([
+      bookings.createBooking(first),
+      bookings.createBooking(second),
+    ]);
+    expect(results.sort()).toEqual(["created", "taken"]);
+    const [held] = await bookings.listOccupying("elite-706", "2027-01-10", "2027-01-20", at);
+    expect(held).toMatchObject({ checkIn: "2027-01-10", checkOut: "2027-01-12" });
+    expect(await bookings.listOpenHolds(held!.userId, at)).toHaveLength(1);
+
+    const block = { price: null, blocked: true };
+    expect(await bookings.setDates("elite-706", ["2027-01-10"], block, at)).toBe(false);
+    expect(await bookings.markPaid(held!.id, "pi_1", at)).toBe("confirmed");
+    expect(await bookings.markPaid(held!.id, "pi_1", at)).toBeNull();
+
+    await bookings.setDates("elite-706", ["2027-01-20"], { price: 12_000, blocked: false }, at);
+    expect(await bookings.listDates("elite-706", "2027-01-01", "2027-01-31")).toEqual([
+      { night: "2027-01-20", price: 12_000, blocked: false },
+    ]);
+    await bookings.setDates("elite-706", ["2027-01-20"], null, at);
+    expect(await bookings.listDates("elite-706", "2027-01-01", "2027-01-31")).toEqual([]);
+
+    expect(await bookings.listRooms()).toContainEqual({
+      id: "capital-603",
+      annualRent: 4_800_000,
+      multiplier: 245,
+      open: true,
+    });
+    const changed = {
+      id: "elite-706",
+      annualRent: 5_000_000,
+      multiplier: 230,
+      open: false,
+    } as const;
+    await bookings.saveRoom(changed);
+    expect(await bookings.listRooms()).toContainEqual(changed);
+    const coming = await bookings.listPaid({
+      past: false,
+      today: "2027-01-01",
+      page: 1,
+      pageSize: 10,
+    });
+    expect(coming.total).toBe(1);
+    expect(await bookings.recordRefund({ paymentIntentId: "pi_1" }, 5_000)).toBe(true);
+    expect(await bookings.recordRefund({ paymentIntentId: "pi_none" }, 1)).toBe(false);
+    expect(await bookings.setDispute("pi_1", at)).toBe(true);
+    expect(await bookings.cancel(held!.id, at)).toBe(true);
+    expect(await bookings.countConflicts()).toBe(0);
+    expect(await bookings.listByUser(held!.userId)).toMatchObject([{ refunded: 5_000 }]);
   });
 
   it("rejects a status outside the pipeline", async () => {

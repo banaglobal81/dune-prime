@@ -203,4 +203,45 @@ export const MIGRATIONS: readonly string[] = [
      suspended_at  timestamptz
    );
    CREATE UNIQUE INDEX partners_name_lower ON partners (lower(name));`,
+  // Room bookings paid by card, in dirhams (money in fils). A night costs the yearly figure / 365
+  // x the multiplier (in hundredths); both rooms start at the owner's AED 48,000.
+  `CREATE TABLE rooms (
+     id          text    PRIMARY KEY,
+     annual_rent integer CHECK (annual_rent > 0),
+     multiplier  integer NOT NULL DEFAULT 245 CHECK (multiplier BETWEEN 100 AND 1000),
+     open        boolean NOT NULL DEFAULT true
+   );
+   INSERT INTO rooms (id, annual_rent) VALUES ('elite-706', 4800000), ('capital-603', 4800000);
+   CREATE TABLE room_dates (
+     room_id text    NOT NULL REFERENCES rooms (id),
+     night   date    NOT NULL,
+     price   integer CHECK (price > 0),
+     blocked boolean NOT NULL DEFAULT false,
+     PRIMARY KEY (room_id, night),
+     CHECK (blocked OR price IS NOT NULL)
+   );
+   CREATE TABLE bookings (
+     id                uuid        PRIMARY KEY,
+     room_id           text        NOT NULL REFERENCES rooms (id),
+     user_id           uuid        NOT NULL REFERENCES users (id),
+     check_in          date        NOT NULL,
+     check_out         date        NOT NULL,
+     nightly           jsonb       NOT NULL,
+     amount            integer     NOT NULL CHECK (amount > 0),
+     locale            text        NOT NULL CHECK (locale IN (${quoted(SUPPORTED_LOCALES)})),
+     note              text        NOT NULL DEFAULT '',
+     created_at        timestamptz NOT NULL,
+     hold_until        timestamptz NOT NULL,
+     checkout_id       text,
+     checkout_url      text,
+     payment_intent_id text        UNIQUE,
+     paid_at           timestamptz,
+     cancelled_at      timestamptz,
+     conflict_at       timestamptz,
+     disputed_at       timestamptz,
+     refunded          integer     NOT NULL DEFAULT 0 CHECK (refunded >= 0),
+     CHECK (check_out > check_in)
+   );
+   CREATE INDEX bookings_room ON bookings (room_id, check_out);
+   CREATE INDEX bookings_user ON bookings (user_id, created_at DESC);`,
 ];

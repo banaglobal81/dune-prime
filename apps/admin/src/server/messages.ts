@@ -22,18 +22,23 @@ export class Messenger {
     return this.sent.list(target, targetIds);
   }
 
+  /** Sends without keeping a record: there is none for room bookings. */
+  async deliver(id: string, email: EmailMessage): Promise<boolean> {
+    try {
+      await this.mailer?.send(email);
+      return Boolean(this.mailer);
+    } catch (error) {
+      this.report("Email from the panel failed", { targetId: id }, error);
+      return false;
+    }
+  }
+
   /** True when the mail provider accepted it. */
   async send(
     about: { target: EmailTarget; targetId: string; message: string; sentBy: string },
     email: EmailMessage,
   ): Promise<boolean> {
-    let failed = !this.mailer;
-    try {
-      await this.mailer?.send(email);
-    } catch (error) {
-      failed = true;
-      this.report("Email from the panel failed", about, error);
-    }
+    const failed = !(await this.deliver(about.targetId, email));
     try {
       await this.sent.add({
         ...about,

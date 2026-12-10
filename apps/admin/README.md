@@ -14,6 +14,17 @@ Without `DATABASE_URL`, accounts are kept in memory and no inquiries are shown; 
 and `ADMIN_PASSWORD` in `.env.local` to sign in. To see inquiries sent from the local website,
 give both apps the same `DATABASE_URL`.
 
+## Rooms and bookings
+
+- **Room prices** (`/rooms`): the nightly base price in USD (empty: not bookable), an open/closed
+  switch, and a month calendar to set special prices or block dates. Stays arranged by stay card or
+  on other booking sites must be blocked here, or they can be booked twice.
+- **Room bookings** (`/bookings`): coming and past or cancelled. A booking paid after its dates were
+  taken is marked for refund and counted in the navigation. On `/bookings/<id>` the team cancels
+  (no money moves; optional email to the guest, not recorded in the sent-email history). Refunds are
+  on `/bookings/<id>/refund` (`STRIPE_REFUND_KEY`, up to the amount not yet refunded; the
+  cancellation policy is shown, not enforced).
+
 ## Email and refunds
 
 Variables are listed in [`.env.example`](.env.example); both groups are optional.

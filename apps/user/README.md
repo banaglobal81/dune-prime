@@ -4,7 +4,7 @@ Next.js app, deployed on Railway, rebuilt from the v4.4 design reference
 (`20261116_Dune Prime 웹사이트_v4.4`) following the Developer Handoff v4.4.
 
 - English at `/`, Korean at `/ko/`, Thai at `/th/`, Chinese at `/zh/`, Japanese at `/ja/` (linked with hreflang)
-- Pages: Home, Story, Privacy, Terms of sale, Portfolio (switched off), and Log in, Sign up, My account
+- Pages: Home, Book a stay, Story, Privacy, Terms of sale, Portfolio (switched off), and Log in, Sign up, My account
 - Every public page is pre-rendered to HTML at build time, so all copy is readable by search engines
 - The same server receives the inquiry form; the team panel is [`apps/admin`](../admin/README.md)
 
@@ -79,6 +79,13 @@ are still listed, with a link to the inquiry form instead of payment. Locally, u
 
 "My account" also has the one-to-one inquiry (`/api/member-inquiries/`), used to ask for a refund;
 the team answers in the panel and nothing is emailed (system design, section 4c).
+
+## Room bookings
+
+`/stay/` shows the two homes with their photos (`stayPhotos` in `src/content/photos.ts`) and a
+calendar of nightly prices from `/api/bookings/rooms/`; "My account" lists a member's bookings.
+Contract: `src/lib/bookings.ts`. Without Stripe, or while a home has no free priced night, the page
+links to the inquiry form instead.
 
 ## Switches and placeholders
 

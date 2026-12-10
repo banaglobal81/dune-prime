@@ -27,3 +27,17 @@ export const photos = {
 } as const satisfies Record<string, PhotoAsset>;
 
 export type PhotoKey = keyof typeof photos;
+
+/** Numbered photos of one home, /images/stay-<unit>-01.jpg onwards. */
+const series = (unit: string, count: number, width: number, height: number): PhotoAsset[] =>
+  Array.from({ length: count }, (_, index) => ({
+    src: `/images/stay-${unit}-${String(index + 1).padStart(2, "0")}.jpg`,
+    width,
+    height,
+  }));
+
+/** The homes that can be booked, by room id; the lead photo comes first. */
+export const stayPhotos = {
+  "elite-706": series("706", 10, 1280, 710),
+  "capital-603": series("603", 11, 1024, 683),
+};

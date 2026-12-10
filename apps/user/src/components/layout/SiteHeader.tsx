@@ -27,6 +27,7 @@ interface SiteHeaderProps {
 function navItems(locale: LanguageCode, route: RouteKey, dict: Catalog): NavItem[] {
   return [
     { href: localizedPath(locale, "home", "units"), label: dict.nav.homes },
+    { href: localizedPath(locale, "stay"), label: dict.nav.stay, current: route === "stay" },
     {
       href: localizedPath(locale, "vouchers"),
       label: dict.nav.vouchers,

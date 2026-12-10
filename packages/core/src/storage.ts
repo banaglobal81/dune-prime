@@ -1,3 +1,5 @@
+import { MemoryBookingRepository } from "./adapters/memory-bookings";
+import { PostgresBookingRepository } from "./adapters/postgres-bookings";
 import { LogInquiryRepository } from "./adapters/log-repository";
 import {
   MemoryMemberInquiryRepository,
@@ -25,11 +27,14 @@ export function createStorage(config: AppConfig, logger: Logger) {
   const vouchers = pool
     ? new PostgresVoucherRepository(pool)
     : new MemoryVoucherRepository(async (id) => users.findById(id));
+  const bookings = pool
+    ? new PostgresBookingRepository(pool)
+    : new MemoryBookingRepository(async (id) => users.findById(id));
   const sentEmails = pool ? new PostgresSentEmailRepository(pool) : new MemorySentEmailRepository();
   const memberInquiries = pool
     ? new PostgresMemberInquiryRepository(pool)
     : new MemoryMemberInquiryRepository(async (id) => users.findById(id));
   const partners = pool ? new PostgresPartnerRepository(pool) : new MemoryPartnerRepository();
   const auth = new AuthService(users, logger);
-  return { repository, vouchers, partners, memberInquiries, sentEmails, auth };
+  return { repository, vouchers, bookings, partners, memberInquiries, sentEmails, auth };
 }

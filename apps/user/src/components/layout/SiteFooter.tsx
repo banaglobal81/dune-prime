@@ -37,6 +37,9 @@ export function SiteFooter({ locale, dict }: { locale: LanguageCode; dict: Catal
               <Link href={home("units")}>{dict.nav.homes}</Link>
             </li>
             <li>
+              <Link href={localizedPath(locale, "stay")}>{dict.nav.stay}</Link>
+            </li>
+            <li>
               <Link href={localizedPath(locale, "vouchers")}>{dict.nav.vouchers}</Link>
             </li>
           </ul>

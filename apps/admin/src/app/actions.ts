@@ -389,3 +389,77 @@ export async function updatePartner(_: FormState, form: FormData): Promise<FormS
     return outcome(result, strings.partners.errors);
   });
 }
+
+/* Room prices and bookings. */
+
+export async function saveRoom(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const result = await panel.saveRoom(await sessionToken(), {
+      id: field(form, "id"),
+      annualRent: field(form, "annualRent").trim(),
+      multiplier: field(form, "multiplier").trim(),
+      open: form.get("open") === "on",
+    });
+    revalidatePath("/rooms");
+    return outcome(result, { invalid: strings.rooms.badPrice });
+  });
+}
+
+export async function setRoomDates(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const action = field(form, "action");
+    const result = await panel.setRoomDates(await sessionToken(), {
+      roomId: field(form, "roomId"),
+      from: field(form, "from"),
+      to: field(form, "to"),
+      action,
+      // What was typed in the price box means nothing to the other two buttons.
+      price: action === "price" ? field(form, "price").trim() : "",
+    });
+    revalidatePath("/rooms");
+    return outcome(result, {
+      invalid: strings.rooms.badDates,
+      not_available: strings.rooms.booked,
+    });
+  });
+}
+
+export async function cancelBooking(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const id = field(form, "id");
+    const result = await panel.cancelBooking(await sessionToken(), id, {
+      confirmed: form.get("confirmed") === "on",
+      message: field(form, "message"),
+      notify: form.get("notify") === "on",
+    });
+    if (result.ok) {
+      revalidatePath("/", "layout");
+      const { emailed } = result;
+      const done = emailed === null ? "cancelled" : emailed ? "sent" : "unsent";
+      redirect(`/bookings/${id}?done=${done}`);
+    }
+    return outcome(result, strings.bookings.cancel.errors);
+  });
+}
+
+export async function refundBooking(_: FormState, form: FormData): Promise<FormState> {
+  return guarded(async () => {
+    const { panel } = await runtime();
+    const id = field(form, "id");
+    const result = await panel.refundBooking(await sessionToken(), id, {
+      amount: field(form, "amount"),
+      expected: field(form, "expected"),
+      attempt: field(form, "attempt"),
+      confirmed: form.get("confirmed") === "on",
+    });
+    if (result.ok) {
+      revalidatePath("/", "layout"); // the count of bookings to refund too
+      // Leaves the confirmation step, so that it cannot be pressed a second time.
+      redirect(`/bookings/${id}/refund?done=${result.recorded ? "refunded" : "late"}`);
+    }
+    return outcome(result, strings.bookings.refund.errors);
+  });
+}

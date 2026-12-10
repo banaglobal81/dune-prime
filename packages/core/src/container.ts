@@ -12,6 +12,7 @@ import type {
   SpamGuard,
 } from "./ports";
 import type { AuthService } from "./services/AuthService";
+import { BookingService } from "./services/BookingService";
 import { InquiryService } from "./services/InquiryService";
 import { PartnerService } from "./services/PartnerService";
 import { VoucherService } from "./services/VoucherService";
@@ -25,6 +26,7 @@ export interface Container {
   inquiries: InquiryService;
   auth: AuthService;
   vouchers: VoucherService;
+  bookings: BookingService;
   partners: PartnerService;
   memberInquiries: MemberInquiryRepository;
   /** "stripe", or "none" when vouchers cannot be bought. */
@@ -46,6 +48,8 @@ export function buildContainer(config: AppConfig): Container {
   const { repository, auth, memberInquiries } = storage;
   const gateway = config.stripe && new StripeGateway(config.stripe);
   const vouchers = new VoucherService(storage.vouchers, logger, gateway);
+
+  const bookings = new BookingService(storage.bookings, logger, gateway);
 
   const partners = new PartnerService(storage.partners, storage.vouchers, logger);
   const mailer = createMailer(config, logger);
@@ -81,6 +85,7 @@ export function buildContainer(config: AppConfig): Container {
     inquiries,
     auth,
     vouchers,
+    bookings,
     partners,
     memberInquiries,
     payments,

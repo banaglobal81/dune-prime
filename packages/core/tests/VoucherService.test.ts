@@ -41,6 +41,7 @@ class FakeGateway implements PaymentGateway {
     this.expiresAt = input.expiresAt;
     return { id: "cs_1", url: "https://pay.test/cs_1" };
   }
+  async expireCheckout() {}
   async findPayment() {
     return this.payment;
   }

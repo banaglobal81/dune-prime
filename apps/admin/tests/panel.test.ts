@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { MemoryBookingRepository } from "@dune-prime/core/adapters/memory-bookings";
 import { MemoryMemberInquiryRepository } from "@dune-prime/core/adapters/member-inquiries";
 import { MemorySentEmailRepository } from "@dune-prime/core/adapters/sent-emails";
 import { MemoryUserRepository } from "@dune-prime/core/adapters/memory-users";
@@ -11,6 +12,7 @@ import { inquirySubmissionSchema, type InquiryRecord } from "@dune-prime/core/do
 import { balanceOf, dubaiDate, voucherState } from "@dune-prime/core/domain/voucher";
 import { RefundRefusedError, type RefundGateway } from "@dune-prime/core/ports";
 import { AuthService } from "@dune-prime/core/services/AuthService";
+import { BookingService } from "@dune-prime/core/services/BookingService";
 import { PartnerService } from "@dune-prime/core/services/PartnerService";
 import { VoucherService } from "@dune-prime/core/services/VoucherService";
 import {
@@ -20,6 +22,7 @@ import {
   websitePayload,
 } from "@dune-prime/core/testing/fakes";
 
+import { BookingRefunds } from "../src/server/booking-refunds";
 import { Messenger } from "../src/server/messages";
 import { AdminPanel } from "../src/server/panel";
 import { Refunds } from "../src/server/refunds";
@@ -35,6 +38,7 @@ let vouchers: MemoryVoucherRepository;
 let mailer: FakeMailer;
 let stripe: FakeRefunds;
 let partnerRepository: MemoryPartnerRepository;
+let bookings: MemoryBookingRepository;
 
 /** Saves the answer to each key, refusals too, as Stripe does. */
 class FakeRefunds implements RefundGateway {
@@ -77,6 +81,8 @@ beforeEach(async () => {
     mailer,
   );
   const refunds = new Refunds(service, silentLogger, stripe);
+  bookings = new MemoryBookingRepository(async (id) => users.findById(id));
+  const bookingService = new BookingService(bookings, silentLogger, undefined, () => clock);
   memberInquiries = new MemoryMemberInquiryRepository(async (id) => users.findById(id));
   panel = new AdminPanel(
     auth,
@@ -86,6 +92,8 @@ beforeEach(async () => {
     refunds,
     memberInquiries,
     new PartnerService(partnerRepository, vouchers, silentLogger, () => clock),
+    bookingService,
+    new BookingRefunds(bookingService, silentLogger, stripe),
     silentLogger,
   );
 });
@@ -850,5 +858,154 @@ describe("partner companies", () => {
       ok: false,
       error: "not_found",
     });
+  });
+});
+
+const BOOKING = "2c8f1a4d-6b3e-4f9a-8d7c-5e4f3a2b1c0d";
+
+describe("room bookings", () => {
+  const room = "elite-706";
+  const refused = (error: string) => ({ ok: false, error });
+  const block = { roomId: room, from: "2027-01-10", to: "2027-01-12", action: "block" };
+  const refund = { amount: "100", expected: 0, attempt: ID, confirmed: true };
+
+  /** A paid booking of the nights of 10 and 11 January for AED 400. */
+  async function booked() {
+    await users.create({
+      id: "guest",
+      email: "guest@example.com",
+      name: "Guest",
+      role: "member",
+      createdAt: clock.toISOString(),
+    });
+    await bookings.createBooking({
+      id: BOOKING,
+      roomId: room,
+      userId: "guest",
+      checkIn: "2027-01-10",
+      checkOut: "2027-01-12",
+      nightly: [
+        { night: "2027-01-10", price: 20_000 },
+        { night: "2027-01-11", price: 20_000 },
+      ],
+      amount: 40_000,
+      locale: "ko",
+      note: "",
+      createdAt: clock.toISOString(),
+      holdUntil: new Date(clock.getTime() + 3_600_000).toISOString(),
+      refunded: 0,
+    });
+    await bookings.markPaid(BOOKING, "pi_booking", clock);
+  }
+
+  const stored = async () => (await bookings.find(BOOKING))!;
+
+  it("refuses everything without a valid session", async () => {
+    await booked();
+    for (const token of [undefined, "made-up"]) {
+      const results = await Promise.all([
+        panel.roomCalendar(token, {}),
+        panel.saveRoom(token, { id: room, annualRent: "48000", multiplier: "2.45", open: true }),
+        panel.setRoomDates(token, block),
+        panel.listBookings(token, {}),
+        panel.getBooking(token, BOOKING),
+        panel.cancelBooking(token, BOOKING, { confirmed: true }),
+        panel.refundBooking(token, BOOKING, refund),
+      ]);
+      for (const result of results) expect(result).toEqual(refused("unauthorized"));
+    }
+    expect((await stored()).cancelledAt).toBeUndefined();
+    expect(stripe.made.size).toBe(0);
+  });
+
+  it("prices a night from the yearly figure and multiplier, and refuses bad ones", async () => {
+    const token = await signIn();
+    const price = async () => {
+      const result = await panel.roomCalendar(token, { roomId: room, month: "2027-02" });
+      if (!result.ok) throw new Error(result.error);
+      expect(result.nights).toHaveLength(28);
+      return result.nights[0]!.price;
+    };
+    const save = (annualRent: string, multiplier = "2.45") =>
+      panel.saveRoom(token, { id: room, annualRent, multiplier, open: true });
+    expect(await save("48000")).toEqual({ ok: true });
+    expect(await price()).toBe(32_200);
+    for (const bad of ["0", "-1", "48,000"]) expect(await save(bad)).toEqual(refused("invalid"));
+    for (const bad of ["", "0.5", "11"]) {
+      expect(await save("48000", bad)).toEqual(refused("invalid"));
+    }
+    expect(await price()).toBe(32_200);
+    expect(await save("")).toEqual({ ok: true });
+    expect(await price()).toBeNull();
+  });
+
+  it("sets a special price, and will not block a booked night", async () => {
+    const token = await signIn();
+    await booked();
+    expect(await panel.setRoomDates(token, block)).toEqual(refused("not_available"));
+    const special = { ...block, from: "2027-01-12", action: "price", price: "300" };
+    expect(await panel.setRoomDates(token, special)).toEqual({ ok: true });
+    expect(await panel.setRoomDates(token, { ...special, price: "" })).toEqual(refused("invalid"));
+    const result = await panel.roomCalendar(token, { roomId: room, month: "2027-01" });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.nights[9]).toMatchObject({ blocked: false, booking: { id: BOOKING } });
+    expect(result.nights[11]).toMatchObject({ price: 30_000, special: true });
+    expect(result.nights[11]!.booking).toBeUndefined();
+  });
+
+  it("cancels only when confirmed, emails the guest and frees the dates", async () => {
+    const token = await signIn();
+    await booked();
+    expect(await panel.cancelBooking(token, BOOKING, {})).toEqual(refused("invalid"));
+    const input = { confirmed: true, message: "See you another time", notify: true };
+    expect(await panel.cancelBooking(token, BOOKING, input)).toEqual({ ok: true, emailed: true });
+    expect(mailer.sent.at(-1)).toMatchObject({ to: ["guest@example.com"] });
+    expect(mailer.sent.at(-1)!.text).toContain("See you another time");
+    expect(await panel.cancelBooking(token, BOOKING, input)).toEqual(refused("not_available"));
+    expect(await panel.setRoomDates(token, block)).toEqual({ ok: true });
+    expect(stripe.made.size).toBe(0);
+    expect(await panel.listBookings(token, { past: true })).toMatchObject({ total: 1 });
+  });
+
+  it("refunds once per form, never above what is left", async () => {
+    const token = await signIn();
+    await booked();
+    const ask = (input: object) => panel.refundBooking(token, BOOKING, { ...refund, ...input });
+    expect(await ask({ confirmed: false })).toEqual(refused("invalid"));
+    expect(await ask({ amount: "400.01" })).toEqual(refused("too_much"));
+    expect(await ask({})).toEqual({ ok: true, recorded: true });
+    // The same form again shows an outdated figure.
+    expect(await ask({})).toEqual(refused("changed"));
+    expect(await ask({ expected: 10_000, amount: "300.01" })).toEqual(refused("too_much"));
+    expect([...stripe.made]).toEqual([[`panel-booking-refund-${BOOKING}-${ID}`, 10_000]]);
+    expect((await stored()).refunded).toBe(10_000);
+  });
+
+  it("counts a refund recorded earlier or made in Stripe", async () => {
+    const token = await signIn();
+    await booked();
+    stripe.made.set("dashboard", 15_000);
+    expect(await panel.refundBooking(token, BOOKING, refund)).toEqual(refused("changed"));
+    expect((await stored()).refunded).toBe(15_000);
+    // The provider showing less (a failed refund) does not free more than the record allows.
+    stripe.made.clear();
+    expect(await panel.getBooking(token, BOOKING)).toMatchObject({
+      refund: { refunded: 15_000, provider: 0, left: 25_000 },
+    });
+  });
+
+  it("tells a refusal from an unknown outcome, and holds back disputed payments", async () => {
+    const token = await signIn();
+    await booked();
+    stripe.fail = true;
+    expect(await panel.refundBooking(token, BOOKING, refund)).toEqual(refused("provider"));
+    stripe.fail = false;
+    stripe.refund = async () => {
+      throw new RefundRefusedError("no");
+    };
+    expect(await panel.refundBooking(token, BOOKING, refund)).toEqual(refused("refused"));
+    await bookings.setDispute("pi_booking", clock);
+    expect(await panel.refundBooking(token, BOOKING, refund)).toEqual(refused("not_available"));
+    expect((await stored()).refunded).toBe(0);
   });
 });

@@ -1,3 +1,4 @@
+import type { Booking, GuestBooking, Room, RoomDate, RoomId } from "./domain/booking";
 import type { InquiryRecord, InquiryStatus, SupportedLocale } from "./domain/inquiry";
 import type { MemberInquiry, MemberInquiryEntry } from "./domain/member-inquiry";
 import type { EmailTarget, SentEmail } from "./domain/message";
@@ -301,15 +302,75 @@ export interface PartnerRepository {
   touch(id: string, at: Date, minGapMs: number): Promise<void>;
 }
 
+export interface BookingQuery {
+  /** Stays that have ended or were cancelled, instead of the coming ones. */
+  past: boolean;
+  today: string;
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * Rooms and their bookings. `createBooking`, `markPaid` and `setDates` check and write in one step,
+ * holding the room, so that two guests cannot get the same night.
+ */
+export interface BookingRepository {
+  listRooms(): Promise<Room[]>;
+  saveRoom(room: Room): Promise<void>;
+  /** Nights with something special, from `from` to `to`. */
+  listDates(roomId: RoomId, from: string, to: string): Promise<RoomDate[]>;
+  /**
+   * Adds a special price or a block to the nights, keeping the other; null removes both. False to
+   * block a taken night.
+   */
+  setDates(
+    roomId: RoomId,
+    nights: string[],
+    value: { price: number | null; blocked: boolean } | null,
+    at: Date,
+  ): Promise<boolean>;
+  /** Bookings that take a night from `from` to `to` (see `occupies`). */
+  listOccupying(roomId: RoomId, from: string, to: string, at: Date): Promise<GuestBooking[]>;
+  /**
+   * "taken" when a night is blocked or taken, "limit" when the guest has `MAX_OPEN_HOLDS` unpaid
+   * bookings with their dates still kept.
+   */
+  createBooking(booking: Booking): Promise<"created" | "taken" | "limit">;
+  /** The guest's unpaid bookings whose dates are still kept. */
+  listOpenHolds(userId: string, at: Date): Promise<GuestBooking[]>;
+  setCheckout(id: string, checkoutId: string, url: string): Promise<void>;
+  /** Removes an unpaid booking. */
+  dropBooking(id: string): Promise<void>;
+  find(id: string): Promise<GuestBooking | null>;
+  /** Paid ones, newest first. */
+  listByUser(userId: string): Promise<GuestBooking[]>;
+  /** Paid ones: coming stays by check-in, past and cancelled ones newest first. */
+  listPaid(query: BookingQuery): Promise<{ bookings: GuestBooking[]; total: number }>;
+  /** Paid bookings without dates that are not refunded in full. */
+  countConflicts(): Promise<number>;
+  /**
+   * Null if it was paid before. "conflict" when a night has since been blocked or paid for by
+   * another booking.
+   */
+  markPaid(id: string, paymentIntentId: string, at: Date): Promise<"confirmed" | "conflict" | null>;
+  /** False unless it is paid and not yet cancelled. */
+  cancel(id: string, at: Date): Promise<boolean>;
+  /** `total` is everything given back so far; the larger figure wins. False for no such booking. */
+  recordRefund(ref: { orderId?: string; paymentIntentId: string }, total: number): Promise<boolean>;
+  setDispute(paymentIntentId: string, at: Date | null): Promise<boolean>;
+}
+
 export type PaymentEvent =
   | {
       type: "paid";
+      /** Set for a room booking; stay cards have none. */
+      kind?: "booking";
       orderId: string;
       paymentIntentId: string;
       amount: number;
       currency: string;
     }
-  | { type: "refunded"; orderId?: string; paymentIntentId: string; total: number }
+  | { type: "refunded"; kind?: "booking"; orderId?: string; paymentIntentId: string; total: number }
   | { type: "disputed"; paymentIntentId: string; open: boolean };
 
 /** A webhook message that the payment provider did not sign. */
@@ -318,6 +379,7 @@ export class BadSignatureError extends Error {}
 export interface PaymentGateway {
   /** A hosted payment page for one order. */
   createCheckout(input: {
+    kind?: "booking";
     orderId: string;
     name: string;
     amount: number;
@@ -329,6 +391,8 @@ export interface PaymentGateway {
     /** The page cannot be paid after this. */
     expiresAt: Date;
   }): Promise<{ id: string; url: string }>;
+  /** Closes a payment page so that it can no longer be paid. Throws unless it was still open. */
+  expireCheckout(checkoutId: string): Promise<void>;
   /** The payment of a checkout, or null while it has not been paid. */
   findPayment(checkoutId: string): Promise<Extract<PaymentEvent, { type: "paid" }> | null>;
   /** Throws `BadSignatureError` unless the provider signed it. Null for events that do not matter here. */

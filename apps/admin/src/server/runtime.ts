@@ -4,10 +4,12 @@ import { ConsoleLogger } from "@dune-prime/core/adapters/logger";
 import { StripeRefunds } from "@dune-prime/core/adapters/stripe";
 import { loadConfig } from "@dune-prime/core/config";
 import { createMailer } from "@dune-prime/core/container";
+import { BookingService } from "@dune-prime/core/services/BookingService";
 import { PartnerService } from "@dune-prime/core/services/PartnerService";
 import { VoucherService } from "@dune-prime/core/services/VoucherService";
 import { createStorage } from "@dune-prime/core/storage";
 
+import { BookingRefunds } from "./booking-refunds";
 import { Messenger } from "./messages";
 import { AdminPanel } from "./panel";
 import { Refunds } from "./refunds";
@@ -28,11 +30,12 @@ async function start() {
     // Without a provider the panel says "not sent" instead of pretending.
     mailer.name === "log" ? undefined : mailer,
   );
-  const refunds = new Refunds(
-    voucherService,
-    logger,
-    config.stripeRefundKey ? new StripeRefunds(config.stripeRefundKey) : undefined,
-  );
+  const refundGateway = config.stripeRefundKey
+    ? new StripeRefunds(config.stripeRefundKey)
+    : undefined;
+  const refunds = new Refunds(voucherService, logger, refundGateway);
+  const bookingService = new BookingService(storage.bookings, logger);
+  const bookingRefunds = new BookingRefunds(bookingService, logger, refundGateway);
   try {
     await repository.init?.();
     await auth.bootstrapAdmin(config.firstAdmin);
@@ -48,6 +51,8 @@ async function start() {
     refunds,
     memberInquiries,
     partners,
+    bookingService,
+    bookingRefunds,
     logger,
   );
   return { panel, storage: repository.name };
