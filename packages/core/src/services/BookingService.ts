@@ -17,8 +17,9 @@ import {
   type RoomDatesInput,
   type RoomId,
 } from "../domain/booking";
+import { usdCentsOfFils } from "../domain/dirham";
 import type { User } from "../domain/user";
-import { addDays, CHECKOUT_HOLD_MS, CHECKOUT_MS, dubaiDate } from "../domain/voucher";
+import { addDays, CHECKOUT_HOLD_MS, CHECKOUT_MS, dubaiDate, usd } from "../domain/voucher";
 import type {
   BookingQuery,
   BookingRepository,
@@ -157,7 +158,7 @@ export class BookingService {
       const checkout = await this.gateway.createCheckout({
         kind: "booking",
         orderId: booking.id,
-        name: `${ROOM_NAMES[roomId]} · ${checkIn} – ${checkOut}`,
+        name: `${ROOM_NAMES[roomId]} · ${checkIn} – ${checkOut} · ≈ ${usd(usdCentsOfFils(amount))}`,
         amount,
         currency: BOOKING_CURRENCY,
         email: guest.email,

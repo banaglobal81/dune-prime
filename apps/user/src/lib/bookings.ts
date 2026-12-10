@@ -1,8 +1,20 @@
 /** Shared by the booking routes and the pages that call them. All money is in fils (AED 1/100). */
+import { usdCentsOfFils } from "@dune-prime/core/domain/dirham";
+
 import type { LanguageCode } from "./languages";
 
 export const formatAed = (locale: LanguageCode, fils: number) =>
   new Intl.NumberFormat(locale, { style: "currency", currency: "AED" }).format(fils / 100);
+
+/** The price with its dollar figure: "AED 322.00 (≈ USD 87.68)". Payment is in dirhams. */
+export function formatAedWithUsd(locale: LanguageCode, fils: number): string {
+  const usd = new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "USD",
+    currencyDisplay: "code",
+  }).format(usdCentsOfFils(fils) / 100);
+  return `${formatAed(locale, fils)} (≈ ${usd})`;
+}
 
 export const BOOKING_API = {
   rooms: "/api/bookings/rooms/",

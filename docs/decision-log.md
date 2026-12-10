@@ -213,7 +213,9 @@ and DEWA numbers are not published here.
 Defaults chosen, open to change:
 
 - Signed-in members pay in full on Stripe Checkout, in UAE dirhams (owner, same day; the Stripe
-  account is a UAE one with AED as its default currency). Stay cards stay in US dollars; their
+  account is a UAE one with AED as its default currency). The booking page and the payment page also
+  show the dollar figure at the fixed rate of 3.6725; Stripe's local currency choice is off for
+  bookings. Stay cards stay in US dollars; their
   balance cannot pay a booking.
 - Price per night (owner's rule): yearly figure / 365 x a multiplier of 2.3 to 2.6, rounded to whole
   dirhams. Both rooms start at AED 48,000 and 2.45 (the middle; AED 322 a night), changeable per room

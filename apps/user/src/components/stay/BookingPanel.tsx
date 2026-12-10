@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { AED_PER_USD } from "@dune-prime/core/domain/dirham";
 import { useContext, useState, type FormEvent } from "react";
 
 import formStyles from "@/components/inquiry/InquiryForm.module.css";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { BOOKING_API, type RoomCalendar } from "@/lib/bookings";
+import { BOOKING_API, formatAed, formatAedWithUsd, type RoomCalendar } from "@/lib/bookings";
 import { localizedPath } from "@/lib/i18n/routes";
 import type { Catalog } from "@/lib/i18n/server";
 import { languageByCode, type LanguageCode } from "@/lib/languages";
 import { addMonths, monthGrid, stayBetween } from "@/lib/stay-calendar";
-import { formatAed } from "@/lib/bookings";
 import { fill } from "@/lib/vouchers";
 import { RoomsContext } from "./RoomsProvider";
 import styles from "./Stay.module.css";
@@ -250,10 +250,11 @@ export function BookingPanel({ roomId, locale, copy, terms, maxNights }: Props) 
         {monthView(shown)}
         {monthView(addMonths(shown, 1), styles.secondMonth)}
       </div>
+      <p className={styles.note}>USD 1 = AED {AED_PER_USD}</p>
 
       <p className={stay ? "visually-hidden" : styles.note} role="status">
         {stay
-          ? `${shortDate(checkIn!)} – ${shortDate(checkOut!)}, ${t.nights}: ${stay.count}, ${t.total}: ${formatAed(locale, stay.total)}`
+          ? `${shortDate(checkIn!)} – ${shortDate(checkOut!)}, ${t.nights}: ${stay.count}, ${t.total}: ${formatAedWithUsd(locale, stay.total)}`
           : picking
             ? fill(t.pickCheckOut, { date: shortDate(checkIn!), max: maxNights })
             : t.pickCheckIn}
@@ -283,7 +284,7 @@ export function BookingPanel({ roomId, locale, copy, terms, maxNights }: Props) 
             <dt>{t.nights}</dt>
             <dd>{stay.count}</dd>
             <dt>{t.total}</dt>
-            <dd className={styles.total}>{formatAed(locale, stay.total)}</dd>
+            <dd className={styles.total}>{formatAedWithUsd(locale, stay.total)}</dd>
           </dl>
           <h4 className={styles.label}>{copy.termsTitle}</h4>
           <ul className={styles.terms}>
